@@ -79,7 +79,7 @@ Gem types (draft): the value is how many gems a find is worth.
 
 ### v1.1–v1.3: Village (design in §5b)
 
-- [ ] **v1.1 Rebirth** in the Guild Hall: Core Shards from 250 m, passive +5% per lifetime shard, shard tree
+- [ ] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree
 - [ ] **v1.2 Tavern:** dwarf levels and abilities, three hires (Smith, Lamplighter, Scout), Round of ale
 - [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
 - [ ] Crew tab becomes **Village** (Tavern, Forge, Guild Hall cards; stats inside the Guild Hall)
@@ -141,7 +141,7 @@ Before the rework, after 1 h you were at 87 m with 3 purchases. In the long run 
 
 ## 5b. Expansion: Rebirth, Tavern, Forge (design draft)
 
-Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Tavern → Forge. Every number below is a **first draft**: before implementing, each feature gets a simulation run and the `pacing` test is extended.
+Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Tavern → Forge. The open questions are answered (§9, items 9–15). Every number below is still a **first draft**: before implementing, each feature gets a simulation run and the `pacing` test is extended.
 
 **Problems these features solve**
 
@@ -157,15 +157,15 @@ Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Taver
 
 The run ends by choice: the Guild opens a new shaft, and the crew starts again from the surface, stronger.
 
-- **When:** available from **250 m** of max depth in the current run (about 1.5 h with today's pacing). The 1000 m of the original plan is out of reach: a week of play gives ~615 m.
+- **When:** available from **500 m** of max depth in the current run: about a day with today's pacing (user's choice). The 1000 m of the original plan is out of reach: a week of play gives ~615 m. Until the first Rebirth the Tavern and the Forge carry the late part of the run: they are the pixel and gem sinks that fill the 30-minute gaps between upgrades.
 - **Reward: Core Shards.** `shards = floor(((maxDepth − 150) / 50)^1.6)` for the run.
 
-  | Max depth of the run | Shards |
-  | -------------------- | ------ |
-  | 250 m                | 3      |
-  | 350 m                | 9      |
-  | 500 m                | 22     |
-  | 615 m                | 35     |
+  | Max depth of the run | Shards | Passive bonus if it is the first Rebirth |
+  | -------------------- | ------ | ---------------------------------------- |
+  | 500 m                | 22     | +110%                                    |
+  | 615 m                | 35     | +175%                                    |
+  | 750 m                | 53     | +265%                                    |
+  | 1000 m               | 93     | +465%                                    |
 
   The Guild Hall always shows "Rebirth now: +N shards", and how many more meters give the next shard.
 - **Passive bonus:** every shard **ever earned** gives +5% to pixels and gems (`× (1 + 0.05 × lifetime shards)`). Spending shards does not lower it, so spending is never a loss.
@@ -184,7 +184,7 @@ The run ends by choice: the Guild opens a new shaft, and the crew starts again f
 
 - **What resets:** depth, pixels, gems, upgrade levels, Tavern levels, active contracts, gem vein.
 - **What stays:** shards and shard tree, max depth ever reached, gems found by type (the collection), Forge sockets and inlays, hired dwarves, settings, statistics.
-- **Pacing targets:** first Rebirth within 2–3 h; the second run reaches the first run's depth in a third of the time; with Rebirths, the wait between purchases after one day stays under 10 min.
+- **Pacing targets:** first Rebirth after about a day (500 m); the second run reaches 500 m in about a third of the time (~8 h), and each further run a little faster; before the first Rebirth, with Tavern and Forge, the wait between purchases (of any kind) after one day stays under 10 min.
 - **Confirmation:** a native `NSAlert` with what is lost and what is gained, and an automatic backup of the save before the reset.
 
 ### Tavern
@@ -217,12 +217,12 @@ The dwarves stop being decoration: each one levels up and has an ability of thei
 
 Gem types finally matter: the Smith inlays gems in the pickaxe, and every type gives a different bonus.
 
-- **Unlock:** hire Grenna Ashforge at the Tavern (150 m).
+- **Unlock:** hire Grenna Ashforge at the Tavern (150 m). Half the gems spent come back when a socket is emptied.
 - **Sockets:** the pickaxe has 1 socket, plus 1 for each pickaxe tier ever reached (Stone 2, Iron 3, Gold 4, Diamond 5, Obsidian 6). Sockets and inlays survive the Rebirth.
 - **Inlays:** each socket holds one gem type at a **grade** (1, 2, 3…). The same type can fill more sockets.
   - **Cost:** gem currency, `cost = 10 × 3^(grade − 1)` × the type's value.
   - **Requirement:** having found at least `5 × 2^(grade − 1)` gems of that type, ever. Finds are not consumed: the collection becomes progress.
-  - **Swap:** emptying a socket gives back half the gems spent.
+  - **Swap:** emptying a socket gives back half the gems spent (user's choice).
 
   | Gem      | Bonus per grade                         |
   | -------- | --------------------------------------- |
@@ -242,7 +242,7 @@ Gem types finally matter: the Smith inlays gems in the pickaxe, and every type g
 - Save **v4**: new fields `shards`, `lifetimeShards`, `shardTree`, `rebirths`, `dwarfLevels`, `hires`, `aleUntil`, `aleCooldownUntil`, `sockets`. As for v3, they are written only when different from their default (§8, AGENTS.md).
 - All new formulas go in `Balance.swift` / a new `Village.swift` in MacMinerCore, with tests.
 - `UpgradePreview` gets the same treatment for dwarves and inlays: before → after and gain in %.
-- The `pacing` test learns to Rebirth (greedy: rebirth when the shards on offer are at least double the lifetime shards, or after 2 h without purchases).
+- The `pacing` test learns to Rebirth (greedy: rebirth from 500 m when the shards on offer are at least double the lifetime shards, or after 2 h without purchases).
 
 ## 6. Biomes
 
@@ -320,15 +320,15 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), *
 7. **Actual gem drop rate** it's an endless idle game, start slowly to then ensure infinite progression
 8. **Rendering in Swift:** SpriteKit
 
-**Village expansion (§5b)**: answer by editing below.
+**Village expansion (§5b)**: answered by the user on 2026-12-22.
 
-9. **Name of the prestige:** "Rebirth" with "Core Shards", or something tied to opening a new shaft (e.g. "New Shaft" with "Guild Renown")?
-10. **Rebirth threshold:** 250 m (first Rebirth after ~1.5 h) or later?
-11. **Tavern levels:** reset with the Rebirth (proposed) or kept?
-12. **Round of ale:** keep it (an optional reason to open the popover) or drop it?
-13. **Village tab:** replace the Crew tab (proposed) or add a fifth tab?
-14. **New dwarves:** are Grenna Ashforge, Odo Lanternwick and Maggra Deepdelve good names and roles?
-15. **Forge swap:** emptying a socket gives back half the gems (proposed), all of them, or none?
+9. **Name of the prestige:** "Rebirth" with "Core Shards".
+10. **Rebirth threshold:** 500 m (first Rebirth after about a day).
+11. **Tavern levels:** reset with the Rebirth.
+12. **Round of ale:** keep it.
+13. **Village tab:** replaces the Crew tab.
+14. **New dwarves:** Grenna Ashforge (Smith), Odo Lanternwick (Lamplighter), Maggra Deepdelve (Scout), as proposed.
+15. **Forge swap:** emptying a socket gives back half the gems.
 
 ## 10. Decision log
 
@@ -365,6 +365,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), *
 | 2026-12-22 | `config/app.env` for packaging data; balance stays in Swift                         | ✅                 |
 | 2026-12-22 | Whole project translated to English: app UI, code comments, tests, docs             | ✅ user request    |
 | 2026-12-22 | Expansion order: Rebirth → Tavern → Forge, in a Village tab (draft in §5b)        | ✅ user request |
+| 2026-12-22 | Village answers: "Rebirth" + "Core Shards" from 500 m; Tavern levels reset; Round of ale kept; Village replaces Crew; new dwarves as proposed; Forge swap refunds half | ✅ user answer |
 
 ## 11. Notes
 
