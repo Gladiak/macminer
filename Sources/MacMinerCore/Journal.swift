@@ -2,7 +2,7 @@ import Foundation
 
 /// What can end up in the crew's journal.
 public enum JournalKind: String, Codable, Sendable, CaseIterable {
-    case biome, guardian, relic, tunnel, road, rebirth, oath, hire, dwarf, firstGem, diamond, shift, expedition, away, pip, mole, grotto, stranger, page
+    case biome, guardian, relic, tunnel, road, gift, rebirth, oath, hire, dwarf, firstGem, diamond, shift, expedition, away, pip, mole, grotto, stranger, page
 
     /// The day keeps the entries that weigh most.
     var weight: Int {
@@ -10,7 +10,7 @@ public enum JournalKind: String, Codable, Sendable, CaseIterable {
         case .rebirth, .oath, .relic: 10
         case .biome, .firstGem, .hire, .dwarf: 8
         case .stranger, .pip, .tunnel: 7
-        case .guardian, .page, .road: 6
+        case .guardian, .page, .road, .gift: 6
         case .mole, .grotto, .diamond: 5
         case .shift, .expedition: 4
         case .away: 3
@@ -42,7 +42,7 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
     public var author: Int {
         switch kind {
         case .biome, .rebirth, .tunnel, .oath, .dwarf: 0
-        case .guardian, .road, .grotto, .shift: 1
+        case .guardian, .road, .gift, .grotto, .shift: 1
         case .firstGem, .diamond, .relic, .mole, .expedition: 2
         case .away, .hire, .pip, .stranger, .page: 3
         }
@@ -69,6 +69,8 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
                 : ["We took the \(w). The other tunnel looked at us sadly.", "The \(w) it is. Whoever is upstairs has taste."]
         case .road:
             lines = ["New trick: \(w). I practiced on a wall. There is no wall now.", "They let me choose. \(w). Nobody let me choose. Still, \(w)."]
+        case .gift:
+            lines = ["It left us a gift: \(w). I wrote a thank-you note. Nobody to give it to.", "\(w), from under a guardian. Smells of guardian."]
         case .rebirth:
             lines = ["Shaft number \(count). Clean boots, morning light. I keep reaching for things that aren't there yet.",
                      "New shaft, number \(count). The grass is wet. I could swear I know this stake."]

@@ -62,6 +62,9 @@ public struct GameState: Codable, Sendable, Equatable {
     public var paths: [UpgradeID: ToolPath] = [:]
     public var oath: Oath?
     public var seals: [Oath: Int] = [:]
+    /// Gifts of this run's guardians, in the order they were taken, and the order given to the crew (v9).
+    public var gifts: [Gift] = []
+    public var order: CrewOrder = .steady
     /// Pip (v9): name, friendship, plumage, last day it was greeted (days since 1970, local) and caresses that day.
     public var pipName: String = Pip.defaultName
     public var pipBond: Int = 0
@@ -108,7 +111,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case sockets, bestPickaxeLevel
         case expeditionLength, expeditionRemaining, expeditionSerial
         case shiftLength, shiftRemaining, shiftSerial, shiftsDone, shiftSeconds
-        case tunnel, tunnelDepth, paths, oath, seals
+        case tunnel, tunnelDepth, paths, oath, seals, gifts, order
         case pipName, pipBond, plumage, pipDay, pipCaresses
         case journal, pagesRead, visit, visitRemaining, nextVisitIn, visitSerial
         case createdAt, lastSaved
@@ -169,6 +172,8 @@ public struct GameState: Codable, Sendable, Equatable {
         oath = try c.decodeIfPresent(Oath.self, forKey: .oath)
         let rawSeals = try c.decodeIfPresent([String: Int].self, forKey: .seals) ?? [:]
         seals = Dictionary(uniqueKeysWithValues: rawSeals.compactMap { k, v in Oath(rawValue: k).map { ($0, v) } })
+        gifts = try c.decodeIfPresent([Gift].self, forKey: .gifts) ?? []
+        order = try c.decodeIfPresent(CrewOrder.self, forKey: .order) ?? .steady
         pipName = try c.decodeIfPresent(String.self, forKey: .pipName) ?? Pip.defaultName
         pipBond = try c.decodeIfPresent(Int.self, forKey: .pipBond) ?? 0
         plumage = try c.decodeIfPresent(Plumage.self, forKey: .plumage) ?? .canary
@@ -238,6 +243,8 @@ public struct GameState: Codable, Sendable, Equatable {
         if !paths.isEmpty { try c.encode(paths.values.sorted { $0.rawValue < $1.rawValue }, forKey: .paths) }
         try c.encodeIfPresent(oath, forKey: .oath)
         if !seals.isEmpty { try c.encode(Dictionary(uniqueKeysWithValues: seals.map { ($0.key.rawValue, $0.value) }), forKey: .seals) }
+        if !gifts.isEmpty { try c.encode(gifts, forKey: .gifts) }
+        if order != .steady { try c.encode(order, forKey: .order) }
         if pipName != Pip.defaultName { try c.encode(pipName, forKey: .pipName) }
         if pipBond != 0 { try c.encode(pipBond, forKey: .pipBond) }
         if plumage != .canary { try c.encode(plumage, forKey: .plumage) }

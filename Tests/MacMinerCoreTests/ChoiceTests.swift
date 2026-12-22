@@ -118,10 +118,109 @@ struct ChoiceTests {
     @Test func choicesSurviveSaving() throws {
         let e = engine(depth: 250) {
             $0.tunnel = .river; $0.tunnelDepth = 200; $0.paths = [.pickaxe: .giantSlayer, .cart: .sieve]
-            $0.oath = .dryTavern; $0.seals = [.noPowder: 2]
+            $0.oath = .dryTavern; $0.seals = [.noPowder: 2]; $0.gifts = [.spoils, .oldMaps]; $0.order = .haul
         }
         let back = try SaveCodec.decode(SaveCodec.encode(e.state)).get().state
         #expect(back.tunnel == .river && back.paths == e.state.paths && back.oath == .dryTavern && back.seals == [.noPowder: 2])
+        #expect(back.gifts == [.spoils, .oldMaps] && back.order == .haul)
+    }
+
+    // MARK: Gifts
+
+    @Test func everyGuardianLeavesAChoiceOfThree() {
+        #expect(engine(depth: 100).giftOffer == nil, "still standing")
+        let e = engine(depth: 301)
+        #expect(e.giftsWaiting == 3 && e.hasChoice)
+        for n in 1...3 {
+            let offer = e.giftOffer ?? []
+            #expect(Set(offer).count == 3 && offer.allSatisfy { !e.has($0) })
+            #expect(!e.choose(Gift.allCases.first { !offer.contains($0) }!))
+            #expect(e.choose(offer[1]) && e.state.gifts.count == n)
+        }
+        #expect(e.giftOffer == nil)
+        // Every gift turns up sooner or later, and a very deep run ends with all of them.
+        let all = engine(depth: 5000)
+        while let g = all.giftOffer { all.choose(g[0]) }
+        #expect(Set(all.state.gifts) == Set(Gift.allCases) && all.giftsWaiting == 0)
+        #expect(!engine(depth: 5000, { $0.oath = .noPowder; $0.gifts = Gift.allCases.filter { $0 != .powderKeg } }).hasGift)
+        let born = engine(depth: 650) { $0.gifts = [.haggler] }
+        born.rebirth()
+        #expect(born.state.gifts.isEmpty)
+    }
+
+    @Test func giftsDoWhatTheySay() {
+        func with(_ g: [Gift], _ change: @escaping (inout GameState) -> Void = { _ in }) -> GameEngine {
+            engine(depth: 250) {
+                $0.levels = [.dynamite: 10, .lantern: 10, .pickaxe: 60]; $0.nextVeinIn = 600; $0.pixels = Big(1e30)
+                $0.paths = [.pickaxe: .keenEdge]; $0.dwarfLevels = [0: 5, 1: 5]; $0.gifts = g; change(&$0)
+            }
+        }
+        func ratio(_ g: Gift, _ change: @escaping (inout GameState) -> Void = { _ in }, _ f: (GameEngine) -> Double) -> Double {
+            f(with([g], change)) / f(with([], change))
+        }
+        func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-6 }
+        let dps = { (e: GameEngine) in e.baseDPS.doubleValue }, income = { (e: GameEngine) in e.pixelsPerSecond.doubleValue }
+        #expect(near(ratio(.trophyWall) { dps($0) }, 1.08), "two relics at 250 m")
+        #expect(near(ratio(.cursedPick) { dps($0) }, 1.4) && near(ratio(.cursedPick) { $0.gemChance }, 0.5))
+        #expect(near(ratio(.glassHammer) { income($0) }, 1.4) && with([.glassHammer]).guardianDamageFactor == 0.5)
+        #expect(near(ratio(.goldenRubble) { income($0) }, 1 + with([]).gemChance / 2))
+        #expect(near(ratio(.drillSergeant) { dps($0) }, 1.1) && near(ratio(.snowball) { dps($0) }, 1.04))
+        #expect(near(ratio(.overtime) { dps($0) }, 1) && near(ratio(.overtime, { $0.shiftLength = 1500; $0.shiftRemaining = 9 }) { dps($0) }, 1.5))
+        #expect(near(ratio(.haggler) { $0.costFactor }, 0.9) && with([.loadedDice]).rarityLevel == with([]).rarityLevel + 8)
+        #expect(near(ratio(.strongBrew, { $0.aleRemaining = 60 }) { income($0) }, 1.5))
+        #expect(with([.spoils]).guardianLoot(300).found.values.reduce(0, +) == 6)
+        #expect(near(ratio(.powderKeg) { $0.explosionMultiplier(level: 10).doubleValue - 1 }, 2))
+        let soft: (inout GameState) -> Void = { $0.tunnel = .softRock; $0.tunnelDepth = 200 }
+        #expect(near(ratio(.oldMaps, soft) { income($0) }, 1.5) && with([.oldMaps], soft).veinRate == 1)
+        #expect(with([.bothRoads]).guardianDamageFactor == 2 && with([.bothRoads]).pathToChoose == nil)
+        #expect(near(ratio(.heavyHands) { $0.manualHitDamage.doubleValue }, 3) && near(ratio(.heavyHands) { $0.weakSpotDamage.doubleValue }, 3))
+        let vein = with([.deepVeins]), short = with([])
+        vein.tick(601); short.tick(601)
+        #expect(vein.state.veinRemaining > short.state.veinRemaining * 1.9)
+    }
+
+    @Test func glassHammerSlowsTheFightAndNothingElse() {
+        let e = engine(depth: 100) { $0.gifts = [.glassHammer] }
+        e.applyDamage(e.currentHP)
+        #expect(e.state.depth == 100 && e.layerProgress > 0.49 && e.layerProgress < 0.51)
+        e.applyDamage(e.currentHP)
+        #expect(e.state.depth == 101)
+    }
+
+    // MARK: Orders and weak spots
+
+    @Test func ordersTradeOneThingForAnother() {
+        let e = engine(depth: 220) { $0.levels[.lantern] = 5; $0.levels[.pickaxe] = 40; $0.tunnel = .mainShaft; $0.tunnelDepth = 200 }
+        func all() -> [Double] { [e.dps.doubleValue, e.pixelsPerSecond.doubleValue, e.expectedFindsPerSecond] }
+        let base = all()
+        func change(_ o: CrewOrder) -> [Double] { e.give(o); return zip(all(), base).map { ($0 / $1 * 1000).rounded() / 1000 } }
+        #expect(change(.dig) == [1.3, 0.85, 0.85])
+        #expect(change(.haul) == [1, 1.2, 0.7])
+        #expect(change(.prospect) == [1, 0.85, 1.4])
+        #expect(change(.steady) == [1, 1, 1])
+    }
+
+    @Test func weakSpotsRewardWhoWatchesAndForgiveWhoDoesNot() {
+        let e = engine(depth: 60) { $0.levels[.pickaxe] = 5 }
+        for _ in 0..<600 { e.tick(0.1) }
+        #expect(e.weakSpot == nil, "nobody is looking")
+        e.isWatched = true
+        func wait() { for _ in 0..<200 where e.weakSpot == nil { e.tick(0.1) } }
+        var hits: [Double] = [], gems = 0
+        for _ in 0..<10 {
+            wait()
+            hits.append((e.weakSpotDamage / e.dps).doubleValue)
+            if e.strikeWeakSpot() != nil { gems += 1 }
+        }
+        #expect(abs(hits[0] - 3) < 1e-9 && abs(hits[7] - 7.2) < 1e-9 && hits[9] == hits[7], "it grows up to the eighth")
+        #expect(gems == 2 && e.streak == 10 && e.state.manualHits == 10)
+        #expect(e.strikeWeakSpot() == nil && e.streak == 10, "one strike for each spot")
+        wait()
+        for _ in 0..<62 { e.tick(0.1) }
+        #expect(e.streak == 9, "missing one costs a step, not the streak")
+        e.isWatched = false
+        e.tick(0.1)
+        #expect(e.weakSpot == nil && e.streak == 9)
     }
 
     // MARK: Two weeks
@@ -140,6 +239,7 @@ struct ChoiceTests {
             t += gap
             var things = e.contractsReady + (e.isExpeditionBack ? 1 : 0) + (e.canDrinkAle ? 1 : 0)
             while let f = e.forkOffer { e.choose(f[choices % 2]); choices += 1; things += 1 }
+            while let g = e.giftOffer { e.choose(g[choices % g.count]); choices += 1; things += 1 }
             while let u = e.pathToChoose { e.choose(ToolPath.roads(of: u)[choices % 2]); choices += 1; things += 1 }
             let r = e.autoSpend(byHand: true)
             openings.append((Int((t - 1) / 86400), r.purchases, things + r.purchases))
@@ -162,6 +262,8 @@ struct ChoiceTests {
         #expect(Double(bad) < 0.1 * Double(openings.count), "quiet openings are rare for two weeks")
     }
 }
+
+extension GameEngine { fileprivate var hasGift: Bool { giftOffer != nil } }
 
 extension Double {
     func isApproximatelyEqual(to o: Double) -> Bool { abs(self - o) < 1e-9 * Swift.max(1, abs(o)) }

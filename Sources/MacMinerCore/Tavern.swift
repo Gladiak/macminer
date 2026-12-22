@@ -136,10 +136,10 @@ extension GameEngine {
     /// Ilsa: gem value.
     public var tavernGemValueMultiplier: Big { abilityMultiplier(dwarf: 2, level: dwarfLevel(2)) }
     /// Gem rarity: Geologist levels plus half of Ilsa's.
-    public var rarityLevel: Int { level(.geologist) + dwarfLevel(2) / 2 + (has(.coreBit) ? 10 : 0) }
+    public var rarityLevel: Int { level(.geologist) + dwarfLevel(2) / 2 + (has(.coreBit) ? 10 : 0) + (has(.loadedDice) ? Gift.dice : 0) }
 
     public var isAleActive: Bool { state.aleRemaining > 0 }
-    public var aleMultiplier: Big { isAleActive ? Big(Tavern.aleMultiplier) : .one }
+    public var aleMultiplier: Big { isAleActive ? Big(has(.strongBrew) ? Gift.brew : Tavern.aleMultiplier) : .one }
     public var aleCost: Big { (pixelsPerSecond / aleMultiplier * Tavern.aleCostSeconds).ceiled }
     public var canDrinkAle: Bool { state.oath != .dryTavern && !isAleActive && state.aleCooldown <= 0 && state.pixels >= aleCost && !aleCost.isZero }
 

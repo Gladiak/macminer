@@ -34,6 +34,8 @@ public enum GameEvent: Sendable {
     /// `relic` only the first time.
     case tunnelChosen(Tunnel)
     case pathChosen(ToolPath)
+    case giftTaken(Gift)
+    case weakSpotStruck(column: Int, streak: Int, damage: Big, find: GemFind?)
     case oathKept(Oath, seals: Int, shards: Int)
     case pageFound(LostPage)
     case visitArrived(Visit)
@@ -70,6 +72,14 @@ public final class GameEngine {
 
     // MARK: Events
 
+    /// The player is looking: weak spots turn up. None of this is saved.
+    public var isWatched = false
+    public internal(set) var weakSpot: WeakSpot?
+    /// Weak spots hit in a row.
+    public internal(set) var streak = 0
+    var nextSpotIn = 5.0
+    var spotSerial = 0
+
     @discardableResult
     public func addListener(_ handler: @escaping @MainActor (GameEvent) -> Void) -> UUID {
         let id = UUID()
@@ -100,7 +110,7 @@ public final class GameEngine {
     /// Ancestral Pick: +25% damage per level.
     public var shardDamageMultiplier: Big { Big(1 + 0.25 * Double(shardEffect(.ancestralPick))) }
     /// Guild Discount: −5% upgrade costs per level.
-    public var costFactor: Double { 1 - 0.05 * Double(shardEffect(.guildDiscount)) }
+    public var costFactor: Double { (1 - 0.05 * Double(shardEffect(.guildDiscount))) * (has(.haggler) ? 0.9 : 1) }
     /// Lantern chance plus Lucky Lamps, before the gem vein.
     public var baseGemChance: Double {
         (Balance.gemChance(lanternLevel: level(.lantern)) + extraGemChance) * choiceGemChance
@@ -173,7 +183,7 @@ public final class GameEngine {
     /// Value of a find: always a whole number of gems (at least 1).
     /// Gem value: Geologist, shards, Ilsa.
     var gemValueMultiplier: Big {
-        Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier * forgeGemValueMultiplier * tunnel.gemValue
+        Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier * forgeGemValueMultiplier * choiceGemValue
     }
 
     public func gemValue(_ type: GemType, depth: Int) -> Big {
@@ -207,6 +217,7 @@ public final class GameEngine {
         advanceExpedition(by: dt)
         advanceShift(by: dt)
         advanceVisit(by: dt)
+        advanceWeakSpot(by: dt)
         if state.aleCooldown > 0 { state.aleCooldown = max(0, state.aleCooldown - dt) }
         if state.aleRemaining > 0 {
             state.aleRemaining -= dt
@@ -222,9 +233,9 @@ public final class GameEngine {
                 emit(.veinEnded)
             }
         } else {
-            state.nextVeinIn -= dt * tunnel.veinRate
+            state.nextVeinIn -= dt * veinRate
             if state.nextVeinIn <= 0 {
-                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1) * (has(.echo) ? 2 : 1)
+                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1) * (has(.echo) ? 2 : 1) * (has(.deepVeins) ? 2 : 1)
                 emit(.veinStarted)
             }
         }
@@ -232,7 +243,7 @@ public final class GameEngine {
 
     /// Damage of a click, before the bonus against guardians.
     public var manualHitDamage: Big {
-        Big.max(damagePerSwing, dps * Balance.manualHitDPSFraction) * (has(.knuckle) ? 2 : 1)
+        Big.max(damagePerSwing, dps * Balance.manualHitDPSFraction) * (has(.knuckle) ? 2 : 1) * (has(.heavyHands) ? 3 : 1)
     }
 
     /// Manual hit (click on the scene).
@@ -245,11 +256,32 @@ public final class GameEngine {
         checkContracts()
     }
 
+    /// A click on the weak spot. Returns the gem it freed, if it was the fifth in a row.
+    @discardableResult
+    public func strikeWeakSpot() -> GemFind? {
+        guard !isPaused, let spot = weakSpot else { return nil }
+        let damage = weakSpotDamage
+        weakSpot = nil
+        streak += 1
+        state.manualHits += 1
+        var find: GemFind?
+        if streak % WeakSpot.gemEvery == 0 {
+            let type = GemType.pick(WorldHash.unit(spotSerial, 2, 66, seed: state.seed), depth: state.depth, geologist: rarityLevel)
+            let value = gemValue(type, depth: state.depth)
+            collect(ExpeditionLoot(found: [type: 1], gems: value))
+            find = GemFind(column: spot.column, type: type, value: value)
+        }
+        emit(.weakSpotStruck(column: spot.column, streak: streak, damage: damage, find: find))
+        applyDamage(damage, guardianFactor: Guardian.clickFactor)
+        checkContracts()
+        return find
+    }
+
     /// `guardianFactor` multiplies the damage only while a guardian stands: what is left over is normal damage.
     func applyDamage(_ damage: Big, guardianFactor: Double = 1) {
         var damage = damage
         let guardianFactor = guardianFactor * guardianDamageFactor
-        if guardianFactor > 1, guardian != nil {
+        if guardianFactor != 1, guardian != nil {
             let left = currentHP - state.layerDamage
             damage = damage * guardianFactor <= left ? damage * guardianFactor : left + (damage - left / guardianFactor)
         }
@@ -536,6 +568,7 @@ public final class GameEngine {
         s.tunnel = nil
         s.tunnelDepth = 0
         s.paths = [:]
+        s.gifts = []
         s.depth = startDepth(for: s.oath)
         s.maxDepth = s.depth
         s.layerDamage = .zero
@@ -576,6 +609,17 @@ public final class GameEngine {
         return true
     }
 
+    /// Takes one of the gifts on offer.
+    @discardableResult
+    public func choose(_ g: Gift) -> Bool {
+        guard giftOffer?.contains(g) == true else { return false }
+        state.gifts.append(g)
+        emit(.giftTaken(g))
+        return true
+    }
+
+    public func give(_ o: CrewOrder) { state.order = o }
+
     /// Goes on without the oath: nothing is lost but its prize.
     public func breakOath() { state.oath = nil; refillContracts() }
 
@@ -594,6 +638,7 @@ public final class GameEngine {
             if let relic { note(.relic, relic.name) }
         case let .tunnelChosen(t): note(.tunnel, t.name)
         case let .pathChosen(p): note(.road, p.name)
+        case let .giftTaken(g): note(.gift, g.name)
         case .reborn: note(.rebirth, count: state.rebirths + 1)
         case let .oathKept(o, _, _): note(.oath, o.name)
         case let .hired(h): note(.hire, h.name)

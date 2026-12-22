@@ -131,27 +131,32 @@ extension GameEngine {
     // MARK: Roads
 
     public func path(of id: UpgradeID) -> ToolPath? { state.paths[id] }
-    public func has(_ p: ToolPath) -> Bool { state.paths[p.tool] == p }
+    public func has(_ p: ToolPath) -> Bool { state.paths[p.tool] == p || has(.bothRoads) && level(p.tool) >= ToolPath.level }
 
     /// The first tool that can take its road and has not.
     public var pathToChoose: UpgradeID? {
-        UpgradeID.allCases.first { !ToolPath.roads(of: $0).isEmpty && level($0) >= ToolPath.level && state.paths[$0] == nil }
+        UpgradeID.allCases.first { !ToolPath.roads(of: $0).isEmpty && level($0) >= ToolPath.level && state.paths[$0] == nil && !has(.bothRoads) }
     }
 
     /// Damage against a guardian, before clicks and relics.
-    public var guardianDamageFactor: Double { has(.giantSlayer) ? 2 : 1 }
+    public var guardianDamageFactor: Double { (has(.giantSlayer) ? 2 : 1) * (has(.glassHammer) ? 0.5 : 1) }
 
     // MARK: Together
 
-    var choiceDamage: Double { tunnel.damage * (has(.keenEdge) ? 1.1 : 1) * (has(.steamDrill) ? 1.12 : 1) }
-    var choiceSwings: Double { has(.workSong) ? 1.1 : 1 }
-    var choicePixels: Double { tunnel.pixels * (has(.bigWheels) ? 1.12 : 1) }
-    var choiceGemChance: Double { tunnel.gemChance * (has(.sieve) ? 1.2 : 1) }
+    /// A tunnel's number, without its drawback when the crew has the Old Maps.
+    private func mapped(_ x: Double) -> Double { has(.oldMaps) ? max(1, x) : x }
+
+    var choiceDamage: Double { mapped(tunnel.damage) * state.order.damage * giftDamage * (has(.keenEdge) ? 1.1 : 1) * (has(.steamDrill) ? 1.12 : 1) }
+    var choiceSwings: Double { giftSwings * (has(.workSong) ? 1.1 : 1) }
+    var choicePixels: Double { mapped(tunnel.pixels) * state.order.pixels * giftPixels * (has(.bigWheels) ? 1.12 : 1) }
+    var choiceGemChance: Double { mapped(tunnel.gemChance) * state.order.gemChance * giftGemChance * (has(.sieve) ? 1.2 : 1) }
+    var choiceGemValue: Double { mapped(tunnel.gemValue) }
+    var veinRate: Double { mapped(tunnel.veinRate) }
     var choiceOffline: Double { tunnel.offline * (has(.nightCrew) ? 1.3 : 1) }
 
     /// Average DPS multiplier of the dynamite in this tunnel.
-    func explosionMultiplier(level l: Int) -> Big { .one + Effects.dynamiteSeconds(l) / Balance.dynamiteInterval * tunnel.explosions }
+    func explosionMultiplier(level l: Int) -> Big { .one + Effects.dynamiteSeconds(l) / Balance.dynamiteInterval * mapped(tunnel.explosions) * (has(.powderKeg) ? 2 : 1) }
 
-    /// A choice of the player is waiting: a fork or a tool's road.
-    public var hasChoice: Bool { forkOffer != nil || pathToChoose != nil }
+    /// A choice of the player is waiting: a guardian's gift, a fork or a tool's road.
+    public var hasChoice: Bool { giftOffer != nil || forkOffer != nil || pathToChoose != nil }
 }
