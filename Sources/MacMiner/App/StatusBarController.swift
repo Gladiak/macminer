@@ -55,10 +55,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         }
     }
 
-    func popoverWillShow(_ notification: Notification) { model.isPopoverOpen = true }
+    func popoverWillShow(_ notification: Notification) {
+        model.prepareRecap()
+        model.isPopoverOpen = true
+    }
     func popoverDidClose(_ notification: Notification) {
         model.isPopoverOpen = false
+        model.markLooked()
         model.save()
+        updateTitle()
     }
 
     private func showMenu() {
@@ -90,11 +95,22 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         case .pixelsAndGems:
             text = (e.isPaused ? "paused" : NumberFormat.rate(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
         }
-        guard text != lastTitle, let button = item.button else { return }
-        lastTitle = text
-        button.attributedTitle = NSAttributedString(string: text.isEmpty ? "" : " " + text, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium),
-        ])
-        button.setAccessibilityValue(text.isEmpty ? nil : "\(text) pixels per second")
+        // A dot when something waits to be collected (contracts, Rebirth); hidden while the popover is open.
+        let dot = e.needsAttention && !popover.isShown
+        let key = text + (dot ? "•" : "")
+        guard key != lastTitle, let button = item.button else { return }
+        lastTitle = key
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium)
+        let title = NSMutableAttributedString(string: text.isEmpty ? "" : " " + text, attributes: [.font: font])
+        if dot {
+            title.append(NSAttributedString(string: " ●", attributes: [
+                .font: NSFont.systemFont(ofSize: 8, weight: .bold), .foregroundColor: NSColor.systemOrange,
+                .baselineOffset: 2,
+            ]))
+        }
+        button.attributedTitle = title
+        var value = text.isEmpty ? "" : "\(text) pixels per second"
+        if dot { value += value.isEmpty ? "Something to collect" : ", something to collect" }
+        button.setAccessibilityValue(value.isEmpty ? nil : value)
     }
 }

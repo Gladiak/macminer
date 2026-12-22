@@ -80,6 +80,8 @@ Gem types (draft): the value is how many gems a find is worth.
 ### v1.1–v1.3: Village (design in §5b)
 
 - [x] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree (done 2026-12-22)
+- [x] **v1.4 Companion pack:** menu bar dot, "Since you last looked", Spend best, Round of ale 30 min every 2 h (done 2026-12-22)
+- [ ] **v1.5 Expeditions:** Maggra Deepdelve sends a dwarf away for 1–8 h
 - [x] **v1.3 Forge:** Grenna the Smith, pickaxe sockets, gem inlays (done 2026-12-22)
 - [x] **v1.2 Tavern:** dwarf levels and abilities, Odo the Lamplighter, Round of ale (done 2026-12-22; the Smith arrives with the Forge, the Scout with Expeditions)
 - [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
@@ -208,7 +210,7 @@ The run ends by choice: the Guild opens a new shaft, and the crew starts again f
 - **Capped abilities instead of milestones.** With open-ended levels (`(1 + step × level) × 2^milestones`) the idle player reached 500 m after **1 hour** instead of a day: every DPS multiplier is reinvested in upgrades and compounds, and even 4× cost growth only delayed it. Each ability now approaches a cap like the Lantern does, `1 + cap × (1 − 0.88^level)`, and stops at level 20 (92% of the cap): Brunilda +25% swings, Durgo +30% damage, Ilsa +60% gem value plus half her level as Geologist levels for rarity. Bofrik stops at level 10 (+10 h offline, +50% offline yield). Training costs stay `base × 1.9^level`.
 - **Hires one at a time.** Only Odo Lanternwick is hired in v1.2: his price is 30 layers' worth of HP at 300 m (162M pixels). Grenna Ashforge arrives with the Forge (v1.3), Maggra Deepdelve with the Expeditions.
 - **Simulated (test `tavernPacing`).** The idle player trains whenever a level beats the best pixel upgrade per pixel spent and never drinks ale: first 500 m after **16 h** (1 d 5 h without the Tavern), 530 m at one day (473 m), all three abilities at level 20 within the first day, Odo hired at 1 h 27 min. One purchase every ~17 min at one day, against ~25 min without: the Forge should bring it under 10 min.
-- **Round of ale** as designed; it is shown as a pill on the scene while it flows. Training and hires are in the Tavern only; the Shop's "Best buy!" still looks at upgrades alone.
+- **Round of ale** as designed (lengthened in v1.4: 30 min every 2 h); it is shown as a pill on the scene while it flows. Training and hires are in the Tavern only; the Shop's "Best buy!" still looks at upgrades alone.
 
 **Draft (2026-12-22):**
 
@@ -270,6 +272,16 @@ Gem types finally matter: the Smith inlays gems in the pickaxe, and every type g
 - **Choices:** with few sockets the player chooses a build: Ruby and Quartz to dig faster, Emerald and Amethyst to farm gems before a Rebirth, Diamond when there is one to spare.
 - **Visual:** inlaid gems appear on the pickaxe head in the shop icon and on the Dig Boss's pickaxe in the scene.
 - **Panel layout:** the six sockets in a row (empty, locked or filled), and under them the six gem types with found count, grade and Inlay button.
+
+### Companion pack (v1.4)
+
+MacMiner works while you work: you open it now and then, collect, and close it (§9, answer 16). Pacing is measured **per opening**.
+
+- **Menu bar dot.** An orange dot next to the pickaxe when something waits: a finished contract or a Rebirth. Hidden while the popover is open; no extra CPU (the title already updates once a second).
+- **Since you last looked.** Opening the popover after at least 10 minutes shows a small card over the scene: meters, pixels and gems gained, purchases waiting, contracts done, Rebirth and ale ready, and a Spend best button. It closes by itself after 12 s. After a real absence (app closed, Mac asleep) the Welcome back report is shown instead.
+- **Spend best.** One click in the Shop header (and in the card): claims finished contracts, hires specialists, then buys the best purchase in each currency while it is affordable and stops to save up when it is not, the same rule as "Best buy!". Pixels go to upgrades and dwarf training, gems to upgrades and inlays; the Elevator and the Round of ale stay manual. It is `GameEngine.spendBest()`, the same greedy player the pacing simulations use.
+- **Round of ale:** 30 min of ×2 pixels for 12 min of income, every 2 h (was 10 min every hour, which rewarded opening often).
+- **Simulated (test `companionPacing`):** a player who opens every 2 h, presses Spend best and drinks a round finds 26–65 purchases waiting on day 1, 7–27 on day 2 and 3–8 on day 3, plus 1–2 contracts almost every time; the ale is always ready again. The test asks for at least 3 purchases per opening on days 1–3. By day 4 openings find 2–5: the late run flattens until the next Rebirth.
 
 ### Technical notes
 
@@ -365,7 +377,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 13. **Village tab:** replaces the Crew tab.
 14. **New dwarves:** Grenna Ashforge (Smith), Odo Lanternwick (Lamplighter), Maggra Deepdelve (Scout), as proposed.
 15. **Forge swap:** emptying a socket gives back half the gems.
-16. **Open (2026-12-22): pacing with all three features.** With Tavern and Forge the idle player reaches 500 m after ~11.5 h instead of the planned day, and at one day buys something only every ~25–30 min (target: under 10 min). Options: (a) keep it, a faster game; (b) raise the Rebirth threshold back toward a day (e.g. 550 m); (c) slow the base curve (HP growth). *Author's answer:*
+16. **Open (2026-12-22): pacing with all three features.** With Tavern and Forge the idle player reaches 500 m after ~11.5 h instead of the planned day, and at one day buys something only every ~25–30 min (target: under 10 min). Options: (a) keep it, a faster game; (b) raise the Rebirth threshold back toward a day (e.g. 550 m); (c) slow the base curve (HP growth). *Author's answer (2026-12-22):* (a), keep it faster. MacMiner is a companion game: it works while you work, you open it now and then, collect and close it. The first Rebirth inside the first workday is right. Pacing is measured per opening, not per minute: what waits when you come back after 1–3 h (test `companionPacing`), and the "one purchase every 10 min" target is dropped. Next: the companion pack (menu bar signal, summary on opening, Spend best, a longer Round of ale), then Expeditions.
 
 ## 10. Decision log
 
@@ -408,6 +420,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | v1.1 Rebirth implemented: Village tab with Guild Hall, Core Shards and Records; save v4 | ✅ user request |
 | 2026-12-22 | v1.2 Tavern implemented: dwarf training with capped abilities (open-ended levels made the first 500 m take 1 h), Odo the Lamplighter, Round of ale; save v5 | ✅ user request; caps decided in simulation |
 | 2026-12-22 | v1.3 Forge implemented: the collection limits the total grades per gem type, softer bonuses, bulk finds by type; save v6. First Rebirth now ~half a day (rebirthPacing bound 12 h → 9 h) | ✅ user request; numbers decided in simulation |
+| 2026-12-22 | Pacing kept faster (first Rebirth ~half a day); measured per opening instead of per minute. v1.4 companion pack: menu bar dot, "Since you last looked", Spend best, Round of ale 30 min every 2 h | ✅ user answer (§9, 16) and request |
 
 ## 11. Notes
 

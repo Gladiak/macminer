@@ -32,9 +32,10 @@ Open it, buy an upgrade, claim a contract, close it. A play session lasts thirty
 - **Upgrade.** Pixels pay for the digging tools (Pickaxe, Crew, Minecart, Drill). Gems pay for the specials (Lantern, Dynamite, Geologist, Elevator). Every Shop row shows what changes, before → after, and how much more it yields. The **Best buy!** tag marks the best purchase.
 - **Hit milestones.** Every 25 levels an upgrade's effect doubles and the pickaxe moves to a new material: Wood, Stone, Iron, Gold, Diamond, Obsidian.
 - **Complete contracts.** The Guild always offers three goals that take a few minutes, such as "Reach 150 m", "Find 6 gems" or "Land 20 pickaxe hits". The reward is gems and pixels.
-- **The Tavern.** Train the four dwarves with pixels: each one has an ability that grows level after level (more swings, heavier blows, better gems, longer shifts while you're away). Hire Odo the Lamplighter from 300 m, and stand the crew a round of ale to double pixels for ten minutes.
+- **The Tavern.** Train the four dwarves with pixels: each one has an ability that grows level after level (more swings, heavier blows, better gems, longer shifts while you're away). Hire Odo the Lamplighter from 300 m, and stand the crew a round of ale to double pixels for half an hour.
 - **The Forge.** Hire Grenna the Smith and she inlays your gems in the pickaxe: every type gives its own bonus (Quartz swings, Ruby damage, Sapphire critical hits, Emerald more gems, Amethyst richer gems, Diamond a bit of everything). Gems found unlock higher grades, and a better pickaxe opens more sockets, up to six.
 - **Rebirth.** From 500 m the Guild Hall lets you open a new shaft: the run starts over in exchange for **Core Shards**. Every shard ever earned adds +5% to pixels and gems for good, and shards buy permanent bonuses on the shard tree.
+- **Made to glance at.** An orange dot in the menu bar says when a contract is done or a Rebirth is ready. Open the popover and a small card tells you what happened since you last looked; **Spend best** claims the contracts and buys the best upgrades, training and inlays in one click.
 - **Come back whenever.** Offline progress is calculated when you return, up to 8 hours plus 2 for every Elevator level.
 
 <p align="center">

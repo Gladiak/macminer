@@ -31,6 +31,18 @@ enum BuyMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// What changed since the popover was last closed, shown when it opens again (companion game).
+struct LookRecap: Equatable {
+    let elapsed: Double
+    let meters: Int
+    let pixels: Big
+    let gems: Big
+    let contractsReady: Int
+    let rebirthReady: Bool
+    let purchasesWaiting: Int
+    let aleReady: Bool
+}
+
 struct Toast: Identifiable, Equatable {
     enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, info }
     let id = UUID()
@@ -47,6 +59,7 @@ final class AppModel {
 
     var isPopoverOpen = false { didSet { popoverChanged() } }
     var offlineReport: OfflineReport?
+    var recap: LookRecap?
     var toast: Toast?
     var buyMode: BuyMode = .one
     var loadError: String?
@@ -66,6 +79,12 @@ final class AppModel {
         }
     }
     private var loginToggle = 0
+
+    /// When the popover was last closed, with the counters to compare against.
+    @ObservationIgnored private var lastLook: (date: Date, depth: Int, pixels: Big, gems: Big)?
+    @ObservationIgnored private var recapTask: Task<Void, Never>?
+    /// Shorter gaps get no summary.
+    static let recapMinimum: Double = 10 * 60
 
     @ObservationIgnored var onBarChange: (() -> Void)?
     @ObservationIgnored var onRequestClosePopover: (() -> Void)?
@@ -136,6 +155,54 @@ final class AppModel {
         startTimer()
         skView?.isPaused = !isPopoverOpen
         if isPopoverOpen { scene?.snapCamera() }
+    }
+
+    // MARK: Companion
+
+    /// Called when the popover closes.
+    func markLooked() {
+        let s = engine.state
+        lastLook = (Date(), s.maxDepth, s.totalPixels, s.totalGems)
+        recap = nil
+    }
+
+    /// Called when the popover opens: a short summary if it stayed closed for a while.
+    func prepareRecap() {
+        guard let look = lastLook, offlineReport == nil else { return }
+        let elapsed = Date().timeIntervalSince(look.date)
+        guard elapsed >= Self.recapMinimum else { return }
+        let e = engine, s = e.state
+        recap = LookRecap(elapsed: elapsed, meters: max(0, s.maxDepth - look.depth),
+                          pixels: s.totalPixels - look.pixels, gems: s.totalGems - look.gems,
+                          contractsReady: e.contractsReady, rebirthReady: e.canRebirth,
+                          purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle)
+        recapTask?.cancel()
+        recapTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(12))
+            guard !Task.isCancelled else { return }
+            self?.recap = nil
+        }
+    }
+
+    /// "Spend best": claims contracts and buys the best purchases, then says what it did.
+    func spendBest() {
+        let r = engine.spendBest()
+        recap = nil
+        if r.purchases > 0 || r.contractsClaimed > 0 {
+            var parts: [String] = []
+            if r.purchases > 0 {
+                parts.append("Bought \(r.purchases): " + r.bought.prefix(2).map { $0.count > 1 ? "\($0.name) ×\($0.count)" : $0.name }.joined(separator: ", ")
+                             + (r.bought.count > 2 ? "…" : ""))
+            }
+            if r.contractsClaimed > 0 { parts.append("\(r.contractsClaimed) \(r.contractsClaimed == 1 ? "contract" : "contracts")") }
+            showToast(.info, parts.joined(separator: " · "))
+            save()
+            onBarChange?()
+        } else if let s = r.savingFor {
+            showToast(.info, "Saving for \(s.name): \(NumberFormat.short(s.missing)) \(s.gems ? "gems" : "pixels") to go")
+        } else {
+            showToast(.info, "Nothing to buy yet")
+        }
     }
 
     func togglePause() {

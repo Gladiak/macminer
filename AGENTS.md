@@ -19,7 +19,7 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 | `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Theme`                     |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects                                            |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font                                       |
-| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge)        |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion)        |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
 | `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `scene-*.png`), made with `--snapshot` |
@@ -51,6 +51,7 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--tab shop\|contracts\|stats\|options` | Popover tab to show (`stats` is the Village)                             |
 | `--village tavern\|forge\|guildHall\|shards\|records` | Village panel to open                                     |
 | `--dwarves 6,4,2,0 --hired --ale SEC`  | Tavern state: training levels by dwarf, all hires, ale flowing           |
+| `--recap`                              | Shows the "Since you last looked" card                                   |
 | `--found N --inlays ruby:3,quartz:2`   | Forge state: gems found (N quartz, halved for each rarer type), inlays by socket |
 | `--shards N --lifetime-shards N --rebirths N` | Rebirth state of the snapshot                                     |
 | `--depth N --squad N --pickaxe N`      | Starting state of the snapshot                                           |

@@ -57,6 +57,13 @@ enum DevSnapshot {
             case "max": model.buyMode = .max
             default: model.buyMode = .one
             }
+            if args.contains("--recap") {
+                // A sample "Since you last looked" summary, as after two hours with the popover closed.
+                let e = model.engine
+                model.recap = LookRecap(elapsed: 2 * 3600 + 10 * 60, meters: 18, pixels: e.pixelsPerSecond * 7800,
+                                        gems: e.expectedGemsPerSecond * 7800, contractsReady: e.contractsReady,
+                                        rebirthReady: e.canRebirth, purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle)
+            }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
             let size = view.fittingSize

@@ -21,10 +21,7 @@ struct ShopView: View {
         let focus = hovered ?? e.bestBuy(in: .pixels) ?? .pickaxe
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                PixelIcon(image: Sprites.pixelIcon, scale: 1.2)
-                Text("digging").foregroundStyle(Theme.muted)
-                PixelIcon(image: Sprites.gemIcon, scale: 1.2).padding(.leading, 4)
-                Text("specials").foregroundStyle(Theme.muted)
+                SpendBestButton(model: model)
                 Spacer()
                 Segmented(options: BuyMode.allCases, selection: $model.buyMode, compact: true) { $0.label }
             }
@@ -47,6 +44,29 @@ struct ShopView: View {
             .frame(maxHeight: .infinity)
             UpgradeDetail(model: model, id: focus)
         }
+    }
+}
+
+/// Claims contracts and buys the best purchases in one click (companion game: open, collect, close).
+struct SpendBestButton: View {
+    let model: AppModel
+    var large = false
+
+    var body: some View {
+        Button { model.spendBest() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles").font(.system(size: large ? 11 : 9.5, weight: .bold))
+                Text("Spend best").font(.system(size: large ? 12 : 10.5, weight: .bold))
+            }
+            .padding(.horizontal, large ? 12 : 9).padding(.vertical, large ? 5 : 3)
+            .foregroundStyle(Theme.onAccent)
+            .background(Theme.brassPlate, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.plateEdge))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Claims finished contracts, then buys the best upgrades, dwarf training and inlays it can afford")
+        .accessibilityLabel("Spend best: claim contracts and buy the best purchases")
     }
 }
 

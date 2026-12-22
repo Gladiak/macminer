@@ -14,9 +14,10 @@ public enum Tavern {
     public static func maxLevel(dwarf id: Int) -> Int { id == 3 ? 10 : 20 }
 
     /// Round of ale: price in seconds of current pixel income, duration, cooldown (from the moment it is drunk).
-    public static let aleCostSeconds = 240.0
-    public static let aleDuration = 600.0
-    public static let aleCooldown = 3600.0
+    /// Sized for a companion game opened every couple of hours (v1.4): 30 min of ×2 for 12 min of income.
+    public static let aleCostSeconds = 720.0
+    public static let aleDuration = 1800.0
+    public static let aleCooldown = 7200.0
     public static let aleMultiplier = 2.0
 
     /// Pixel cost of training dwarf `id` from `level` to `level + 1`.

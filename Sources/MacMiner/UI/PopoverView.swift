@@ -226,6 +226,13 @@ struct SceneOverlay: View {
             }
             if let r = model.offlineReport {
                 WelcomeBackView(report: r, elevator: e.level(.elevator)) { model.offlineReport = nil }
+            } else if let r = model.recap {
+                VStack {
+                    Spacer()
+                    RecapCard(model: model, recap: r)
+                        .padding(.horizontal, 30).padding(.bottom, 22)
+                }
+                .transition(.opacity)
             }
         }
     }
@@ -267,6 +274,51 @@ struct ToastView: View {
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(Theme.crust.opacity(0.9), in: Capsule())
         .overlay(Capsule().stroke(Theme.bronze.opacity(0.8)))
+    }
+}
+
+/// "Since you last looked": a short summary when the popover opens after a while.
+struct RecapCard: View {
+    let model: AppModel
+    let recap: LookRecap
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text("Since you last looked").font(.system(size: 11, weight: .bold))
+                Text(NumberFormat.duration(recap.elapsed)).font(.system(size: 10)).foregroundStyle(Theme.muted)
+                Spacer()
+                Button { model.recap = nil } label: {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+                        .frame(width: 18, height: 18).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close the summary")
+            }
+            HStack(spacing: 10) {
+                if recap.meters > 0 { Label("+\(recap.meters) m", systemImage: "arrow.down").labelStyle(.titleAndIcon) }
+                HStack(spacing: 3) { PixelIcon(image: Sprites.pixelIcon, scale: 1.1); Text("+" + NumberFormat.short(recap.pixels)) }
+                HStack(spacing: 3) { PixelIcon(image: Sprites.gemIcon, scale: 1.1); Text("+" + NumberFormat.short(recap.gems)).foregroundStyle(Theme.gem) }
+            }
+            .font(.system(size: 11, weight: .semibold).monospacedDigit())
+            HStack(spacing: 8) {
+                Text(waiting).font(.system(size: 10)).foregroundStyle(Theme.brass).lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                if recap.purchasesWaiting > 0 || recap.contractsReady > 0 { SpendBestButton(model: model) }
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(Theme.panel.opacity(0.96), in: RoundedRectangle(cornerRadius: 9))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.bronze.opacity(0.7)))
+    }
+
+    private var waiting: String {
+        var parts: [String] = []
+        if recap.purchasesWaiting > 0 { parts.append("\(recap.purchasesWaiting) \(recap.purchasesWaiting == 1 ? "purchase" : "purchases") waiting") }
+        if recap.contractsReady > 0 { parts.append("\(recap.contractsReady) \(recap.contractsReady == 1 ? "contract" : "contracts") done") }
+        if recap.rebirthReady { parts.append("Rebirth ready") }
+        if recap.aleReady { parts.append("ale ready") }
+        return parts.isEmpty ? "Saving up for the next buy" : parts.joined(separator: " · ")
     }
 }
 

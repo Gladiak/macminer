@@ -493,39 +493,11 @@ struct RebirthTests {
 }
 
 extension GameEngine {
-    /// The idle player of the simulations: buys the best purchase in each currency as soon as it is affordable
-    /// (saving up for it otherwise). With `tavern` dwarf training competes with the pixel upgrades and
-    /// specialists are hired when possible; the Round of ale is never drunk (it needs the popover open).
-    /// With `forge` inlays compete with the gem upgrades.
-    /// Returns the purchases made.
+    /// The idle player of the simulations: "Spend best" without claiming contracts (the loops claim them).
+    /// The Round of ale is never drunk (it needs the popover open). Returns the purchases made.
     @discardableResult
     func spendGreedily(tavern: Bool, forge: Bool = false) -> Int {
-        var n = 0
-        if tavern { for h in Hire.allCases where canHire(h) && (forge || h != .smith) { hire(h); n += 1 } }
-        while true {
-            let up = bestBuy(in: .pixels)
-            let upScore = up.flatMap { buyScore($0) } ?? 0
-            if tavern, let best = Dwarf.crew.compactMap({ d in trainingScore(d).map { (d, $0) } }).max(by: { $0.1 < $1.1 }),
-               best.1 > upScore {
-                guard canTrain(best.0) else { break }
-                train(best.0); n += 1
-                continue
-            }
-            guard let up, canAfford(up) else { break }
-            buy(up); n += 1
-        }
-        while true {
-            let up = bestBuy(in: .gems)
-            let upScore = up.flatMap { buyScore($0) } ?? 0
-            if forge, let best = bestInlay(), best.score > upScore {
-                guard inlay(best.gem, socket: best.socket) else { break }
-                n += 1
-                continue
-            }
-            guard let up, canAfford(up) else { break }
-            buy(up); n += 1
-        }
-        return n
+        spendBest(tavern: tavern, forge: forge, claimContracts: false).purchases
     }
 }
 
@@ -587,7 +559,7 @@ struct TavernTests {
         #expect(!shallow.canHire(.lamplighter), "hired from 300 m")
     }
 
-    @Test func roundOfAleDoublesPixelsForTenMinutes() {
+    @Test func roundOfAleDoublesPixelsForHalfAnHour() {
         let e = engine()
         let rate = e.pixelsPerSecond
         let price = e.aleCost
@@ -792,5 +764,57 @@ struct ForgeTests {
         #expect(forge.time < tavern.time, "the Forge speeds the run up")
         #expect((9 * 3600...18 * 3600).contains(forge.time), "about half a day")
         #expect(!forge.sockets.isEmpty)
+    }
+}
+
+@Suite("Companion") @MainActor
+struct CompanionTests {
+    @Test func spendBestClaimsAndBuysWhatTheGreedyPlayerWould() {
+        var s = GameState(seed: 41)
+        s.pixels = Big(5000); s.gems = Big(30)
+        let e = GameEngine(state: s)
+        let preview = e.spendPreview()
+        #expect(e.state.pixels == Big(5000), "the preview buys nothing")
+        let r = e.spendBest()
+        #expect(r == preview)
+        #expect(r.purchases > 0)
+        #expect(r.savingFor != nil, "it stops when the best buy is out of reach")
+        #expect(e.spendBest().purchases == 0, "nothing left to buy right after")
+    }
+
+    @Test func attentionWhenSomethingIsWaiting() {
+        var s = GameState(seed: 42)
+        let quiet = GameEngine(state: s)
+        #expect(!quiet.needsAttention)
+        s.depth = 505; s.maxDepth = 505
+        #expect(GameEngine(state: s).needsAttention, "Rebirth ready")
+    }
+
+    /// A companion game is opened every couple of hours: each opening spends with "Spend best" and drinks a round.
+    /// Several purchases must be waiting each time, and the ale must be ready again.
+    @Test func companionPacing() {
+        let e = GameEngine(state: GameState(seed: 11))
+        var t = 0.0
+        var openings: [(time: Double, purchases: Int, contracts: Int)] = []
+        let gap: Double = 7200
+        while t < 4.0 * 86400.0 {
+            var w = 0.0
+            while w < gap { let dt = t + w < 1800 ? 1.0 : 10; e.tick(dt); w += dt }
+            t += gap
+            #expect(!e.isAleActive && e.state.aleCooldown == 0, "the ale is ready again at every opening")
+            let r = e.spendBest()
+            openings.append((t, r.purchases, r.contractsClaimed))
+            if e.canRebirth, e.shardsOnOffer >= max(1, 2 * e.state.lifetimeShards) { e.rebirth(); e.spendBest() }
+            e.drinkAle()
+        }
+        func at(_ day: Double) -> (purchases: Int, contracts: Int) {
+            let o = openings.filter { $0.time > (day - 0.25) * 86400 && $0.time <= (day + 0.25) * 86400 }
+            return (o.map(\.purchases).min() ?? 0, o.map(\.contracts).reduce(0, +))
+        }
+        print("COMPANION purchases waiting after 2 h, by opening: \(openings.map { "\($0.purchases)" }.joined(separator: " "))")
+        print("COMPANION contracts claimed per opening: \(openings.map { "\($0.contracts)" }.joined(separator: " ")) · rebirths \(e.state.rebirths)")
+        for day in [1.0, 2, 3] {
+            #expect(at(day).purchases >= 3, "at least 3 purchases wait after 2 h on day \(Int(day))")
+        }
     }
 }
