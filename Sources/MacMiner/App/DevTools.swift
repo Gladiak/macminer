@@ -32,7 +32,7 @@ enum DevSnapshot {
             let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
             model.engine.replaceState(state)
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
-            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, initialTab: tab))
+            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab))
             let size = view.fittingSize
             view.frame = NSRect(origin: .zero, size: size)
             let win = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -46,6 +46,12 @@ enum DevSnapshot {
             return
         }
 
+        guard let image = renderScene(engine: engine, args: args) else { print("snapshot: nessuna texture"); return }
+        AppIcon.writePNG(image, to: output)
+    }
+
+    /// Fa girare la scena per un secondo e mezzo fuori schermo e ne cattura un fotogramma.
+    private static func renderScene(engine: GameEngine, args: [String]) -> CGImage? {
         let view = SKView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
         let win = NSWindow(contentRect: NSRect(x: -2000, y: -2000, width: view.frame.width, height: view.frame.height),
                            styleMask: .borderless, backing: .buffered, defer: false)
@@ -59,7 +65,6 @@ enum DevSnapshot {
             engine.tick(1.0 / 60)
             RunLoop.main.run(until: Date().addingTimeInterval(1.0 / 60))
         }
-        guard let tex = view.texture(from: scene) else { print("snapshot: nessuna texture"); return }
-        AppIcon.writePNG(tex.cgImage(), to: output)
+        return view.texture(from: scene)?.cgImage()
     }
 }

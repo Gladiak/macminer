@@ -1,16 +1,26 @@
 #!/bin/bash
 # Compila MacMiner e assembla MacMiner.app in build/.
 #
+# I valori (versione, bundle id, firma…) stanno in config/app.env; le variabili
+# d'ambiente omonime hanno la precedenza:
+#
 #   scripts/build-app.sh                 # firma ad-hoc (uso personale)
 #   SIGN_IDENTITY="Developer ID Application: Nome (TEAMID)" scripts/build-app.sh
 #                                        # firma Developer ID + hardened runtime (per la notarizzazione)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-0.1.0}"
+# Carica config/app.env senza sovrascrivere ciò che arriva dall'ambiente.
+while IFS='=' read -r key value; do
+  [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
+  if [ -z "${!key+x}" ]; then
+    value="${value%\"}"; value="${value#\"}"
+    export "$key=$value"
+  fi
+done < config/app.env
+
 BUILD_NUMBER="${BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
-BUNDLE_ID="${BUNDLE_ID:-it.filippoverni.macminer}"
-APP="build/MacMiner.app"
+APP="build/${APP_NAME}.app"
 
 if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode.app ]; then
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -30,19 +40,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>MacMiner</string>
-  <key>CFBundleDisplayName</key><string>MacMiner</string>
+  <key>CFBundleName</key><string>${APP_NAME}</string>
+  <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
   <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
   <key>CFBundleExecutable</key><string>MacMiner</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD_NUMBER}</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>CFBundleDevelopmentRegion</key><string>it</string>
-  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>${DEVELOPMENT_REGION}</string>
+  <key>LSMinimumSystemVersion</key><string>${MIN_MACOS}</string>
   <key>LSUIElement</key><true/>
-  <key>LSApplicationCategoryType</key><string>public.app-category.casual-games</string>
-  <key>NSHumanReadableCopyright</key><string>MacMiner</string>
+  <key>LSApplicationCategoryType</key><string>${APP_CATEGORY}</string>
+  <key>NSHumanReadableCopyright</key><string>${COPYRIGHT}</string>
 </dict>
 </plist>
 PLIST

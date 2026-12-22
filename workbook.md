@@ -2,7 +2,7 @@
 
 > Diario del progetto: decisioni, appunti, domande aperte. Le nuove decisioni si aggiungono in fondo al **Log decisioni** (§10).
 
-**Stato:** 🟡 Concept, in attesa di conferma prima di scrivere codice.
+**Stato:** 🟢 v1.0.0, prima versione giocabile. Presentazione in `README.md`, convenzioni in `AGENTS.md`.
 **Anteprima UI interattiva:** [`docs/mockups/ui-preview.html`](docs/mockups/ui-preview.html) (aprire nel browser)
 **Nome:** _macMiner_ (provvisorio)
 
@@ -188,8 +188,9 @@ Qualità: **Alta** (tutti gli strati), **Bilanciata** (senza tilt-shift e pulvis
   - `Sources/MacMiner`: `App/`, `UI/`, `Scene/`, `Pixel/`.
   - `Tests/MacMinerCoreTests`: Swift Testing.
 - **Build:** `scripts/build-app.sh` crea `build/MacMiner.app` con `Info.plist` (LSUIElement), icona generata dall'app (`--render-icon` + `iconutil`) e firma ad-hoc. Con `SIGN_IDENTITY="Developer ID Application: …"` firma con hardened runtime. Per distribuirla poi: `ditto -c -k --keepParent build/MacMiner.app MacMiner.zip`, `xcrun notarytool submit MacMiner.zip --keychain-profile <profilo> --wait`, `xcrun stapler staple build/MacMiner.app`.
+- **Configurazione:** versione, bundle id, macOS minimo, copyright e identità di firma stanno in `config/app.env`, letto da `scripts/build-app.sh` (le variabili d'ambiente omonime hanno la precedenza). Il bilanciamento resta in Swift (`Balance.swift`, `Upgrades.swift`), perché è tipizzato e verificato dal test `pacing`. Le preferenze dell'utente stanno in `UserDefaults`.
 - **Toolchain:** se `xcode-select` punta ai Command Line Tools, esportare `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (lo script lo fa da solo). Test: `swift test`.
-- **Strumenti di sviluppo:** `MacMiner --snapshot out.png [--depth N] [--popover]` rende la scena o il popover in un PNG; `--open` apre il popover all'avvio.
+- **Strumenti di sviluppo:** `MacMiner --snapshot out.png [--popover [--with-scene] [--tab shop|contracts|stats|options]] [--depth N] …` rende la scena o il popover in un PNG (elenco completo dei flag in `AGENTS.md`); `--open` apre il popover all'avvio.
 
 ## 9. Domande aperte
 
@@ -231,6 +232,9 @@ Qualità: **Alta** (tutti gli strati), **Bilanciata** (senza tilt-shift e pulvis
 | 2026-12-22 | Contratti della gilda (3 obiettivi brevi) in una scheda propria                     | ✅ richiesta utente |
 | 2026-12-22 | Popover senza scroll: pannello fisso, una riga per potenziamento, dettaglio in basso | ✅ richiesta utente |
 | 2026-12-22 | Fix: i salvataggi v1/v2 risultavano "manomessi" dopo l'aggiunta di campi nuovi     | ✅                  |
+| 2026-12-22 | Versione 1.0.0: prima versione giocabile                                             | ✅ richiesta utente |
+| 2026-12-22 | `README.md` con screenshot generati da `--snapshot`, `AGENTS.md` con le convenzioni   | ✅ richiesta utente |
+| 2026-12-22 | `config/app.env` per i dati di packaging; il bilanciamento resta in Swift             | ✅                  |
 
 ## 11. Appunti
 

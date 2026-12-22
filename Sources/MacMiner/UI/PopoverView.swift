@@ -18,11 +18,14 @@ enum PopoverTab: String, CaseIterable, Identifiable {
 struct PopoverView: View {
     let model: AppModel
     var staticScene = false
+    /// Solo per gli snapshot: un fotogramma della scena al posto dello sfondo statico.
+    var sceneImage: CGImage?
     @State private var tab: PopoverTab
 
-    init(model: AppModel, staticScene: Bool = false, initialTab: PopoverTab = .shop) {
+    init(model: AppModel, staticScene: Bool = false, sceneImage: CGImage? = nil, initialTab: PopoverTab = .shop) {
         self.model = model
         self.staticScene = staticScene
+        self.sceneImage = sceneImage
         _tab = State(initialValue: initialTab)
     }
 
@@ -33,7 +36,9 @@ struct PopoverView: View {
         VStack(spacing: 0) {
             HUDView(model: model)
             ZStack {
-                if staticScene {
+                if let sceneImage {
+                    Image(decorative: sceneImage, scale: 1).resizable().interpolation(.none)
+                } else if staticScene {
                     LinearGradient(colors: [Color(hex: 0x2A2D30), Color(hex: 0x121314)], startPoint: .top, endPoint: .bottom)
                 } else {
                     SceneContainer(model: model)
