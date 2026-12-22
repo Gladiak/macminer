@@ -80,6 +80,7 @@ Gem types (draft): the value is how many gems a find is worth.
 ### v1.1–v1.3: Village (design in §5b)
 
 - [x] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree (done 2026-12-22)
+- [x] **v1.3 Forge:** Grenna the Smith, pickaxe sockets, gem inlays (done 2026-12-22)
 - [x] **v1.2 Tavern:** dwarf levels and abilities, Odo the Lamplighter, Round of ale (done 2026-12-22; the Smith arrives with the Forge, the Scout with Expeditions)
 - [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
 - [x] Crew tab becomes **Village**: Tavern, Guild Hall, Core Shards and Records cards; the Forge joins in v1.3
@@ -151,7 +152,7 @@ Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Taver
 4. Dwarves are cosmetic: only their number matters.
 5. A session has one decision only: which upgrade to buy.
 
-**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows one card per building: **Tavern** (v1.2), **Guild Hall** (the Rebirth), **Core Shards** (the tree) and **Records** (stats, crew and gem collection); the **Forge** is added in v1.3. Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
+**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows one card per building: **Tavern** (v1.2), **Forge** (v1.3), **Guild Hall** (the Rebirth), **Core Shards** (the tree) and **Records** (stats, crew and gem collection); the **Forge** (v1.3). Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
 
 ### Rebirth ("Guild Hall")
 
@@ -187,17 +188,17 @@ The run ends by choice: the Guild opens a new shaft, and the crew starts again f
 - **What resets:** depth, pixels, gems, upgrade levels, Tavern levels, active contracts, gem vein.
 - **What stays:** shards and shard tree, max depth ever reached, gems found by type (the collection), Forge sockets and inlays, hired dwarves, settings, statistics.
 - **Pacing targets:** first Rebirth after about a day (500 m); the second run reaches 500 m in about a third of the time (~8 h), and each further run a little faster; before the first Rebirth, with Tavern and Forge, the wait between purchases (of any kind) after one day stays under 10 min.
-- **Simulated (test `rebirthPacing`, two weeks).** The greedy player trains the dwarves at the Tavern, rebirths when the shards on offer are at least double the lifetime shards, or after 2 h without purchases, and spends shards on the cheapest node:
+- **Simulated (test `rebirthPacing`, two weeks).** The greedy player trains the dwarves at the Tavern, inlays gems at the Forge, rebirths when the shards on offer are at least double the lifetime shards, or after 2 h without purchases, and spends shards on the cheapest node:
 
   | Run | Reaches 500 m after | Rebirth at (total time) | v1.1, without the Tavern |
   | --- | ------------------- | ----------------------- | ------------------------ |
-  | 1   | 16 h                | 16 h                    | 1 d 5 h                  |
-  | 2   | 2 h 03 min          | 2 d 9 h                 | 4 h 23 min               |
-  | 3   | 42 min              | 4 d 19 h                | 1 h 25 min               |
-  | 4   | 19 min              | 7 d 3 h                 | 41 min                   |
-  | 5–8 | 11 → 2 min          | every ~1.5 days         | 27 → 8 min               |
+  | 1   | 11 h 33 min         | 11 h 33 min             | 1 d 5 h                  |
+  | 2   | 1 h 09 min          | 2 d 8 h                 | 4 h 23 min               |
+  | 3   | 21 min              | 5 d 6 h                 | 1 h 25 min               |
+  | 4   | 9 min               | 6 d 22 h                | 41 min                   |
+  | 5–8 | 2 min → 37 s        | every ~1.5 days         | 27 → 8 min               |
 
-  After two weeks: 7 Rebirths, 311 lifetime shards (+1,555%), deepest point 782 m (v1.1: 6 Rebirths, 242 shards, 729 m). Later runs race through the first 500 m and then slow down on the harder layers: the Rebirth is the main progression and each run goes a little deeper. The test checks: at least two Rebirths in two weeks, the first run reaching 500 m within 12 h–3 days, and the second run at least twice as fast.
+  With Tavern and Forge (v1.3). After two weeks: 7 Rebirths, 344 lifetime shards (+1,720%), deepest point 821 m (v1.1: 6 Rebirths, 242 shards, 729 m). The first Rebirth now comes after about half a day, not a day: the test's bound moved from 12 h to 9 h (§10). Later runs race through the first 500 m and then slow down on the harder layers: the Rebirth is the main progression and each run goes a little deeper. The test checks: at least two Rebirths in two weeks, the first run reaching 500 m within 12 h–3 days, and the second run at least twice as fast.
 - **Confirmation:** a native `NSAlert` with what is lost and what is gained, and an automatic backup of the save before the reset.
 
 ### Tavern
@@ -236,6 +237,17 @@ The dwarves stop being decoration: each one levels up and has an ability of thei
 - **Panel layout:** one row per dwarf (face, name, level, ability before → after, Train button), plus the Round of ale button at the bottom. With 4 dwarves and 3 hires it fits in the panel like the Shop does.
 
 ### Forge
+
+**Status: implemented in v1.3** (`Forge.swift`, `GameEngine` › Forge, `ForgeView` in `UI/Village.swift`). What changed from the draft below, after simulating it:
+
+- **The collection limits the total grades of a type**, not each inlay: holding N grades of Ruby on the whole pickaxe needs 5, 15, 45, 135… rubies found (`5 × 3^(N − 1)`). With the draft's per-inlay rule (`5 × 2^(grade − 1)`) every socket held Quartz 5 and the first 500 m came after 7 h 23 min; even `3^` per inlay gave 8 h. The new rule also pushes toward varied builds, which is the point of the Forge.
+- **Softer bonuses per grade:** Quartz +4% swings, Ruby +5% damage, Sapphire +1% crit chance (crits ×5, so +4% average damage), Emerald +0.4% gem chance, Amethyst +8% gem value, Diamond +4% damage and gem value. With the draft's values the run was again halved.
+- **Bulk finds count by type.** Layers broken in bulk (offline, very high DPS) used to add only Quartz to the collection; they now add each type in proportion to its odds, so the Forge also progresses while away.
+- **Sockets** follow the best pickaxe tier ever bought (`bestPickaxeLevel`, kept through the Rebirth). Grenna is hired at the Tavern from 150 m for 30 layers' worth of HP at that depth (221K pixels).
+- **Simulated (test `forgePacing`):** with Tavern and Forge the idle player reaches 500 m after **11 h 33 min** (Tavern only 16 h, neither 1 d 5 h), with Quartz 3, Ruby 3, Sapphire 3, Emerald 2 set. The second run takes 1 h 09 min. One purchase every ~25–30 min at one day: the "under 10 min" target in the Rebirth section is **not met** and stays open (§9).
+- **Not done yet:** the inlaid gems on the pickaxe in the Shop icon and on the Dig Boss's pickaxe in the scene.
+
+**Draft (2026-12-22):**
 
 Gem types finally matter: the Smith inlays gems in the pickaxe, and every type gives a different bonus.
 
@@ -353,6 +365,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 13. **Village tab:** replaces the Crew tab.
 14. **New dwarves:** Grenna Ashforge (Smith), Odo Lanternwick (Lamplighter), Maggra Deepdelve (Scout), as proposed.
 15. **Forge swap:** emptying a socket gives back half the gems.
+16. **Open (2026-12-22): pacing with all three features.** With Tavern and Forge the idle player reaches 500 m after ~11.5 h instead of the planned day, and at one day buys something only every ~25–30 min (target: under 10 min). Options: (a) keep it, a faster game; (b) raise the Rebirth threshold back toward a day (e.g. 550 m); (c) slow the base curve (HP growth). *Author's answer:*
 
 ## 10. Decision log
 
@@ -394,6 +407,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Adopt the approved RPG pixel art for all four dwarves, portraits, blocks and five biomes. Keep miners about one tile tall so the crew and upcoming gems stay visible. Animate full-body strikes independently of damage to preserve pacing. Group rapid reward popups on the side wall to keep the crew visible. | ✅ user request |
 | 2026-12-22 | v1.1 Rebirth implemented: Village tab with Guild Hall, Core Shards and Records; save v4 | ✅ user request |
 | 2026-12-22 | v1.2 Tavern implemented: dwarf training with capped abilities (open-ended levels made the first 500 m take 1 h), Odo the Lamplighter, Round of ale; save v5 | ✅ user request; caps decided in simulation |
+| 2026-12-22 | v1.3 Forge implemented: the collection limits the total grades per gem type, softer bonuses, bulk finds by type; save v6. First Rebirth now ~half a day (rebirthPacing bound 12 h → 9 h) | ✅ user request; numbers decided in simulation |
 
 ## 11. Notes
 

@@ -182,6 +182,10 @@ final class AppModel {
             showToast(.contract, "Contract complete: \(c.title)")
         case let .hired(h):
             showToast(.info, "\(h.name) joins the Tavern!")
+        case let .inlaid(i):
+            showToast(.info, "\(i.gem.name) set in the pickaxe, grade \(i.grade)")
+        case let .socketOpened(n):
+            showToast(.unlock, "New socket in the pickaxe! (\(n) of \(Forge.maxSockets))")
         case .aleStarted:
             showToast(.info, "A round for everyone! Pixels ×2")
         case .rebirthAvailable:
@@ -361,6 +365,14 @@ final class AppModel {
 
     func hire(_ h: Hire) {
         if engine.hire(h) { save(); onBarChange?() }
+    }
+
+    func inlay(_ gem: GemType, socket: Int) {
+        if engine.inlay(gem, socket: socket) { save(); onBarChange?() }
+    }
+
+    func emptySocket(_ socket: Int) {
+        if engine.emptySocket(socket) { save(); onBarChange?() }
     }
 
     func drinkAle() {

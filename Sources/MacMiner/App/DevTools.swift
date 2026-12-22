@@ -27,6 +27,18 @@ enum DevSnapshot {
             for (id, v) in args[i + 1].split(separator: ",").enumerated() { if let n = Int(v), n > 0 { state.dwarfLevels[id] = n } }
         }
         if args.contains("--hired") { state.hires = Set(Hire.allCases) }
+        // --inlays ruby:3,quartz:2 fills the sockets in order; --found N sets every gem's finds.
+        if let i = args.firstIndex(of: "--found"), i + 1 < args.count, let n = Int(args[i + 1]) {
+            for g in GemType.allCases { state.gemsFound[g] = max(0, n >> g.rawValue) }
+        }
+        if let i = args.firstIndex(of: "--inlays"), i + 1 < args.count {
+            for (k, item) in args[i + 1].split(separator: ",").enumerated() {
+                let p = item.split(separator: ":")
+                if let g = GemType.allCases.first(where: { $0.name.lowercased() == p.first?.lowercased() }) {
+                    state.sockets[k] = Inlay(gem: g, grade: p.count > 1 ? Int(p[1]) ?? 1 : 1)
+                }
+            }
+        }
         if let i = args.firstIndex(of: "--ale"), i + 1 < args.count, let sec = Double(args[i + 1]) { state.aleRemaining = sec; state.aleCooldown = Tavern.aleCooldown }
         state.pixels = Big(args.firstIndex(of: "--pixels").flatMap { Double(args[$0 + 1]) } ?? 25_000)
         state.totalPixels = Big(482_000_000)

@@ -40,6 +40,10 @@ public struct GameState: Codable, Sendable, Equatable {
     public var hires: Set<Hire> = []
     public var aleRemaining: Double = 0
     public var aleCooldown: Double = 0
+    /// Forge (v6): inlays by socket index and the highest pickaxe level ever bought (sockets come from its tier).
+    /// Both survive the Rebirth.
+    public var sockets: [Int: Inlay] = [:]
+    public var bestPickaxeLevel: Int = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -69,6 +73,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case contracts, contractSerial, contractsDone
         case shards, lifetimeShards, shardTree, rebirths, bestDepth
         case dwarfLevels, hires, aleRemaining, aleCooldown
+        case sockets, bestPickaxeLevel
         case createdAt, lastSaved
     }
 
@@ -109,6 +114,9 @@ public struct GameState: Codable, Sendable, Equatable {
         hires = Set((try c.decodeIfPresent([String].self, forKey: .hires) ?? []).compactMap(Hire.init(rawValue:)))
         aleRemaining = try c.decodeIfPresent(Double.self, forKey: .aleRemaining) ?? 0
         aleCooldown = try c.decodeIfPresent(Double.self, forKey: .aleCooldown) ?? 0
+        let rawSockets = try c.decodeIfPresent([String: Inlay].self, forKey: .sockets) ?? [:]
+        sockets = Dictionary(uniqueKeysWithValues: rawSockets.compactMap { k, v in Int(k).map { ($0, v) } })
+        bestPickaxeLevel = try c.decodeIfPresent(Int.self, forKey: .bestPickaxeLevel) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -150,6 +158,10 @@ public struct GameState: Codable, Sendable, Equatable {
         if !hires.isEmpty { try c.encode(hires.map(\.rawValue).sorted(), forKey: .hires) }
         if aleRemaining != 0 { try c.encode(aleRemaining, forKey: .aleRemaining) }
         if aleCooldown != 0 { try c.encode(aleCooldown, forKey: .aleCooldown) }
+        if !sockets.isEmpty {
+            try c.encode(Dictionary(uniqueKeysWithValues: sockets.map { (String($0.key), $0.value) }), forKey: .sockets)
+        }
+        if bestPickaxeLevel != 0 { try c.encode(bestPickaxeLevel, forKey: .bestPickaxeLevel) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

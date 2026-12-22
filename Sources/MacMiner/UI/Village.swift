@@ -2,12 +2,12 @@ import SwiftUI
 import MacMinerCore
 
 /// The Village tab: one card per building; a card opens its panel, with a way back. Nothing scrolls.
-/// The Forge will join them in v1.3 (workbook §5b).
+/// Buildings: Tavern, Forge, Guild Hall, Core Shards, Records (workbook §5b).
 struct VillageView: View {
     let model: AppModel
     @State private var page: Page?
 
-    enum Page: String { case tavern, guildHall, shards, records }
+    enum Page: String { case tavern, forge, guildHall, shards, records }
 
     init(model: AppModel, initialPage: Page? = nil) {
         self.model = model
@@ -17,6 +17,7 @@ struct VillageView: View {
     var body: some View {
         switch page {
         case .tavern: VillagePanel(title: "Tavern", back: back) { TavernView(model: model) }
+        case .forge: VillagePanel(title: "Forge", back: back) { ForgeView(model: model) }
         case .guildHall: VillagePanel(title: "Guild Hall", back: back) { GuildHallView(model: model) }
         case .shards: VillagePanel(title: "Core Shards", back: back) { ShardTreeView(model: model) }
         case .records: VillagePanel(title: "Records", back: back) { RecordsView(model: model) }
@@ -25,6 +26,13 @@ struct VillageView: View {
     }
 
     private func back() { page = nil }
+
+    private var forgeStatus: String {
+        let e = model.engine
+        guard e.isForgeOpen else { return "Hire \(Hire.smith.name) at the Tavern (from \(Hire.smith.depth) m)" }
+        let used = (0..<e.socketCount).filter { e.inlay(at: $0) != nil }.count
+        return "\(used)/\(e.socketCount) sockets set · gems inlaid in the pickaxe"
+    }
 
     private var tavernStatus: String {
         let e = model.engine
@@ -42,6 +50,9 @@ struct VillageView: View {
         return VStack(spacing: 6) {
             VillageCard(symbol: "mug.fill", title: "Tavern", status: tavernStatus, highlight: e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }) {
                 page = .tavern
+            }
+            VillageCard(symbol: "hammer.fill", title: "Forge", status: forgeStatus, highlight: e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false) {
+                page = .forge
             }
             VillageCard(symbol: "building.columns.fill", title: "Guild Hall",
                         status: e.canRebirth ? "Rebirth ready: +\(e.shardsOnOffer) Core Shards"
@@ -142,13 +153,15 @@ struct TavernView: View {
 private struct PriceButton: View {
     let text: String
     var pixels = true
+    /// Gem price instead of pixels.
+    var gems = false
     let enabled: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 3) {
-                if pixels { PixelIcon(image: Sprites.pixelIcon, scale: 1.1) }
+                if pixels { PixelIcon(image: gems ? Sprites.gemIcon : Sprites.pixelIcon, scale: 1.1) }
                 Text(text).font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
             }
             .lineLimit(1)
@@ -246,7 +259,7 @@ private struct HireRow: View {
         let hired = e.isHired(hire)
         let reached = e.state.maxDepth >= hire.depth
         TavernRow(title: hire.name, badge: hire.role, dimmed: !hired && !reached) {
-            Image(systemName: "flame.fill").font(.system(size: 13)).foregroundStyle(Theme.bronze)
+            Image(systemName: hire == .smith ? "hammer.fill" : "flame.fill").font(.system(size: 13)).foregroundStyle(Theme.bronze)
         } detail: {
             Text(hire.effect).foregroundStyle(hired ? Theme.text.opacity(0.85) : Theme.muted)
         } trailing: {
@@ -289,6 +302,173 @@ private struct AleBar: View {
                     .accessibilityLabel("Buy a round of ale for \(NumberFormat.short(e.aleCost)) pixels")
             }
         }
+    }
+}
+
+// MARK: - Forge
+
+/// Sockets of the pickaxe, then the six gems: inlay, raise a grade or swap in the selected socket.
+struct ForgeView: View {
+    let model: AppModel
+    @State private var selected: Int?
+
+    var body: some View {
+        let e = model.engine
+        if !e.isForgeOpen {
+            VStack(spacing: 8) {
+                Image(systemName: "hammer.fill").font(.system(size: 26)).foregroundStyle(Theme.bronze.opacity(0.6))
+                Text("The Forge is cold").font(.system(size: 13, weight: .bold))
+                Text("Hire \(Hire.smith.name), the Smith, at the Tavern (from \(Hire.smith.depth) m). She inlays the gems you find in the pickaxe: every type gives its own bonus, and inlays are kept through the Rebirth.")
+                    .font(.system(size: 10)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 24).frame(maxHeight: .infinity)
+        } else {
+            let socket = min(selected ?? defaultSocket(e), e.socketCount - 1)
+            VStack(spacing: 3) {
+                SocketStrip(model: model, selected: socket) { selected = $0 }
+                SocketInfo(model: model, socket: socket)
+                ForEach(GemType.allCases) { g in GemRow(model: model, gem: g, socket: socket).frame(maxHeight: .infinity) }
+            }
+            .padding(.horizontal, 8).padding(.bottom, 6)
+        }
+    }
+
+    /// The first empty socket, or the first one.
+    private func defaultSocket(_ e: GameEngine) -> Int {
+        (0..<e.socketCount).first { e.inlay(at: $0) == nil } ?? 0
+    }
+}
+
+private struct SocketStrip: View {
+    let model: AppModel
+    let selected: Int
+    let select: (Int) -> Void
+
+    var body: some View {
+        let e = model.engine
+        HStack(spacing: 6) {
+            ForEach(0..<Forge.maxSockets, id: \.self) { i in
+                let open = i < e.socketCount
+                let set = e.inlay(at: i)
+                Button { if open { select(i) } } label: {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6).fill(Theme.ironPlate)
+                        if let set {
+                            VStack(spacing: 1) {
+                                PixelIcon(image: Sprites.gemIcon(set.gem), scale: 2)
+                                Text(roman(set.grade)).font(.system(size: 8, weight: .heavy, design: .serif)).foregroundStyle(Theme.brass)
+                            }
+                        } else if open {
+                            Circle().stroke(Theme.iron, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2])).frame(width: 14, height: 14)
+                        } else {
+                            Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.iron)
+                        }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 38)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(i == selected ? Theme.bronze : Theme.line, lineWidth: i == selected ? 2 : 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!open)
+                .accessibilityLabel(open ? (set.map { "Socket \(i + 1): \($0.gem.name) grade \($0.grade)" } ?? "Socket \(i + 1): empty")
+                                         : "Socket \(i + 1): locked")
+            }
+        }
+        .padding(.horizontal, 2).padding(.bottom, 2)
+    }
+
+    private func roman(_ n: Int) -> String {
+        ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][min(max(n, 1), 10) - 1]
+    }
+}
+
+private struct SocketInfo: View {
+    let model: AppModel
+    let socket: Int
+
+    var body: some View {
+        let e = model.engine
+        HStack(spacing: 6) {
+            if let set = e.inlay(at: socket) {
+                Text("Socket \(socket + 1): \(set.gem.name) grade \(set.grade)").font(.system(size: 10, weight: .semibold))
+                Spacer()
+                Button { model.emptySocket(socket) } label: {
+                    HStack(spacing: 3) {
+                        Text("Empty").font(.system(size: 10, weight: .semibold))
+                        Text("+\(NumberFormat.short((Forge.spent(set) * 0.5).floored))").font(.system(size: 10).monospacedDigit()).opacity(0.75)
+                        PixelIcon(image: Sprites.gemIcon, scale: 1)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+                    .foregroundStyle(Theme.text)
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Empty socket \(socket + 1), half the gems back")
+            } else {
+                Text("Socket \(socket + 1) is empty: pick a gem").font(.system(size: 10, weight: .semibold))
+                Spacer()
+                if e.socketCount < Forge.maxSockets, let tier = PickaxeTier(rawValue: e.socketCount) {
+                    Text("Next socket: \(tier.name) pickaxe").font(.system(size: 9.5)).foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .frame(height: 20)
+        .padding(.horizontal, 4)
+    }
+}
+
+private struct GemRow: View {
+    let model: AppModel
+    let gem: GemType
+    let socket: Int
+
+    var body: some View {
+        let e = model.engine
+        let held = e.inlay(at: socket)
+        let missing = e.findsMissing(gem, socket: socket)
+        let p = e.inlayPreview(gem, socket: socket)
+        let found = e.state.gemsFound[gem, default: 0]
+        let verb = held?.gem == gem ? "Grade \(e.nextGrade(gem, socket: socket))" : (held == nil ? "Inlay" : "Swap")
+        HStack(spacing: 6) {
+            PixelIcon(image: Sprites.gemIcon(gem), scale: 1.6)
+                .frame(width: 22, height: 22)
+                .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
+                .saturation(found == 0 ? 0 : 1).opacity(found == 0 ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) {
+                    Text(gem.name).font(.system(size: 11, weight: .bold))
+                    Text("\(found) found · \(e.inlaidGrades(gem))/\(e.supportedGrades(gem)) grades")
+                        .font(.system(size: 9).monospacedDigit()).foregroundStyle(Theme.copper)
+                }
+                HStack(spacing: 3) {
+                    Text(Forge.bonusText(gem) + " per grade").foregroundStyle(Theme.muted)
+                    if missing == 0 {
+                        Text("·").foregroundStyle(Theme.muted)
+                        Text(p.before).foregroundStyle(Theme.muted)
+                        Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
+                        Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
+                    }
+                }
+                .font(.system(size: 9.5).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 4)
+            if missing > 0 {
+                Text("find \(missing) more").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
+                    .frame(minWidth: 72)
+            } else {
+                PriceButton(text: "\(verb) \(NumberFormat.short(e.inlayCost(gem, socket: socket)))", gems: true,
+                            enabled: e.canInlay(gem, socket: socket)) { model.inlay(gem, socket: socket) }
+                    .accessibilityLabel("\(verb) \(gem.name) in socket \(socket + 1) for \(NumberFormat.short(e.inlayCost(gem, socket: socket))) gems")
+            }
+        }
+        .padding(.horizontal, 7)
+        .frame(maxHeight: .infinity)
+        .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
     }
 }
 

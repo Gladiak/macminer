@@ -461,7 +461,7 @@ struct RebirthTests {
         #expect(st.shardTree == s.shardTree)
     }
 
-    /// Greedy player who also trains dwarves, rebirths and spends shards: the Rebirth loop must speed up later runs.
+    /// Greedy player who also trains dwarves, inlays gems, rebirths and spends shards: the Rebirth loop must speed up later runs.
     @Test func rebirthPacing() {
         let e = GameEngine(state: GameState(seed: 11))
         var t = 0.0, lastBuy = 0.0
@@ -473,7 +473,7 @@ struct RebirthTests {
             e.tick(dt)
             t += dt
             for c in e.state.contracts where c.isComplete(e.state) { e.claimContract(c.id) }
-            if e.spendGreedily(tavern: true) > 0 { lastBuy = t }
+            if e.spendGreedily(tavern: true, forge: true) > 0 { lastBuy = t }
             if reach500.count == rebirthTimes.count, e.state.maxDepth >= Rebirth.minDepth { reach500.append(t - runStart) }
             if e.canRebirth, e.shardsOnOffer >= max(1, 2 * e.state.lifetimeShards) || t - lastBuy > 7200 {
                 e.rebirth()
@@ -487,7 +487,7 @@ struct RebirthTests {
         print("REBIRTH reached 500 m after: \(reach500.map { NumberFormat.duration($0) }.joined(separator: ", "))")
         print("REBIRTH at: \(rebirthTimes.map { NumberFormat.duration($0) }.joined(separator: ", ")) · lifetime shards \(e.state.lifetimeShards) · best \(e.state.deepestEver) m · tree \(e.state.shardTree.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: " "))")
         #expect(rebirthTimes.count >= 2, "at least two Rebirths in two weeks")
-        #expect((12 * 3600...3 * 86400).contains(reach500[0]), "first run reaches 500 m in about a day")
+        #expect((9 * 3600...3 * 86400).contains(reach500[0]), "first run reaches 500 m in about half a day (Tavern and Forge)")
         if reach500.count > 1 { #expect(reach500[1] <= reach500[0] / 2, "the second run is much faster") }
     }
 }
@@ -496,11 +496,12 @@ extension GameEngine {
     /// The idle player of the simulations: buys the best purchase in each currency as soon as it is affordable
     /// (saving up for it otherwise). With `tavern` dwarf training competes with the pixel upgrades and
     /// specialists are hired when possible; the Round of ale is never drunk (it needs the popover open).
+    /// With `forge` inlays compete with the gem upgrades.
     /// Returns the purchases made.
     @discardableResult
-    func spendGreedily(tavern: Bool) -> Int {
+    func spendGreedily(tavern: Bool, forge: Bool = false) -> Int {
         var n = 0
-        if tavern { for h in Hire.allCases where canHire(h) { hire(h); n += 1 } }
+        if tavern { for h in Hire.allCases where canHire(h) && (forge || h != .smith) { hire(h); n += 1 } }
         while true {
             let up = bestBuy(in: .pixels)
             let upScore = up.flatMap { buyScore($0) } ?? 0
@@ -513,7 +514,17 @@ extension GameEngine {
             guard let up, canAfford(up) else { break }
             buy(up); n += 1
         }
-        while let id = bestBuy(in: .gems), canAfford(id) { buy(id); n += 1 }
+        while true {
+            let up = bestBuy(in: .gems)
+            let upScore = up.flatMap { buyScore($0) } ?? 0
+            if forge, let best = bestInlay(), best.score > upScore {
+                guard inlay(best.gem, socket: best.socket) else { break }
+                n += 1
+                continue
+            }
+            guard let up, canAfford(up) else { break }
+            buy(up); n += 1
+        }
         return n
     }
 }
@@ -649,5 +660,137 @@ struct TavernTests {
         #expect(tav.reach500 < base.reach500, "the Tavern speeds the run up")
         #expect((12 * 3600...24 * 3600).contains(tav.reach500), "first 500 m still takes most of a day")
         #expect(tav.depthAt1d <= base.depthAt1d + 90, "a bonus, not a new curve")
+    }
+}
+
+@Suite("Forge") @MainActor
+struct ForgeTests {
+    func engine(pickaxe: Int = 30, found: [GemType: Int] = [:], gems: Double = 1e6, smith: Bool = true) -> GameEngine {
+        var s = GameState(seed: 31)
+        s.levels = [.pickaxe: pickaxe, .squad: 12]
+        s.gems = Big(gems)
+        s.gemsFound = found
+        if smith { s.hires = [.smith] }
+        return GameEngine(state: s)
+    }
+
+    @Test func socketsFollowTheBestPickaxeTierEver() {
+        #expect(engine(pickaxe: 0).socketCount == 1)
+        #expect(engine(pickaxe: 24).socketCount == 1)
+        #expect(engine(pickaxe: 25).socketCount == 2, "Stone pickaxe")
+        #expect(engine(pickaxe: 200).socketCount == Forge.maxSockets)
+        var s = GameState(seed: 32)
+        s.depth = 510; s.maxDepth = 510; s.levels = [.pickaxe: 60]
+        let e = GameEngine(state: s)
+        e.rebirth()
+        #expect(e.level(.pickaxe) == 0)
+        #expect(e.socketCount == 3, "the best tier is remembered across the Rebirth")
+    }
+
+    @Test func forgeNeedsGrenna() {
+        let e = engine(found: [.quartz: 10], smith: false)
+        #expect(!e.isForgeOpen)
+        #expect(!e.canInlay(.quartz, socket: 0))
+        #expect(Hire.smith.depth == 150)
+    }
+
+    @Test func collectionLimitsTotalGradesOfAType() {
+        let e = engine(found: [.quartz: 14, .ruby: 5])
+        #expect(Forge.cost(.quartz, grade: 1) == Big(10))
+        #expect(Forge.cost(.ruby, grade: 2) == Big(60))
+        #expect(e.supportedGrades(.quartz) == 1, "15 finds are needed for two grades")
+        #expect(e.inlay(.quartz, socket: 0))
+        #expect(!e.canInlay(.quartz, socket: 0), "grade 2 needs 15 quartz found")
+        #expect(!e.canInlay(.quartz, socket: 1), "and so does a second quartz socket")
+        #expect(e.findsMissing(.quartz, socket: 1) == 1)
+        #expect(e.inlay(.ruby, socket: 1))
+        #expect(e.state.gems.isApproximately(Big(1e6 - 10 - 20)))
+    }
+
+    @Test func bonusesApply() {
+        let e = engine(found: [.quartz: 100, .ruby: 100, .sapphire: 100, .emerald: 100, .amethyst: 100, .diamond: 100], gems: 1e9)
+        let swings = e.swingsPerSecond, dmg = e.damagePerSwing, chance = e.baseGemChance, value = e.gemValueMultiplier
+        e.inlay(.quartz, socket: 0); e.inlay(.quartz, socket: 0)                  // grade 2
+        #expect(abs((e.swingsPerSecond / swings).doubleValue - 1.08) < 1e-9)
+        e.inlay(.ruby, socket: 1)
+        #expect(abs((e.damagePerSwing / dmg).doubleValue - 1.05) < 1e-9)
+        e.emptySocket(1); e.inlay(.sapphire, socket: 1); e.inlay(.sapphire, socket: 1)
+        #expect(abs(e.critChance - 0.02) < 1e-12)
+        #expect(abs((e.damagePerSwing / dmg).doubleValue - 1.08) < 1e-9, "2% crits at ×5 average +8%")
+        e.emptySocket(1); e.inlay(.emerald, socket: 1)
+        #expect(abs(e.baseGemChance - chance - 0.004) < 1e-12)
+        e.emptySocket(1); e.inlay(.amethyst, socket: 1)
+        #expect(abs((e.gemValueMultiplier / value).doubleValue - 1.08) < 1e-9)
+        e.emptySocket(1); e.inlay(.diamond, socket: 1)
+        #expect(abs((e.damagePerSwing / dmg).doubleValue - 1.04) < 1e-9)
+        #expect(abs((e.gemValueMultiplier / value).doubleValue - 1.04) < 1e-9)
+    }
+
+    @Test func emptyingAndSwappingGiveHalfBack() {
+        let e = engine(found: [.ruby: 50, .quartz: 50], gems: 1000)
+        e.inlay(.ruby, socket: 0); e.inlay(.ruby, socket: 0)                      // 20 + 60
+        #expect(e.state.gems == Big(920))
+        #expect(e.emptySocket(0))
+        #expect(e.state.gems == Big(960), "half of 80 back")
+        e.inlay(.ruby, socket: 0)                                                  // −20
+        #expect(e.inlay(.quartz, socket: 0), "a swap empties the socket first")  // +10, −10
+        #expect(e.state.gems == Big(940))
+        #expect(e.inlay(at: 0) == Inlay(gem: .quartz, grade: 1))
+    }
+
+    @Test func inlaysSurviveRebirthAndSaving() throws {
+        var s = GameState(seed: 33)
+        s.depth = 505; s.maxDepth = 505; s.levels = [.pickaxe: 30]
+        s.hires = [.smith]; s.gems = Big(500); s.gemsFound = [.ruby: 20]
+        let e = GameEngine(state: s)
+        #expect(e.inlay(.ruby, socket: 1))
+        e.rebirth()
+        #expect(e.inlay(at: 1) == Inlay(gem: .ruby, grade: 1))
+        let st = try SaveCodec.decode(SaveCodec.encode(e.state)).get().state
+        #expect(st.sockets == [1: Inlay(gem: .ruby, grade: 1)])
+        #expect(st.bestPickaxeLevel == 30)
+    }
+
+    /// v5 files have no Forge fields: they load with their checksum intact.
+    @Test func loadsVersion5Saves() throws {
+        var s = GameState(seed: 34)
+        s.depth = 80; s.maxDepth = 80; s.dwarfLevels = [0: 2]
+        let json = try #require(String(data: try SaveCodec.encode(s), encoding: .utf8))
+        #expect(!json.contains("\"sockets\"") && !json.contains("\"bestPickaxeLevel\""))
+        let v5 = json.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 5")
+        let st = try SaveCodec.decode(Data(v5.utf8)).get().state
+        #expect(st.dwarfLevels == [0: 2] && st.sockets.isEmpty)
+    }
+
+    /// Layers broken in bulk (offline, very high DPS) grow the collection by type, not only Quartz.
+    @Test func bulkFindsGrowTheWholeCollection() {
+        var s = GameState(seed: 35)
+        s.depth = 300; s.maxDepth = 300
+        s.levels = [.pickaxe: 120, .squad: 100, .lantern: 20, .dynamite: 5]
+        let e = GameEngine(state: s)
+        e.markSaved(Date(timeIntervalSince1970: 0))
+        e.applyOffline(now: Date(timeIntervalSince1970: 8 * 3600))
+        #expect(e.state.gemsFound[.ruby, default: 0] > 0)
+        #expect(e.state.gemsFound[.emerald, default: 0] > 0)
+    }
+
+    /// The idle player with Tavern and Forge: the first 500 m comes in about half a day.
+    @Test func forgePacing() {
+        func reach500(forge: Bool) -> (time: Double, sockets: [Int: Inlay]) {
+            let e = GameEngine(state: GameState(seed: 11))
+            var t = 0.0
+            while t < 2 * 86400, e.state.maxDepth < Rebirth.minDepth {
+                let dt = t < 1800 ? 1.0 : (t < 7200 ? 5 : 30)
+                e.tick(dt); t += dt
+                for c in e.state.contracts where c.isComplete(e.state) { e.claimContract(c.id) }
+                e.spendGreedily(tavern: true, forge: forge)
+            }
+            return (t, e.state.sockets)
+        }
+        let tavern = reach500(forge: false), forge = reach500(forge: true)
+        print("FORGE 500 m after \(NumberFormat.duration(forge.time)) (Tavern only: \(NumberFormat.duration(tavern.time))) · sockets \(forge.sockets.sorted { $0.key < $1.key }.map { "\($0.value.gem.name) \($0.value.grade)" }.joined(separator: ", "))")
+        #expect(forge.time < tavern.time, "the Forge speeds the run up")
+        #expect((9 * 3600...18 * 3600).contains(forge.time), "about half a day")
+        #expect(!forge.sockets.isEmpty)
     }
 }

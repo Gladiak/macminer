@@ -27,7 +27,7 @@ extension GameEngine {
         func x(_ b: Big) -> String { NumberFormat.multiplier(b) }
         func pct(_ a: Big, _ b: Big) -> Double { a.isZero ? 0 : (b / a).doubleValue - 1 }
         let hp = currentHP
-        let drill = Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier * tavernDamageMultiplier
+        let drill = Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier * tavernDamageMultiplier * forgeDamageMultiplier
 
         switch id {
         case .pickaxe:
@@ -40,7 +40,8 @@ extension GameEngine {
                                   gain: pct(a, b), gainUnit: "pixels/s", milestoneLevel: ms,
                                   milestoneText: "×2, \(PickaxeTier.at(level: ms).name)")
         case .squad:
-            let a = Effects.swingsPerSecond(squad: l) * tavernSwingMultiplier, b = Effects.swingsPerSecond(squad: n) * tavernSwingMultiplier
+            let boost = tavernSwingMultiplier * forgeSwingMultiplier
+            let a = Effects.swingsPerSecond(squad: l) * boost, b = Effects.swingsPerSecond(squad: n) * boost
             let joins = Dwarf.crew.filter { $0.joinsAtSquadLevel > l && $0.joinsAtSquadLevel <= n }
             let working = Dwarf.members(squadLevel: l).count
             let note = joins.isEmpty
@@ -55,7 +56,7 @@ extension GameEngine {
                                   note: "Pixels/s: \(NumberFormat.rate(pa)) → \(NumberFormat.rate(pb))",
                                   gain: pct(a, b), gainUnit: "pixels/s", milestoneLevel: ms, milestoneText: "×2")
         case .lantern:
-            let lamps = 0.01 * Double(shardLevel(.luckyLamps)) + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0)
+            let lamps = 0.01 * Double(shardLevel(.luckyLamps)) + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0) + forgeGemChance
             let a = Balance.gemChance(lanternLevel: l) + lamps, b = Balance.gemChance(lanternLevel: n) + lamps
             let every = { (c: Double) in Int((1 / c).rounded()) }
             return UpgradePreview(stat: "Gems per block", before: NumberFormat.percent(a), after: NumberFormat.percent(b),

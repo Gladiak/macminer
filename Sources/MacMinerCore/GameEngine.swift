@@ -23,6 +23,8 @@ public enum GameEvent: Sendable {
     case hired(Hire)
     case aleStarted
     case aleEnded
+    case inlaid(Inlay)
+    case socketOpened(count: Int)
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -78,7 +80,7 @@ public final class GameEngine {
     /// Lantern chance plus Lucky Lamps, before the gem vein.
     public var baseGemChance: Double {
         Balance.gemChance(lanternLevel: level(.lantern)) + 0.01 * Double(shardLevel(.luckyLamps))
-            + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0)
+            + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0) + forgeGemChance
     }
     /// Pixels a broken layer at `depth` gives.
     func pixelsPerLayer(depth: Int) -> Big { Balance.hp(depth: depth) * pixelMultiplier }
@@ -87,9 +89,9 @@ public final class GameEngine {
 
     public var damagePerSwing: Big {
         Effects.damagePerSwing(pickaxe: level(.pickaxe)) * Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier
-            * tavernDamageMultiplier
+            * tavernDamageMultiplier * forgeDamageMultiplier
     }
-    public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) * tavernSwingMultiplier }
+    public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) * tavernSwingMultiplier * forgeSwingMultiplier }
     /// DPS without dynamite.
     public var baseDPS: Big { damagePerSwing * swingsPerSecond }
     /// Average DPS, dynamite included.
@@ -142,7 +144,9 @@ public final class GameEngine {
 
     /// Value of a find: always a whole number of gems (at least 1).
     /// Gem value: Geologist, shards, Ilsa.
-    var gemValueMultiplier: Big { Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier }
+    var gemValueMultiplier: Big {
+        Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier * forgeGemValueMultiplier
+    }
 
     public func gemValue(_ type: GemType, depth: Int) -> Big {
         let v = Big(type.value * Balance.gemDepthFactor(depth)) * gemValueMultiplier
@@ -252,7 +256,12 @@ public final class GameEngine {
         state.totalPixels += pixels
         state.gems += gems
         state.totalGems += gems
-        state.gemsFound[.quartz, default: 0] += Int(finds.rounded())
+        // The collection grows by type too, in proportion to the odds at the middle depth.
+        let weights = GemType.weights(depth: d + n / 2, geologist: rarityLevel)
+        let total = weights.reduce(0, +)
+        for (g, w) in zip(GemType.allCases, weights) where w > 0 {
+            state.gemsFound[g, default: 0] += Int((finds * w / total).rounded())
+        }
         state.layersBroken += n
         advanceDepth(by: n)
         checkContracts()
@@ -305,8 +314,13 @@ public final class GameEngine {
         case .pixels: state.pixels -= price
         case .gems: state.gems -= price
         }
+        let sockets = socketCount
         state.levels[id] = before + count
         state.purchases += count
+        if id == .pickaxe {
+            state.bestPickaxeLevel = max(state.bestPickaxeLevel, before + count)
+            if isForgeOpen, socketCount > sockets { emit(.socketOpened(count: socketCount)) }
+        }
         emit(.purchased(id, count: count))
         checkContracts()
         if id == .squad {
@@ -440,6 +454,7 @@ public final class GameEngine {
         s.layerDamage = .zero
         s.pixels = .zero
         s.gems = .zero
+        s.bestPickaxeLevel = max(s.bestPickaxeLevel, s.level(.pickaxe))
         let head = 5 * s.shardLevel(.headStart)
         s.levels = head > 0 ? [.pickaxe: head, .squad: head, .cart: head] : [:]
         s.contracts = []
@@ -451,6 +466,31 @@ public final class GameEngine {
         refillContracts()
         emit(.reborn(shards: earned))
         return earned
+    }
+
+    // MARK: Forge (bonuses and prices in Forge.swift)
+
+    /// Inlays `gem` in `socket`: raises its grade if the socket already holds that gem, otherwise
+    /// empties the socket (half the gems back) and sets the gem at grade 1.
+    @discardableResult
+    public func inlay(_ gem: GemType, socket: Int) -> Bool {
+        guard canInlay(gem, socket: socket) else { return false }
+        if let old = inlay(at: socket), old.gem != gem { emptySocket(socket) }
+        let grade = nextGrade(gem, socket: socket)
+        state.gems -= Forge.cost(gem, grade: grade)
+        let set = Inlay(gem: gem, grade: grade)
+        state.sockets[socket] = set
+        emit(.inlaid(set))
+        return true
+    }
+
+    /// Takes the gem out of `socket`: half the gems spent on it come back.
+    @discardableResult
+    public func emptySocket(_ socket: Int) -> Bool {
+        guard let old = inlay(at: socket) else { return false }
+        state.gems += (Forge.spent(old) * 0.5).floored
+        state.sockets[socket] = nil
+        return true
     }
 
     // MARK: Tavern (abilities and prices in Tavern.swift)
