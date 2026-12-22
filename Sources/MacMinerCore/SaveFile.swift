@@ -3,7 +3,7 @@ import Foundation
 /// Il file di salvataggio (anche per export/import).
 public struct SaveFile: Codable, Sendable {
     public static let appName = "MacMiner"
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public var app: String
     public var version: Int
@@ -79,15 +79,18 @@ public enum SaveCodec {
         guard let version = obj["version"] as? Int else { return .failure(.missingData("la versione")) }
         if version > SaveFile.currentVersion { return .failure(.newerVersion(version)) }
         guard obj["state"] is [String: Any] else { return .failure(.missingData("lo stato di gioco")) }
-        let file: SaveFile
+        var file: SaveFile
         do {
-            file = try makeDecoder().decode(SaveFile.self, from: migrate(data, from: version))
+            file = try makeDecoder().decode(SaveFile.self, from: data)
         } catch DecodingError.keyNotFound(let key, _) {
             return .failure(.missingData("il campo \"\(key.stringValue)\""))
         } catch {
             return .failure(.invalidValues)
         }
         guard file.checksum == checksum(of: file.state) else { return .failure(.tampered) }
+        file.state = migrate(file.state, from: version)
+        file.version = SaveFile.currentVersion
+        file.checksum = checksum(of: file.state)
         let s = file.state
         guard s.depth >= 0, s.maxDepth >= s.depth, s.purchases >= 0, s.playTime >= 0,
               s.levels.values.allSatisfy({ $0 >= 0 }) else {
@@ -96,8 +99,17 @@ public enum SaveCodec {
         return .success(file)
     }
 
-    /// Migrazioni dei salvataggi di versioni precedenti (nessuna per ora: v1 è la prima).
-    static func migrate(_ data: Data, from version: Int) -> Data { data }
+    /// Migrazioni dei salvataggi di versioni precedenti, applicate dopo il controllo del checksum.
+    /// - v1 → v2: danno e HP scalati ×100 (`Balance.baseDamage`), quindi anche il danno sullo
+    ///   strato corrente e i pixel totali. Gemme e livelli non cambiano.
+    static func migrate(_ state: GameState, from version: Int) -> GameState {
+        var s = state
+        if version < 2 {
+            s.layerDamage = s.layerDamage * 100
+            s.totalPixels = s.totalPixels * 100
+        }
+        return s
+    }
 }
 
 /// Lettura/scrittura su disco: salvataggio principale e backup.

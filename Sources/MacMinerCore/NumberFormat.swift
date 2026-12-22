@@ -23,6 +23,13 @@ public enum NumberFormat {
 
     public static func short(_ x: Double) -> String { short(Big(x)) }
 
+    /// Valori al secondo: sempre almeno tre cifre significative, così anche un +5% si vede.
+    /// 1234 → "1,23K", 105 → "105", 12,34 → "12,3", 1,234 → "1,23", 0,01234 → "0,0123".
+    public static func rate(_ x: Big) -> String {
+        if x.isZero || x.exponent >= 2 { return short(x) }
+        return decimals(x.doubleValue, 2 - x.exponent)
+    }
+
     /// Suffisso del gruppo di migliaia: 1→K … 4→T, poi aa, ab, … zz.
     static func suffix(forTier tier: Int) -> String? {
         if tier < named.count { return named[tier] }

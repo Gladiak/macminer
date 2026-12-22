@@ -88,7 +88,7 @@ Modello definitivo, scelto con simulazioni (giocatore che compra sempre il migli
 **Idea chiave: inflazione globale.** Ogni acquisto, di qualunque potenziamento, rende tutto più caro di ρ = 1,05. Ogni livello di un potenziamento "di reddito" moltiplica il reddito al massimo per ρ. Così il gioco non esplode e non si blocca: avanza per sempre, sempre più piano.
 
 - `costo = base × ρ^acquisti_totali × (1 + livello)^0,5 × extra^livello`
-- `HP(d) = 10 × 1,03^d`
+- `HP(d) = 1000 × 1,03^d`; danno base del piccone 100 (10 colpi a strato). Scala ×100 scelta perché un +5% a livello si veda anche negli interi: i px/s partono da 100 e ogni acquisto li cambia (100 → 105 → 110…). Salvataggi v1 migrati a v2 (danno sullo strato e pixel totali ×100).
 - Valore delle gemme ∝ HP dello strato, quindi il reddito di gemme è ∝ DPS e non dipende dalla profondità.
 - `P(gemma per blocco) = 2% + 18% × (1 − 0,93^Lanterna)`, ×3 durante una vena di gemme (30 s, ogni 8–15 min).
 - Pixel per strato = HP × Carrello, quindi px/s = DPS × Carrello.
@@ -161,7 +161,7 @@ Qualità: **Alta** (tutti gli strati), **Bilanciata** (senza tilt-shift e pulvis
 - **Offline:** al rientro, e dopo lo stop del Mac, si calcola il tempo trascorso e si simula in forma analitica (non tick per tick), entro il limite dell'Ascensore. Il riepilogo "Bentornato" compare se si è stati via più di 60 s.
 - **Notifiche:** solo per gemme rare (Smeraldo o superiore), opzionali, senza suono, al massimo una ogni 10 minuti.
 - **Avvio al login:** `SMAppService.mainApp`.
-- **Numeri grandi:** tipo `Big` (mantissa × 10^esponente), formattato come K / M / B / T / aa…zz, poi in notazione scientifica.
+- **Numeri grandi:** tipo `Big` (mantissa × 10^esponente), formattato come K / M / B / T / aa…zz, poi in notazione scientifica. I valori al secondo (`NumberFormat.rate`) mostrano sempre almeno tre cifre significative (es. gemme/s "0,0123"), così ogni acquisto si nota.
 - **Risparmio energetico:** `SKView.isPaused = true` a popover chiuso; titolo della menu bar aggiornato a 1 Hz.
 - **Target:** macOS 15 o successivo.
 - **Progetto:** pacchetto SwiftPM, senza progetto Xcode.
@@ -205,6 +205,7 @@ Qualità: **Alta** (tutti gli strati), **Bilanciata** (senza tilt-shift e pulvis
 | 2026-12-22 | Conferme di import e reset con `NSAlert` nativi invece di un modale nel popover    | ✅                  |
 | 2026-12-22 | Icona dell'app HD-2D "epica": nano, piccone alzato, gemma sospesa                  | ✅ richiesta utente |
 | 2026-12-22 | UI in nero tenue / canna di fucile con metalli nanici (ottone, bronzo, rame)       | ✅ richiesta utente |
+| 2026-12-22 | Ogni acquisto visibile: danno/HP ×100 (px/s interi da 100), valori/s a 3 cifre     | ✅ richiesta utente |
 
 ## 11. Appunti
 

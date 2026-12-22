@@ -80,7 +80,7 @@ struct HUDView: View {
         HStack(alignment: .top, spacing: 0) {
             stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixel", NumberFormat.short(e.state.totalPixels))
             stat(icon: PixelIcon(image: Sprites.menuPick(RGBA(0xC9BFD8)), scale: 0.75), "Al secondo",
-                 e.isPaused ? "—" : NumberFormat.short(e.pixelsPerSecond) + "/s")
+                 e.isPaused ? "—" : NumberFormat.rate(e.pixelsPerSecond) + "/s")
             stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.5), "Gemme", NumberFormat.short(e.state.gems), color: Theme.gem)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Profondità").font(Theme.label).foregroundStyle(Theme.muted)

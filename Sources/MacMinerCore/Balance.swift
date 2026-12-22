@@ -15,8 +15,12 @@ public enum Balance {
     public static let costInflation = 1.05
     public static let ownCostPower = 0.5
 
-    /// HP del primo strato e crescita per metro.
-    public static let hpBase = 10.0
+    /// Danno del primo colpo di piccone. Parte da 100 (non da 1) perché ogni acquisto vale +5%:
+    /// con numeri a tre cifre anche un singolo livello cambia l'intero mostrato (100 → 105 → 110…).
+    public static let baseDamage = 100.0
+
+    /// HP del primo strato e crescita per metro. Scalati come `baseDamage`: 10 colpi a strato.
+    public static let hpBase = 1000.0
     public static let hpGrowth = 1.03
 
     /// Blocchi per strato (larghezza del pozzo scavato).

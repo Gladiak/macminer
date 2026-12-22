@@ -65,7 +65,7 @@ public enum Effects {
     static func rho(_ level: Int) -> Big { Big.pow(Balance.costInflation, Double(level)) }
 
     /// Danno di un colpo di piccone.
-    public static func damagePerSwing(pickaxe: Int) -> Big { rho(pickaxe) }
+    public static func damagePerSwing(pickaxe: Int) -> Big { Big(Balance.baseDamage) * rho(pickaxe) }
     /// Colpi al secondo della squadra.
     public static func swingsPerSecond(squad: Int) -> Big { rho(squad) }
     public static func drillMultiplier(_ level: Int) -> Big { rho(level) }

@@ -106,7 +106,7 @@ struct StatsView: View {
                     row("Profondità massima", "\(s.maxDepth) m")
                     row("Colpi manuali", "\(s.manualHits)")
                     row("Tempo di gioco", NumberFormat.duration(s.playTime))
-                    row("Gemme al secondo (stima)", NumberFormat.short(model.engine.expectedGemsPerSecond))
+                    row("Gemme al secondo (stima)", NumberFormat.rate(model.engine.expectedGemsPerSecond))
                 }
                 .font(.system(size: 11))
 

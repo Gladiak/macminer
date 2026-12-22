@@ -50,6 +50,15 @@ struct FormatTests {
         #expect(NumberFormat.short(Big(log10: 5000)).contains("e5000"))
     }
 
+    @Test func rates() {
+        #expect(NumberFormat.rate(Big(105)) == "105")
+        #expect(NumberFormat.rate(Big(1234)) == "1,23K")
+        #expect(NumberFormat.rate(Big(12.34)) == "12,3")
+        #expect(NumberFormat.rate(Big(1.234)) == "1,23")
+        #expect(NumberFormat.rate(Big(0.01234)) == "0,0123")
+        #expect(NumberFormat.rate(Big(0)) == "0")
+    }
+
     @Test func durations() {
         #expect(NumberFormat.duration(42) == "42 s")
         #expect(NumberFormat.duration(3 * 3600 + 5 * 60) == "3 h 05 min")
@@ -154,6 +163,30 @@ struct EngineTests {
         #expect(e.state.depth == r?.layers)
     }
 
+    /// Bug segnalato: dopo vari acquisti i px/s restavano "1" (1,05^n troncato all'intero).
+    /// Ogni livello di un potenziamento di reddito deve cambiare i valori al secondo mostrati.
+    @Test func everyPurchaseIsVisible() {
+        var s = GameState(seed: 8)
+        s.maxDepth = 1000
+        s.gems = Big(log10: 30)
+        let e = GameEngine(state: s)
+        #expect(NumberFormat.rate(e.pixelsPerSecond) == "100")
+        for id: UpgradeID in [.pickaxe, .squad, .cart, .drill, .dynamite, .pickaxe, .squad, .cart] {
+            for _ in 0..<5 {
+                let px = NumberFormat.rate(e.pixelsPerSecond)
+                let gems = NumberFormat.rate(e.expectedGemsPerSecond)
+                #expect(e.buy(id))
+                #expect(NumberFormat.rate(e.pixelsPerSecond) != px, "px/s invariati dopo \(id)")
+                #expect(NumberFormat.rate(e.expectedGemsPerSecond) != gems, "gemme/s invariate dopo \(id)")
+            }
+        }
+        for id: UpgradeID in [.lantern, .geologist] {
+            let gems = NumberFormat.rate(e.expectedGemsPerSecond)
+            #expect(e.buy(id))
+            #expect(NumberFormat.rate(e.expectedGemsPerSecond) != gems, "gemme/s invariate dopo \(id)")
+        }
+    }
+
     @Test func manyLayersInOneTickUseBulk() {
         var s = GameState(seed: 5)
         s.levels[.pickaxe] = 400
@@ -223,6 +256,23 @@ struct SaveTests {
         #expect(file.state.gemsFound[.diamond] == 3)
     }
 
+    /// v1 → v2: danno e HP ×100, quindi lo strato a metà resta a metà e i pixel crescono ×100.
+    @Test func migratesV1() throws {
+        var s = GameState(seed: 5)
+        s.depth = 40; s.maxDepth = 40
+        s.layerDamage = Big(12)
+        s.totalPixels = Big(3000)
+        s.gems = Big(77)
+        let v2 = try #require(String(data: try SaveCodec.encode(s), encoding: .utf8))
+        let v1 = v2.replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 1")
+        let file = try SaveCodec.decode(Data(v1.utf8)).get()
+        #expect(file.version == 2)
+        #expect(file.state.layerDamage.isApproximately(Big(1200)))
+        #expect(file.state.totalPixels.isApproximately(Big(300_000)))
+        #expect(file.state.gems.isApproximately(Big(77)))
+        #expect(try SaveCodec.decode(Data(v2.utf8)).get().state.layerDamage.isApproximately(Big(12)), "v2 non si migra")
+    }
+
     @Test func rejectsBadFiles() throws {
         let good = try SaveCodec.encode(GameState(seed: 1))
         var json = try #require(String(data: good, encoding: .utf8))
@@ -230,7 +280,7 @@ struct SaveTests {
         #expect(throws: SaveError.tampered) { try SaveCodec.decode(Data(json.utf8)).get() }
         #expect(throws: SaveError.notJSON) { try SaveCodec.decode(Data("ciao".utf8)).get() }
         #expect(throws: SaveError.notMacMiner) { try SaveCodec.decode(Data("{\"app\":\"Altro\"}".utf8)).get() }
-        let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : 1", with: "\"version\" : 9")
+        let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : 2", with: "\"version\" : 9")
         #expect(throws: SaveError.newerVersion(9)) { try SaveCodec.decode(Data(future.utf8)).get() }
     }
 

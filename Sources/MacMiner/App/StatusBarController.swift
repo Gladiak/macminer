@@ -86,9 +86,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         var text: String
         switch model.barMode {
         case .icon: text = ""
-        case .pixels: text = e.isPaused ? "pausa" : NumberFormat.short(e.pixelsPerSecond) + "/s"
+        case .pixels: text = e.isPaused ? "pausa" : NumberFormat.rate(e.pixelsPerSecond) + "/s"
         case .pixelsAndGems:
-            text = (e.isPaused ? "pausa" : NumberFormat.short(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
+            text = (e.isPaused ? "pausa" : NumberFormat.rate(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
         }
         guard text != lastTitle, let button = item.button else { return }
         lastTitle = text
