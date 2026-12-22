@@ -31,7 +31,7 @@ public final class GameEngine {
     public private(set) var state: GameState
     public var isPaused = false
 
-    @ObservationIgnored private var listeners: [UUID: (GameEvent) -> Void] = [:]
+    @ObservationIgnored private var listeners: [UUID: @MainActor (GameEvent) -> Void] = [:]
 
     public init(state: GameState) {
         self.state = state
@@ -40,7 +40,7 @@ public final class GameEngine {
     // MARK: Eventi
 
     @discardableResult
-    public func addListener(_ handler: @escaping (GameEvent) -> Void) -> UUID {
+    public func addListener(_ handler: @escaping @MainActor (GameEvent) -> Void) -> UUID {
         let id = UUID()
         listeners[id] = handler
         return id

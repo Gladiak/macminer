@@ -1,0 +1,242 @@
+import SpriteKit
+import SwiftUI
+import MacMinerCore
+
+enum PopoverTab: String, CaseIterable, Identifiable {
+    case shop, stats, options
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .shop: "Potenziamenti"
+        case .stats: "Statistiche"
+        case .options: "Opzioni"
+        }
+    }
+}
+
+struct PopoverView: View {
+    let model: AppModel
+    var staticScene = false
+    @State private var tab: PopoverTab = .shop
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HUDView(model: model)
+            ZStack {
+                if staticScene {
+                    LinearGradient(colors: [Color(hex: 0x2A1F3D), Color(hex: 0x140E22)], startPoint: .top, endPoint: .bottom)
+                } else {
+                    SceneContainer(model: model)
+                }
+                SceneOverlay(model: model)
+            }
+            .frame(width: MineScene.sceneSize.width, height: MineScene.sceneSize.height)
+            .clipped()
+            tabBar
+            Group {
+                switch tab {
+                case .shop: ShopView(model: model)
+                case .stats: StatsView(model: model)
+                case .options: OptionsView(model: model)
+                }
+            }
+            .frame(height: 250)
+        }
+        .frame(width: MineScene.sceneSize.width)
+        .background(Theme.panel)
+        .foregroundStyle(Theme.text)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(PopoverTab.allCases) { t in
+                Button { tab = t } label: {
+                    VStack(spacing: 4) {
+                        Text(t.label)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(tab == t ? Theme.text : Theme.muted)
+                        Rectangle().fill(tab == t ? Theme.gold : .clear).frame(height: 2)
+                    }
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .background(Theme.bg)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+}
+
+// MARK: - HUD
+
+struct HUDView: View {
+    let model: AppModel
+
+    var body: some View {
+        let e = model.engine
+        HStack(alignment: .top, spacing: 0) {
+            stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixel", NumberFormat.short(e.state.totalPixels))
+            stat(icon: PixelIcon(image: Sprites.menuPick(RGBA(0xC9BFD8)), scale: 0.75), "Al secondo",
+                 e.isPaused ? "—" : NumberFormat.short(e.pixelsPerSecond) + "/s")
+            stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.5), "Gemme", NumberFormat.short(e.state.gems), color: Theme.gem)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Profondità").font(Theme.label).foregroundStyle(Theme.muted)
+                Text("\(e.state.depth) m").font(Theme.numberFont)
+                Text(e.biome.name).font(.system(size: 9)).foregroundStyle(Theme.muted).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { model.togglePause() } label: {
+                Image(systemName: e.isPaused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 11))
+                    .frame(width: 24, height: 24)
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .help(e.isPaused ? "Riprendi lo scavo" : "Metti in pausa")
+            .accessibilityLabel(e.isPaused ? "Riprendi" : "Pausa")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Theme.bg)
+    }
+
+    private func stat(icon: some View, _ label: String, _ value: String, color: Color = Theme.text) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                icon
+                Text(label).font(Theme.label).foregroundStyle(Theme.muted)
+            }
+            Text(value).font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Scena
+
+struct SceneContainer: NSViewRepresentable {
+    let model: AppModel
+
+    func makeNSView(context: Context) -> SKView { model.makeSceneView() }
+    func updateNSView(_ nsView: SKView, context: Context) {}
+}
+
+/// Elementi della UI sopra la scena: barra della vita dello strato, evento, avvisi, bentornato.
+struct SceneOverlay: View {
+    let model: AppModel
+
+    var body: some View {
+        let e = model.engine
+        ZStack {
+            VStack {
+                HStack {
+                    if e.isVeinActive {
+                        Label("Vena di gemme ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", systemImage: "bolt.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Color(hex: 0x6A3D8A, opacity: 0.9), in: Capsule())
+                            .overlay(Capsule().stroke(Color(hex: 0xB07BFF)))
+                    }
+                    Spacer()
+                }
+                .padding(8)
+                if let t = model.toast {
+                    ToastView(toast: t)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                        .id(t.id)
+                }
+                Spacer()
+                HPBar(progress: e.layerProgress)
+                    .padding(.horizontal, 110).padding(.bottom, 8)
+            }
+            .allowsHitTesting(false)
+            .animation(.easeOut(duration: 0.2), value: model.toast)
+
+            if e.isPaused && model.offlineReport == nil {
+                Text("In pausa")
+                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .allowsHitTesting(false)
+            }
+            if let r = model.offlineReport {
+                WelcomeBackView(report: r, elevator: e.level(.elevator)) { model.offlineReport = nil }
+            }
+        }
+    }
+}
+
+struct HPBar: View {
+    let progress: Double
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.black.opacity(0.55))
+                Rectangle().fill(LinearGradient(colors: [Color(hex: 0xFFD36B), Color(hex: 0xE07A1F)], startPoint: .top, endPoint: .bottom))
+                    .frame(width: g.size.width * (1 - progress))
+            }
+        }
+        .frame(height: 5)
+        .overlay(Rectangle().stroke(.black.opacity(0.7), lineWidth: 1))
+        .accessibilityLabel("Resistenza dello strato")
+        .accessibilityValue("\(Int((1 - progress) * 100))%")
+    }
+}
+
+struct ToastView: View {
+    let toast: Toast
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch toast.kind {
+            case .gem(let g): PixelIcon(image: Sprites.gemIcon(g), scale: 1.5)
+            case .unlock: Image(systemName: "lock.open.fill").foregroundStyle(Theme.gold)
+            case .biome: Image(systemName: "mountain.2.fill").foregroundStyle(Theme.gold)
+            case .vein: Image(systemName: "bolt.fill").foregroundStyle(Color(hex: 0xB07BFF))
+            case .info: Image(systemName: "info.circle.fill").foregroundStyle(Theme.muted)
+            }
+            Text(toast.text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(Color(hex: 0x15111C, opacity: 0.88), in: Capsule())
+        .overlay(Capsule().stroke(Theme.line))
+    }
+}
+
+struct WelcomeBackView: View {
+    let report: OfflineReport
+    let elevator: Int
+    let dismiss: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55)
+            VStack(spacing: 8) {
+                PixelIcon(image: Sprites.dwarfFaces[0], scale: 3)
+                Text("Bentornato!").font(.system(size: 16, weight: .bold, design: .rounded))
+                Text("Sei stato via \(NumberFormat.duration(report.elapsed)). La squadra ha scavato \(report.layers) strati.")
+                    .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
+                HStack(spacing: 14) {
+                    HStack(spacing: 4) { PixelIcon(image: Sprites.pixelIcon, scale: 1.5); Text("+" + NumberFormat.short(report.pixels)) }
+                    HStack(spacing: 4) { PixelIcon(image: Sprites.gemIcon, scale: 1.5); Text("+" + NumberFormat.short(report.gems)).foregroundStyle(Theme.gem) }
+                }
+                .font(Theme.numberFont)
+                if report.capped {
+                    Text("Conteggiate solo \(NumberFormat.duration(report.credited)): l'Ascensore allunga il limite offline.")
+                        .font(.system(size: 10)).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
+                }
+                Button("Riprendi a scavare", action: dismiss)
+                    .buttonStyle(.borderedProminent).tint(Color(hex: 0xC48A1C))
+                    .keyboardShortcut(.defaultAction)
+            }
+            .padding(14)
+            .frame(width: 270)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+        }
+    }
+}
