@@ -80,12 +80,13 @@ struct LookRecap: Equatable {
     let aleReady: Bool
     let expeditionBack: Bool
     let shiftOver: Bool
+    var choiceWaiting = false
     /// What "Auto Spend best" did meanwhile (nil when it is off).
     let auto: SpendReport?
 }
 
 struct Toast: Identifiable, Equatable {
-    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, relic(Relic), info }
+    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, relic(Relic), pip, page, info }
     let id = UUID()
     let kind: Kind
     let text: String
@@ -104,6 +105,13 @@ final class AppModel {
     var offlineReport: OfflineReport?
     var recap: LookRecap?
     var toast: Toast?
+    /// The card open over the scene, and the big news still to show (the first is on screen).
+    var card: SceneCard?
+    private(set) var moments: [Moment] = []
+    /// The oath picked in the Guild Hall for the next shaft.
+    var nextOath: Oath?
+    /// Goes up when gems reach the counter: its icon jumps.
+    private(set) var gemPulse = 0
     var buyMode: BuyMode = .one
     var loadError: String?
 
@@ -136,6 +144,7 @@ final class AppModel {
 
     @ObservationIgnored var onBarChange: (() -> Void)?
     @ObservationIgnored var onRequestClosePopover: (() -> Void)?
+    @ObservationIgnored var onRequestOpenPopover: (() -> Void)?
     @ObservationIgnored private(set) var scene: MineScene?
     @ObservationIgnored private(set) var skView: SKView?
     /// Holds the scene's view, so that a stuck one can be replaced.
@@ -215,7 +224,9 @@ final class AppModel {
     private func popoverChanged() {
         startTimer()
         skView?.isPaused = !isPopoverOpen
+        card = nil
         if isPopoverOpen {
+            engine.greetPip()
             scene?.snapCamera()
             watchdog.opened(at: Date())
         }
@@ -268,7 +279,7 @@ final class AppModel {
                           pixels: s.totalPixels - look.pixels, gems: s.totalGems - look.gems,
                           contractsReady: e.contractsReady, rebirthReady: e.canRebirth,
                           purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
-                          expeditionBack: e.isExpeditionBack, shiftOver: e.isShiftOver,
+                          expeditionBack: e.isExpeditionBack, shiftOver: e.isShiftOver, choiceWaiting: e.hasChoice,
                           auto: autoSpend ? autoReport : nil)
         recapTask?.cancel()
         recapTask = Task { [weak self] in
@@ -319,6 +330,7 @@ final class AppModel {
         v.preferredFramesPerSecond = quality.framesPerSecond
         let s = scene ?? MineScene(engine: engine)
         s.quality = quality
+        s.onGemsLanded = { [weak self] in self?.gemPulse += 1 }
         v.presentScene(s)
         v.isPaused = !isPopoverOpen
         v.autoresizingMask = [.width, .height]
@@ -367,7 +379,7 @@ final class AppModel {
                       "\(Self.describe(loot)) · +\(NumberFormat.short(loot.gems))")
         case let .guardianFelled(g, _, relic, loot):
             if let relic {
-                showToast(.relic(relic), "New relic: \(relic.name)", detail: relic.effect, seconds: 6)
+                moments.append(.relic(relic))
             } else {
                 showToast(.info, "\(g.name) felled! \(Self.describe(loot))")
             }
@@ -376,15 +388,33 @@ final class AppModel {
         case .rebirthAvailable:
             showToast(.info, "Rebirth available in the Village!")
         case let .reborn(shards):
-            showToast(.info, "A new shaft! +\(shards) Core Shards")
+            moments.append(.shaft(number: engine.state.rebirths + 1, shards: shards))
+        case let .oathKept(o, _, shards):
+            moments.append(.oath(o, shards: shards))
+        case let .tunnelChosen(t):
+            showToast(.biome, t == .mainShaft ? "Straight down, then" : "Into the \(t.name)")
+        case let .pathChosen(p):
+            showToast(.unlock, "\(p.name): \(p.effect)")
+        case let .pageFound(p):
+            showToast(.page, "A page in the rubble: \(p.title)")
+        case let .visitArrived(v):
+            showToast(.info, v == .mole ? "Something knocks from below" : v == .grotto ? "The wall opens on a glowing cave" : "There is a light, far away")
+        case .visitEnded:
+            if card == .visit { card = nil }
+        case let .visitAccepted(v, loot):
+            if let loot, let best = loot.found.keys.max(by: { $0.rawValue < $1.rawValue }) { showToast(.gem(best), Self.describe(loot) + " for the collection") }
+            if v == .stranger { showToast(.info, "It waved back. Then it went out.") }
+        case let .pipGrew(level):
+            let plumage = Plumage.allCases[level]
+            showToast(.pip, "\(engine.state.pipName): \(engine.pipTitle.lowercased())", detail: "New plumage in Settings: \(plumage.name)", seconds: 5)
         default:
             break
         }
     }
 
     func showToast(_ kind: Toast.Kind, _ text: String, detail: String? = nil, seconds: Double = 2.6) {
-        // A new relic stays readable for its whole time.
-        if case .relic = toast?.kind, detail == nil { return }
+        // Good news with two lines stays readable for its whole time.
+        if toast?.detail != nil, detail == nil { return }
         // Common gems don't cover a more important toast that's still visible.
         if case .gem(let g) = kind, !g.isRare, let current = toast, !current.kind.isGem { return }
         toast = Toast(kind: kind, text: text, detail: detail)
@@ -524,13 +554,14 @@ final class AppModel {
         onRequestClosePopover?()
         NSApp.activate()
         let a = NSAlert()
+        let oath = nextOath.flatMap { engine.openOaths.contains($0) && engine.areOathsOpen ? $0 : nil }
         a.messageText = "Rebirth for \(shards) Core Shards?"
         a.informativeText = """
             The crew opens a new shaft and starts again from \(engine.rebirthStartDepth) m. \
             Depth, pixels, gems, upgrades and contracts reset. \
             You keep the shards (+\(Int(Rebirth.passivePerShard * 100) * shards)% pixels and gems for good), \
             the shard tree, the gem collection and the records. A backup is saved first.
-            """
+            """ + (oath.map { "\n\nOath of the new shaft, \($0.name): \($0.rule) until \($0.goal(seals: engine.seals($0))) m." } ?? "")
         a.addButton(withTitle: "Rebirth")
         a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
@@ -540,11 +571,38 @@ final class AppModel {
             alert("Backup failed", "Rebirth canceled: \(error.localizedDescription)")
             return
         }
-        engine.rebirth()
+        engine.rebirth(oath: oath)
+        nextOath = nil
+        card = nil
         scene?.snapCamera()
         save()
         onBarChange?()
+        // The new shaft is worth a look.
+        onRequestOpenPopover?()
     }
+
+    // MARK: Choices and moments
+
+    func choose(_ t: Tunnel) { if engine.choose(t) { settled() } }
+    func choose(_ p: ToolPath) { if engine.choose(p) { settled() } }
+
+    /// One choice made: the next one opens if it was waiting behind it.
+    private func settled() {
+        card = engine.pathToChoose.map(SceneCard.road)
+        save()
+        onBarChange?()
+    }
+
+    func acceptVisit() {
+        engine.acceptVisit()
+        card = nil
+        save()
+        onBarChange?()
+    }
+
+    func nextMoment() { if !moments.isEmpty { moments.removeFirst() } }
+    /// Snapshots only.
+    func rehearse(_ m: Moment) { moments = [m] }
 
     func train(_ d: Dwarf) {
         if engine.train(d) { onBarChange?() }

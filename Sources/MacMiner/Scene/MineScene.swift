@@ -290,6 +290,7 @@ final class MineScene: SKScene {
             burst(cx, Double(depth * T + 4), 10, [RGBA(r: 200, g: 190, b: 210, a: 150), RGBA(r: 160, g: 150, b: 170, a: 120)], 0.5)
             pending.layers += 1
             pending.pixels += pixels
+            if !calm { finds.prefix(3).forEach { fly($0, from: depth) } }
             for find in finds {
                 pending.gems += find.value
                 if pending.best.map({ $0.rawValue < find.type.rawValue }) ?? true {
@@ -445,6 +446,29 @@ final class MineScene: SKScene {
     }
 
     /// Name of the biome the crew has just reached.
+    /// Called when gems leave the scene towards the counter above it.
+    var onGemsLanded: (() -> Void)?
+
+    /// A gem flies from its block to the counter: the "Gems" column starts a little after a third of the width.
+    private func fly(_ find: GemFind, from depth: Int) {
+        guard overlay.children.filter({ $0.name == "gem" }).count < 6 else { return }
+        let img = Sprites.gemIcon(find.type)
+        let tex = SKTexture(cgImage: img.cgImage())
+        tex.filteringMode = .nearest
+        let n = SKSpriteNode(texture: tex, size: CGSize(width: Double(img.width) * 1.6, height: Double(img.height) * 1.6))
+        n.name = "gem"
+        let from = scenePoint(Double(Self.OX + (Self.shaft[0] + find.column) * Self.T + 6), Double(depth * Self.T + 6) - camY)
+        let to = CGPoint(x: 126, y: Self.sceneSize.height + 6)
+        n.position = from
+        overlay.addChild(n)
+        let path = CGMutablePath()
+        path.move(to: from)
+        path.addQuadCurve(to: to, control: CGPoint(x: from.x - 70 + CGFloat(find.column) * 24, y: from.y + 20))
+        let fly = SKAction.follow(path, asOffset: false, orientToPath: false, duration: 0.75)
+        fly.timingMode = .easeIn
+        n.run(.sequence([.wait(forDuration: Double(find.column) * 0.07), fly, .run { [weak self] in MainActor.assumeIsolated { self?.onGemsLanded?() } }, .removeFromParent()]))
+    }
+
     private func announce(_ b: Biome) {
         overlay.childNode(withName: "biome")?.removeFromParent()
         let img = PixelFont.render(b.name, color: Tiles.style(for: b).ore)

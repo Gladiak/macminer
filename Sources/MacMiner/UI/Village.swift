@@ -2,7 +2,7 @@ import SwiftUI
 import MacMinerCore
 
 /// The Village tab: one card per building; a card opens its panel, with a way back. Nothing scrolls.
-/// Buildings: Tavern, Forge, Expeditions, Guild Hall, Core Shards, Records (workbook §5b).
+/// Buildings: Tavern, Forge, Expeditions, Guild Hall, Core Shards, Journal, Records (workbook §5b).
 struct VillageView: View {
     let model: AppModel
     /// Owned by the popover, so the open building survives a tab switch and a second click
@@ -10,7 +10,7 @@ struct VillageView: View {
     @Binding var page: Page?
 
     enum Page: String, CaseIterable, Identifiable {
-        case tavern, forge, expeditions, guildHall, shards, records
+        case tavern, forge, expeditions, guildHall, shards, journal, records
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -19,6 +19,7 @@ struct VillageView: View {
             case .expeditions: "Expeditions"
             case .guildHall: "Guild Hall"
             case .shards: "Core Shards"
+            case .journal: "Journal"
             case .records: "Records"
             }
         }
@@ -29,6 +30,7 @@ struct VillageView: View {
             case .expeditions: .expeditions
             case .guildHall: .guildHall
             case .shards: .shards
+            case .journal: .journal
             case .records: .records
             }
         }
@@ -43,6 +45,7 @@ struct VillageView: View {
                 case .expeditions: ExpeditionsView(model: model)
                 case .guildHall: GuildHallView(model: model)
                 case .shards: ShardTreeView(model: model)
+                case .journal: JournalView(model: model)
                 case .records: RecordsView(model: model)
                 }
             }
@@ -60,6 +63,7 @@ struct VillageView: View {
         case .expeditions: return e.isExpeditionBack || e.canStartExpedition
         case .guildHall: return e.canRebirth
         case .shards: return ShardNode.allCases.contains { e.canBuy($0) }
+        case .journal: return e.newPages > 0
         case .records: return false
         }
     }
@@ -109,9 +113,12 @@ struct VillageView: View {
                         status: s.lifetimeShards == 0 ? "Earned with your first Rebirth"
                                                       : "\(s.shards) to spend · +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems",
                         highlight: waiting(.shards)) { page = .shards }
-            VillageCard(art: .records, title: "Records",
-                        status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · relics \(e.relicsFound)/\(Relic.allCases.count)",
-                        highlight: false) { page = .records }
+            HStack(spacing: 5) {
+                VillageCard(art: .journal, title: "Journal",
+                            status: e.newPages > 0 ? "\(e.newPages) unread" : s.journal.isEmpty ? "Still blank" : "The crew writes",
+                            highlight: waiting(.journal), narrow: true) { page = .journal }
+                VillageCard(art: .records, title: "Records", status: "Deepest \(s.deepestEver) m", highlight: false, narrow: true) { page = .records }
+            }
         }
         .padding(.horizontal, Space.edge).padding(.vertical, 8)
     }
@@ -124,6 +131,8 @@ private struct VillageCard: View {
     let title: String
     let status: String
     let highlight: Bool
+    /// Two in a row: no chevron.
+    var narrow = false
     let action: () -> Void
 
     var body: some View {
@@ -139,7 +148,7 @@ private struct VillageCard: View {
                 }
                 Spacer(minLength: 4)
                 if highlight { Circle().fill(Theme.bronze).frame(width: 7, height: 7) }
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                if !narrow { Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted) }
             }
             .padding(.leading, 5).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -147,7 +156,7 @@ private struct VillageCard: View {
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.line.opacity(0.6)))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
     }
 }
 
@@ -207,7 +216,7 @@ private struct VillagePanel<Content: View>: View {
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .keyboardShortcut("[", modifiers: .command)
         .help("Back to the Village (⌘[)")
     }
@@ -219,7 +228,7 @@ private struct VillagePanel<Content: View>: View {
             Text(current.title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 2)
             HStack(spacing: 2) {
-                ForEach(VillageView.Page.allCases) { p in jump(p, size: CGSize(width: 24, height: 28)) }
+                ForEach(VillageView.Page.allCases) { p in jump(p, size: CGSize(width: 22, height: 28)) }
             }
         }
     }
@@ -236,7 +245,7 @@ private struct VillagePanel<Content: View>: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .help(p.title)
         .accessibilityLabel(p.title)
     }
@@ -282,7 +291,7 @@ private struct PriceButton: View {
                 Text(text).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).frame(minWidth: minWidth, minHeight: 24)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .disabled(!enabled)
     }
 }
@@ -400,7 +409,7 @@ private struct HireTile: View {
                         PricePlate(icon: Sprites.nugget, text: NumberFormat.short(hire.cost), affordable: e.canHire(hire),
                                    progress: (e.state.pixels / hire.cost).doubleValue, height: 20, minWidth: 96)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .disabled(!e.canHire(hire))
                     .accessibilityLabel("Hire \(hire.name) for \(NumberFormat.short(hire.cost)) pixels")
                 }
@@ -508,7 +517,7 @@ private struct SocketStrip: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .disabled(!open)
                 .accessibilityLabel(open ? (set.map { "Socket \(i + 1): \($0.gem.name) grade \($0.grade)" } ?? "Socket \(i + 1): empty")
                                          : "Socket \(i + 1): locked")
@@ -543,7 +552,7 @@ private struct SocketInfo: View {
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityLabel("Empty socket \(socket + 1), half the gems back")
             } else {
                 Text("Socket \(socket + 1) is empty: pick a gem").font(.system(size: 10, weight: .semibold))
@@ -689,7 +698,7 @@ private struct ExpeditionStatus: View {
                         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.plateEdge))
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
             } else {
                 let done = 1 - e.state.expeditionRemaining / expedition.length
                 ProgressBar(fraction: done).padding(.horizontal, 40)
@@ -731,9 +740,25 @@ struct GuildHallView: View {
         let e = model.engine
         let s = e.state
         VStack(alignment: .leading, spacing: 7) {
-            Text("End the run to open a new shaft. The crew starts again from the surface, stronger for good.")
-                .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 4)
+            if !e.areOathsOpen {
+                Text("End the run to open a new shaft. The crew starts again from the surface, stronger for good.")
+                    .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+            if let o = s.oath {
+                let goal = o.goal(seals: e.seals(o))
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Oath: \(o.name)").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.brass)
+                        Text("\(o.rule.prefix(1).uppercased() + o.rule.dropFirst()) until \(goal) m: +\(o.prize(seals: e.seals(o))) shards")
+                            .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                    Spacer(minLength: 4)
+                    Button("Break it") { e.breakOath(); model.save() }.buttonStyle(PlateButtonStyle(compact: true))
+                        .help("Goes on without the oath. Only its prize is lost.")
+                }
+                .modifier(GroupPlate())
+            }
 
             VStack(alignment: .leading, spacing: 6) {
                 if e.canRebirth {
@@ -760,11 +785,18 @@ struct GuildHallView: View {
             }
             .modifier(GroupPlate())
 
+            if e.areOathsOpen {
+                OathPicker(model: model).modifier(GroupPlate())
+                // The confirmation says it again: left out when the oath under way needs the room.
+                if s.oath == nil { Text("Resets depth, pixels, gems and upgrades. Shards, collection and records stay.")
+                    .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4) }
+            } else {
             HStack(alignment: .top, spacing: 10) {
                 list("Resets", ["Depth and this run's record", "Pixels and gems", "Upgrades and contracts"])
                 list("Stays", ["Core Shards and the tree", "Gem collection, records", "Settings"])
             }
             .modifier(GroupPlate())
+            }
 
             Button { model.rebirth() } label: {
                 Text(e.canRebirth ? "Rebirth…" : "Rebirth from \(Rebirth.minDepth) m")
@@ -777,7 +809,7 @@ struct GuildHallView: View {
                     }
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .disabled(!e.canRebirth)
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
@@ -870,7 +902,7 @@ private struct ShardTile: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .disabled(!can)
                 .accessibilityLabel(maxed ? "\(node.name), maxed" : "Buy \(node.name) for \(node.cost(level: l)) Core Shards")
             }
@@ -903,7 +935,7 @@ private struct RelicShelf: View {
                             .background(Theme.line.opacity(r == shown ? 0.55 : 0), in: RoundedRectangle(cornerRadius: 5))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .accessibilityLabel(e.has(r) ? "\(r.name): \(r.effect)" : "Relic at \(r.depth) m, not found yet")
                 }
             }

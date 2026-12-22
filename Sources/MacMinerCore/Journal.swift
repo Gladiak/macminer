@@ -31,6 +31,10 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
     public var what: String?
     public var count: Int
 
+    public init(at: Int, kind: JournalKind, depth: Int, what: String? = nil, count: Int = 1) {
+        (self.at, self.kind, self.depth, self.what, self.count) = (at, kind, depth, what, count)
+    }
+
     public var id: String { "\(at)-\(kind.rawValue)-\(what ?? "")" }
     public var date: Date { Date(timeIntervalSince1970: Double(at)) }
 

@@ -107,7 +107,7 @@ struct Segmented<T: Hashable & Identifiable>: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
             }
         }
         .padding(2)
@@ -138,7 +138,7 @@ struct MultiSegmented<T: Hashable & Identifiable>: View {
                         .background { if on { RoundedRectangle(cornerRadius: 5).fill(Theme.brassPlate) } }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .help(name(o))
                 .accessibilityLabel(name(o))
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -160,11 +160,41 @@ enum Space {
     static let inset: CGFloat = 8
 }
 
+/// Every button without a plate of its own gives way a little under the finger.
+struct PressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !calm ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(calm ? nil : .spring(duration: 0.22, bounce: 0.45), value: configuration.isPressed)
+    }
+}
+
+/// Lights the background for a moment when `value` goes up: a purchase went through.
+struct FlashOnRise: ViewModifier {
+    let value: Int
+    var radius: CGFloat = 6
+    @State private var glow = 0.0
+
+    func body(content: Content) -> some View {
+        content
+            .background(Theme.brass.opacity(glow * 0.4), in: RoundedRectangle(cornerRadius: radius))
+            .onChange(of: value) { old, new in
+                guard new > old else { return }
+                glow = 1
+                withAnimation(.easeOut(duration: 0.55)) { glow = 0 }
+            }
+    }
+}
+
 /// The three button looks: brass plate, outlined iron, red outline for destructive actions.
 struct PlateButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, danger }
     var kind: Kind = .secondary
     var compact = false
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -179,6 +209,8 @@ struct PlateButtonStyle: ButtonStyle {
                         .stroke(kind == .primary ? Theme.plateEdge : kind == .danger ? Theme.red.opacity(0.5) : Theme.line))
             }
             .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed && !calm ? 0.96 : 1)
+            .animation(calm ? nil : .spring(duration: 0.22, bounce: 0.45), value: configuration.isPressed)
             .contentShape(Rectangle())
     }
 }

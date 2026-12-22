@@ -69,6 +69,14 @@ enum DevSnapshot {
         if let v = word("--visit").flatMap(Visit.init(rawValue:)) { state.visit = v; state.visitRemaining = 3000; state.visitSerial = 1 }
         Ambience.fixedHour = word("--hour").flatMap(Double.init) ?? 12
         state.pipBond = intArg("--bond", 0)
+        if let o = word("--oath").flatMap(Oath.init(rawValue:)) { state.oath = o; state.seals = [.noPowder: 2, .oldWay: 1] }
+        // --journal: a sample of the crew's day.
+        if args.contains("--journal") {
+            let now = Int(Date().timeIntervalSince1970)
+            let day: [(JournalKind, String?, Int)] = [(.away, nil, 212), (.biome, Biome.at(depth: state.depth).name, 1), (.tunnel, Tunnel.river.name, 1),
+                                                      (.guardian, "Mountain Troll", 1), (.diamond, nil, 1), (.shift, nil, 2), (.pip, nil, 1)]
+            state.journal = day.enumerated().map { i, d in JournalEntry(at: now - (7 - i) * 61, kind: d.0, depth: state.depth, what: d.1, count: d.2) }
+        }
         if let i = args.firstIndex(of: "--plumage"), i + 1 < args.count { state.plumage = Plumage(rawValue: args[i + 1]) ?? .canary }
 
         let app = NSApplication.shared
@@ -105,9 +113,17 @@ enum DevSnapshot {
                                         rebirthReady: e.canRebirth, purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
                                         expeditionBack: e.isExpeditionBack, shiftOver: e.isShiftOver, auto: args.contains("--auto") ? autoReport(state) : nil)
             }
-            if let r = Relic(rawValue: intArg("--relic", 0) - 1) {
-                model.toast = Toast(kind: .relic(r), text: "New relic: \(r.name)", detail: r.effect)
+            if let r = Relic(rawValue: intArg("--relic", 0) - 1) { model.rehearse(.relic(r)) }
+            // --card fork|road|visit|shaft|oath: what can open over the scene.
+            switch word("--card") {
+            case "fork": model.card = .fork
+            case "road": model.card = .road(.pickaxe)
+            case "visit": model.card = .visit
+            case "shaft": model.rehearse(.shaft(number: 2, shards: 12))
+            case "oath": model.rehearse(.oath(.noPowder, shards: 6))
+            default: break
             }
+            model.nextOath = word("--next-oath").flatMap(Oath.init(rawValue:))
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
             let size = view.fittingSize

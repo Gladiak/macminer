@@ -28,20 +28,56 @@ struct PanelTests {
             for g in GemType.allCases { s.gemsFound[g] = 1200 }
             s.shardTree[.fourthContract] = 1
             for d in Dwarf.crew { s.dwarfLevels[d.id] = 7 }
+            // An oath under way, and a full day in the journal.
+            s.oath = .smallCrew
+            s.journal = (0..<7).map { JournalEntry(at: 1_790_000_000 + $0 * 61, kind: [.shift, .biome, .rebirth, .diamond][$0 % 4], depth: 1240, what: "Emerald Core") }
         }
         model.engine.replaceState(s)
         return model
     }
 
     /// Height the view takes when it is offered the panel: more than the panel means it overflows.
-    private func height(_ view: some View) -> CGFloat {
+    private func height(_ view: some View, offered: CGFloat = PopoverView.panelHeight) -> CGFloat {
         NSHostingController(rootView: view)
-            .sizeThatFits(in: CGSize(width: MineScene.sceneSize.width, height: PopoverView.panelHeight)).height
+            .sizeThatFits(in: CGSize(width: MineScene.sceneSize.width, height: offered)).height
     }
 
     @Test("Every Village building fits below the scene", arguments: VillageView.Page.allCases, [false, true])
     func buildings(page: VillageView.Page, late: Bool) {
         #expect(height(VillageView(model: model(late: late), page: .constant(page))) <= PopoverView.panelHeight)
+    }
+
+    @Test("Every lost page and a full day of the journal fit")
+    func journal() {
+        let m = model(late: true)
+        #expect(height(JournalView(model: m, part: .days), offered: PopoverView.panelHeight - 42) <= PopoverView.panelHeight - 42)
+        // The page plate leaves 224 points for title, text and signature, 316 wide.
+        for p in LostPage.all {
+            let text = Text(p.text(bird: "Bartholomew!")).font(.system(size: 13, design: .serif)).lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true).frame(width: 316)
+            #expect(height(text) <= 160, "page \(p.number)")
+        }
+    }
+
+    @Test("Every card fits over the scene")
+    func cards() {
+        func fits(_ m: AppModel, _ c: SceneCard) -> Bool {
+            NSHostingController(rootView: SceneCardView(model: m, card: c)).sizeThatFits(in: MineScene.sceneSize).height <= MineScene.sceneSize.height
+        }
+        let m = model(late: true)
+        for seed in UInt64(1)...12 {
+            var s = m.engine.state
+            s.seed = seed
+            m.engine.replaceState(s)
+            #expect(fits(m, .fork), "seed \(seed)")
+        }
+        for id in [UpgradeID.pickaxe, .squad, .cart, .drill] { #expect(fits(m, .road(id))) }
+        for v in Visit.allCases {
+            var s = m.engine.state
+            (s.visit, s.visitRemaining) = (v, 100)
+            m.engine.replaceState(s)
+            #expect(fits(m, .visit))
+        }
     }
 
     @Test("Every tab fits below the scene", arguments: [false, true])

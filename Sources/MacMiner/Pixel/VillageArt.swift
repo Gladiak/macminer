@@ -3,7 +3,7 @@ import Foundation
 /// The Village buildings in HD-2D: 72×60 sprites at twice the pixel density, 7-tone ramps lit from the top left,
 /// textured materials, soft ground shadows and a light pass (bloom, embers, smoke) drawn after the outline.
 enum VillageArt {
-    enum Building: CaseIterable { case tavern, forge, expeditions, guildHall, shards, records }
+    enum Building: CaseIterable { case tavern, forge, expeditions, guildHall, shards, journal, records }
 
     static let size = (w: 72, h: 60)
     static let ground = 56
@@ -45,6 +45,7 @@ enum VillageArt {
         case .expeditions: camp(&c)
         case .guildHall: guildHall(&c)
         case .shards: shrine(&c)
+        case .journal: campfire(&c)
         case .records: archive(&c)
         }
         var out = PixelCanvas(width: size.w, height: size.h)
@@ -55,6 +56,7 @@ enum VillageArt {
         case .expeditions: campLights(&out)
         case .guildHall: hallLights(&out)
         case .shards: shrineLights(&out)
+        case .journal: campfireLights(&out)
         case .records: archiveLights(&out)
         }
         return out.image
@@ -412,6 +414,28 @@ enum VillageArt {
     }
 
     // MARK: Records archive
+    /// Two logs, a kettle over the fire, and the crew's book open on a stump.
+    static func campfire(_ c: inout PixelCanvas) {
+        shadow(&c, 6, 66)
+        for (x, w) in [(6, 18), (48, 18)] {                                    // logs to sit on
+            surface(&c, x, 47, w, 8, wood, 3)
+            c.oval(x + (x < 30 ? w - 1 : 0), 51, 2, 4, wood[5]); c.oval(x + (x < 30 ? w - 1 : 0), 51, 1, 2, wood[3])
+        }
+        c.line(24, 55, 36, 14, wood[3], 2); c.line(48, 55, 36, 14, wood[4], 2) // tripod
+        c.fill(35, 14, 2, 14, stone[2])
+        c.oval(36, 33, 7, 6, stone[2]); c.oval(35, 32, 5, 4, stone[3]); c.fill(29, 28, 14, 2, stone[4])
+        for x in stride(from: 26, to: 46, by: 5) { c.oval(x, 54, 3, 2, stone[3]); c.fill(x - 1, 53, 3, 1, stone[5]) }
+        c.line(29, 52, 43, 48, wood[2], 2); c.line(43, 52, 29, 48, wood[3], 2)
+        surface(&c, 52, 36, 12, 11, wood, 2)                                   // stump and book
+        c.fill(50, 33, 16, 3, banner[2]); c.fill(51, 31, 7, 3, canvas[5]); c.fill(58, 31, 7, 3, canvas[6]); c.fill(58, 31, 1, 4, canvas[2])
+        c.fill(52, 32, 4, 1, canvas[2]); c.fill(60, 32, 4, 1, canvas[3])
+    }
+
+    static func campfireLights(_ c: inout PixelCanvas) {
+        c.glow(36, 46, 20, fire[2], 0.45)
+        for (x, h, k) in [(32, 6, 1), (36, 10, 2), (40, 7, 1), (35, 6, 3), (37, 5, 4)] { c.line(x, 51, x + (x % 3 - 1), 51 - h, fire[k], 2) }
+    }
+
     static func archive(_ c: inout PixelCanvas) {
         shadow(&c, 8, 64)
         bricks(&c, 9, 28, 54, 28, stone, base: 3, bw: 9, bh: 4)

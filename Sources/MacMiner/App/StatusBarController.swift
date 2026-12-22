@@ -37,6 +37,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
         model.onBarChange = { [weak self] in self?.updateTitle() }
         model.onRequestClosePopover = { [weak self] in self?.popover.performClose(nil) }
+        model.onRequestOpenPopover = { [weak self] in if self?.popover.isShown == false { self?.togglePopover() } }
         updateTitle()
     }
 
@@ -113,8 +114,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let (text, spoken) = BarStat.title(model.barStats, engine: e)
         guard let button = item.button else { return }
         // The lamp lights when something waits to be collected; off while the popover is open.
-        // "Auto Spend best" collects everything but the Rebirth and the pack of a work shift.
-        let lit = (model.autoSpend ? e.canRebirth || e.isShiftOver : e.needsAttention) && !popover.isShown
+        // "Auto Spend best" collects everything but the Rebirth, the choices and the pack of a work shift.
+        let lit = (model.autoSpend ? e.canRebirth || e.isShiftOver || e.hasChoice : e.needsAttention) && !popover.isShown
         let icon = MenuBarIcon.image(step: MenuBarIcon.step(for: e), lit: lit)
         if icon !== lastIcon {
             lastIcon = icon

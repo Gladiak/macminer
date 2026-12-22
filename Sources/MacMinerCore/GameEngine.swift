@@ -617,7 +617,7 @@ public final class GameEngine {
     }
 
     /// The pages found so far have been seen.
-    public func readPages() { state.pagesRead = max(state.pagesRead, pagesFound) }
+    public func readPages(upTo n: Int = .max) { state.pagesRead = max(state.pagesRead, min(n, pagesFound)) }
 
     // MARK: Pip (friendship in Pip.swift)
 

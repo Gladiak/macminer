@@ -21,6 +21,7 @@ struct PopoverView: View {
     /// Snapshots only: a scene frame in place of the static background.
     var sceneImage: CGImage?
     @State private var tab: PopoverTab
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     /// The open Village building (nil: the overview).
     @State private var villagePage: VillageView.Page?
@@ -61,6 +62,9 @@ struct PopoverView: View {
                 case .options: OptionsView(model: model)
                 }
             }
+            // A quick fade between tabs; the layout never slides.
+            .transition(.opacity)
+            .animation(calm ? nil : .easeOut(duration: 0.14), value: tab)
             // Pinned to the top: content that is too tall must never push headers up (SwiftUI would center it).
             .frame(height: Self.panelHeight, alignment: .top)
             .clipped()
@@ -109,7 +113,7 @@ struct PopoverView: View {
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
             }
         }
         .background(Theme.bg)
@@ -128,7 +132,7 @@ struct HUDView: View {
             // Pixels and their income together: the rate is a property of the currency, not a stat of its own.
             stat(icon: PixelIcon(image: Sprites.nugget, scale: 1.6), "Pixels", NumberFormat.short(e.state.pixels),
                  sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + "/s", subColor: Theme.green)
-            stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.6), "Gems", NumberFormat.short(e.state.gems), color: Theme.gem,
+            stat(icon: GemCounterIcon(pulse: model.gemPulse), "Gems", NumberFormat.short(e.state.gems), color: Theme.gem,
                  sub: "gems", subColor: Theme.muted)
             stat(icon: PixelIcon(image: Sprites.depthIcon, scale: 1.6), "Depth", "\(e.state.depth) m", sub: e.biome.name, subColor: Theme.muted)
             Button { model.togglePause() } label: {
@@ -158,6 +162,23 @@ struct HUDView: View {
     }
 }
 
+/// The gem of the counter jumps when gems fly in from the scene.
+struct GemCounterIcon: View {
+    let pulse: Int
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var jump = false
+
+    var body: some View {
+        PixelIcon(image: Sprites.gemIcon, scale: 1.6)
+            .scaleEffect(jump ? 1.35 : 1).offset(y: jump ? -2 : 0)
+            .onChange(of: pulse) {
+                guard !calm else { return }
+                jump = true
+                withAnimation(.spring(duration: 0.4, bounce: 0.5)) { jump = false }
+            }
+    }
+}
+
 // MARK: - Scene
 
 struct SceneContainer: NSViewRepresentable {
@@ -170,6 +191,7 @@ struct SceneContainer: NSViewRepresentable {
 /// UI drawn over the scene: layer health bar, event, toasts, welcome back.
 struct SceneOverlay: View {
     let model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var calm
 
     /// The next biome, when it is at most 25 m below: announced above the layer bar.
     private func upcomingBiome(_ e: GameEngine) -> (biome: Biome, meters: Int)? {
@@ -182,7 +204,7 @@ struct SceneOverlay: View {
     private func below(_ e: GameEngine) -> (text: String, icon: String)? {
         if let g = e.guardian {
             let left = e.layerSecondsLeft
-            return ("\(g.name)\(left.isFinite ? " · \(NumberFormat.duration(left)) left" : "") · clicks count double", "shield.fill")
+            return ("\(g.name)\(left < 86_400 ? " · \(NumberFormat.duration(left)) left" : "") · clicks count double", "shield.fill")
         }
         let depth = Guardian.next(from: e.state.depth), meters = depth - e.state.depth
         if meters <= 10, let g = Guardian.at(depth) { return ("\(g.name) in \(meters) m", "arrow.down") }
@@ -213,26 +235,32 @@ struct SceneOverlay: View {
                     Spacer()
                 }
                 .padding(8)
+                .allowsHitTesting(false)
                 if let t = model.toast {
                     ToastView(toast: t)
+                        .allowsHitTesting(false)
                         .transition(.move(edge: .top).combined(with: .opacity))
                         .id(t.id)
                 }
                 Spacer()
-                if let news = below(e) {
+                SceneActions(model: model).padding(.bottom, 2)
+                if let news = below(e), e.guardian != nil || !e.hasChoice && e.visit == nil {
                     Label(news.text, systemImage: news.icon)
                         .font(.system(size: 8, weight: .medium))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .foregroundStyle(Theme.text.opacity(0.75))
                         .background(Theme.crust.opacity(e.guardian == nil ? 0.35 : 0.75), in: Capsule())
                         .padding(.bottom, 3)
+                        .allowsHitTesting(false)
                         .transition(.opacity)
                 }
                 HPBar(progress: e.layerProgress)
                     .padding(.horizontal, 110).padding(.bottom, 8)
+                    .allowsHitTesting(false)
             }
-            .allowsHitTesting(false)
-            .animation(.easeOut(duration: 0.2), value: model.toast)
+            .animation(calm ? nil : .easeOut(duration: 0.2), value: model.toast)
+            .animation(calm ? nil : .spring(duration: 0.35, bounce: 0.3), value: e.hasChoice)
+            .animation(calm ? nil : .spring(duration: 0.35, bounce: 0.3), value: e.visit)
 
             if e.isPaused && model.offlineReport == nil {
                 Text("Paused")
@@ -243,6 +271,10 @@ struct SceneOverlay: View {
             }
             if let r = model.offlineReport {
                 WelcomeBackView(report: r, elevator: e.level(.elevator)) { model.offlineReport = nil }
+            } else if let m = model.moments.first {
+                MomentView(model: model, moment: m).id("\(m)")
+            } else if let c = model.card {
+                SceneCardView(model: model, card: c).transition(.opacity)
             } else if let r = model.recap {
                 VStack {
                     RecapCard(model: model, recap: r)
@@ -285,6 +317,8 @@ struct ToastView: View {
             case .vein: Image(systemName: "bolt.fill").foregroundStyle(Theme.ember)
             case .contract: Image(systemName: "scroll.fill").foregroundStyle(Theme.brass)
             case .relic(let r): PixelIcon(image: GuardianArt.relics[r]!, scale: 2)
+            case .pip: PixelIcon(image: PipArt.image(.canary, .perch), scale: 0.9)
+            case .page: Image(systemName: "text.page.fill").foregroundStyle(Theme.brass)
             case .info: Image(systemName: "info.circle.fill").foregroundStyle(Theme.muted)
             }
             VStack(alignment: .leading, spacing: 1) {
@@ -314,7 +348,7 @@ struct RecapCard: View {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
                         .frame(width: 18, height: 18).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityLabel("Close the summary")
             }
             HStack(spacing: 10) {
@@ -344,9 +378,11 @@ struct RecapCard: View {
             n(a.rounds, "round of ale", "rounds of ale")
             if recap.rebirthReady { parts.append("Rebirth ready") }
             if recap.shiftOver { parts.append("shift over") }
+            if recap.choiceWaiting { parts.insert("a choice for you", at: 0) }
             return parts.isEmpty ? "Auto: saving up for the next buy" : "Auto: " + parts.joined(separator: " · ")
         }
         if recap.purchasesWaiting > 0 { parts.append("\(recap.purchasesWaiting) \(recap.purchasesWaiting == 1 ? "purchase" : "purchases") waiting") }
+        if recap.choiceWaiting { parts.insert("a choice to make", at: 0) }
         if recap.contractsReady > 0 { parts.append("\(recap.contractsReady) \(recap.contractsReady == 1 ? "contract" : "contracts") done") }
         if recap.expeditionBack { parts.append("Maggra is back") }
         if recap.rebirthReady { parts.append("Rebirth ready") }

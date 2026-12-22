@@ -56,7 +56,7 @@ struct SpendBestButton: View {
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.plateEdge))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .help("Claims contracts and packs, buys the best things it can afford in the Shop and the Village, pours the ale and sends Maggra on a short scout")
         .accessibilityLabel("Spend best: claim, buy the best purchases, pour the ale and send Maggra")
     }
@@ -96,6 +96,17 @@ struct UpgradeRow: View {
                                 .padding(.horizontal, 4).padding(.vertical, 1)
                                 .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
                         }
+                        if let road = e.path(of: spec.id) {
+                            Text(road.name).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.gem).help(road.effect)
+                        } else if e.pathToChoose == spec.id || !ToolPath.roads(of: spec.id).isEmpty && level >= ToolPath.level {
+                            Button { model.card = .road(spec.id) } label: {
+                                Text("Choose a road").font(.system(size: 8.5, weight: .heavy)).foregroundStyle(Theme.onAccent).fixedSize()
+                                    .padding(.horizontal, 5).padding(.vertical, 1)
+                                    .background(Theme.brassPlate, in: RoundedRectangle(cornerRadius: 3))
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(PressStyle())
+                        }
                         // The next doubling ("×2, Gold pickaxe at Lv 50"), shortened or left out when it doesn't fit.
                         if p.milestoneText.hasPrefix("×2") {
                             ViewThatFits(in: .horizontal) {
@@ -111,12 +122,15 @@ struct UpgradeRow: View {
                 effectLine(unlocked: unlocked, p)
             }
             Spacer(minLength: 4)
-            if unlocked {
+            if unlocked, e.isForbidden(spec.id) {
+                Text("Sworn off").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.muted).frame(minWidth: 70)
+                    .help("The oath of this shaft: \(e.state.oath?.rule ?? "")")
+            } else if unlocked {
                 Button { model.buy(spec.id) } label: {
                     PricePlate(icon: coin, text: NumberFormat.short(cost), affordable: affordable,
                                progress: saved(e, spec, cost), height: 24)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .disabled(!affordable)
                 .help(n > 1 ? "Buys \(n) levels" : "Buys one level")
                 .accessibilityLabel("Buy \(n) \(n == 1 ? "level" : "levels") of \(spec.name) for \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gems" : "pixels")")
@@ -124,6 +138,7 @@ struct UpgradeRow: View {
         }
         .padding(.leading, 5).padding(.trailing, 5)
         .frame(maxHeight: .infinity)
+        .modifier(FlashOnRise(value: level))
         .background(Theme.raised.opacity(best ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
     }
@@ -283,7 +298,7 @@ struct ContractRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(done ? Theme.plateEdge : Color.clear))
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .disabled(!done)
         }
         .padding(.vertical, 4).padding(.horizontal, 12)
@@ -319,21 +334,23 @@ struct OptionsView: View {
                 option("Notifications", "Rare gems, Maggra back, shift over; no sound") {
                     Toggle("", isOn: $model.notifyRareGems).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
-                option("Save file", "A .json file, for backups or moving to another Mac") { EmptyView() }
-                HStack(spacing: 6) {
-                    Button("Export…") { model.exportSave() }
-                    Button("Import…") { model.importSave() }
-                    Button("Backups") { model.revealBackups() }
-                    Spacer()
-                    Button("Start over…") { model.resetGame() }.buttonStyle(PlateButtonStyle(kind: .danger))
+                option("Canary", "\(model.engine.pipTitle) · \(Plumage.allCases.filter { model.engine.canWear($0) }.count) of \(Plumage.allCases.count) plumages") {
+                    PipRow(model: model)
                 }
-                .buttonStyle(PlateButtonStyle())
-                .padding(.top, 10)
+                option("Save file", "For backups or another Mac") {
+                    HStack(spacing: 5) {
+                        Button("Export…") { model.exportSave() }
+                        Button("Import…") { model.importSave() }
+                        Button("Backups") { model.revealBackups() }
+                    }
+                    .buttonStyle(PlateButtonStyle(compact: true))
+                }
                 Spacer(minLength: 0)
                 HStack {
                     Text("MacMiner \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                         .font(.system(size: 10)).foregroundStyle(Theme.muted)
                     Spacer()
+                    Button("Start over…") { model.resetGame() }.buttonStyle(PlateButtonStyle(kind: .danger, compact: true))
                     Button("Quit MacMiner") { NSApp.terminate(nil) }.buttonStyle(PlateButtonStyle(compact: true))
                 }
                 .padding(.bottom, 10)
