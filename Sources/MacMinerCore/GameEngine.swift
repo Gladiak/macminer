@@ -19,6 +19,10 @@ public enum GameEvent: Sendable {
     /// The run just reached the Rebirth depth.
     case rebirthAvailable
     case shardNodeBought(ShardNode)
+    case dwarfTrained(Dwarf)
+    case hired(Hire)
+    case aleStarted
+    case aleEnded
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -74,20 +78,24 @@ public final class GameEngine {
     /// Lantern chance plus Lucky Lamps, before the gem vein.
     public var baseGemChance: Double {
         Balance.gemChance(lanternLevel: level(.lantern)) + 0.01 * Double(shardLevel(.luckyLamps))
+            + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0)
     }
     /// Pixels a broken layer at `depth` gives.
-    func pixelsPerLayer(depth: Int) -> Big { Balance.hp(depth: depth) * Effects.cartMultiplier(level(.cart)) * shardBonus }
+    func pixelsPerLayer(depth: Int) -> Big { Balance.hp(depth: depth) * pixelMultiplier }
+    /// Pixels per point of damage: Minecart, shards, Round of ale.
+    var pixelMultiplier: Big { Effects.cartMultiplier(level(.cart)) * shardBonus * aleMultiplier }
 
     public var damagePerSwing: Big {
         Effects.damagePerSwing(pickaxe: level(.pickaxe)) * Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier
+            * tavernDamageMultiplier
     }
-    public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) }
+    public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) * tavernSwingMultiplier }
     /// DPS without dynamite.
     public var baseDPS: Big { damagePerSwing * swingsPerSecond }
     /// Average DPS, dynamite included.
     public var dps: Big { baseDPS * Effects.dynamiteMultiplier(level(.dynamite)) }
     /// Pixels per second: (DPS / HP) layers/s × (HP × minecart) pixels per layer.
-    public var pixelsPerSecond: Big { dps * Effects.cartMultiplier(level(.cart)) * shardBonus }
+    public var pixelsPerSecond: Big { dps * pixelMultiplier }
 
     /// Layers broken per second at the current depth.
     public var layersPerSecond: Double { (dps / currentHP).doubleValue }
@@ -105,12 +113,11 @@ public final class GameEngine {
 
     /// Expected gems per second (stat).
     public var expectedGemsPerSecond: Big {
-        Big(expectedFindsPerSecond) * averageGemValue(depth: state.depth, geologist: level(.geologist))
+        Big(expectedFindsPerSecond) * averageGemValue(depth: state.depth)
     }
 
-    func averageGemValue(depth: Int, geologist: Int) -> Big {
-        Big(GemType.averageValue(depth: depth, geologist: geologist) * Balance.gemDepthFactor(depth))
-            * Effects.geologistMultiplier(geologist) * shardBonus
+    func averageGemValue(depth: Int) -> Big {
+        Big(GemType.averageValue(depth: depth, geologist: rarityLevel) * Balance.gemDepthFactor(depth)) * gemValueMultiplier
     }
 
     public var currentHP: Big { Balance.hp(depth: state.depth) }
@@ -130,12 +137,15 @@ public final class GameEngine {
         guard (0..<Balance.blocksPerLayer).contains(column) else { return nil }
         let u = WorldHash.unit(depth, column, 99, seed: state.seed)
         guard u < gemChance else { return nil }
-        return GemType.pick(WorldHash.unit(depth, column, 77, seed: state.seed), depth: depth, geologist: level(.geologist))
+        return GemType.pick(WorldHash.unit(depth, column, 77, seed: state.seed), depth: depth, geologist: rarityLevel)
     }
 
     /// Value of a find: always a whole number of gems (at least 1).
+    /// Gem value: Geologist, shards, Ilsa.
+    var gemValueMultiplier: Big { Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier }
+
     public func gemValue(_ type: GemType, depth: Int) -> Big {
-        let v = Big(type.value * Balance.gemDepthFactor(depth)) * Effects.geologistMultiplier(level(.geologist)) * shardBonus
+        let v = Big(type.value * Balance.gemDepthFactor(depth)) * gemValueMultiplier
         return Big.max(.one, (v - Big(0.5)).ceiled)
     }
 
@@ -160,6 +170,11 @@ public final class GameEngine {
     }
 
     private func tickEvents(_ dt: Double) {
+        if state.aleCooldown > 0 { state.aleCooldown = max(0, state.aleCooldown - dt) }
+        if state.aleRemaining > 0 {
+            state.aleRemaining -= dt
+            if state.aleRemaining <= 0 { state.aleRemaining = 0; emit(.aleEnded) }
+        }
         if state.veinRemaining > 0 {
             state.veinRemaining -= dt
             if state.veinRemaining <= 0 {
@@ -170,7 +185,7 @@ public final class GameEngine {
         } else {
             state.nextVeinIn -= dt
             if state.nextVeinIn <= 0 {
-                state.veinRemaining = Balance.veinDuration
+                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1)
                 emit(.veinStarted)
             }
         }
@@ -229,9 +244,9 @@ public final class GameEngine {
         let n = Balance.layersBreakable(damage: damage, from: d)
         guard n > 0 else { return (0, .zero, .zero) }
         let hpSum = Balance.hpSum(from: d, count: n)
-        let pixels = hpSum * Effects.cartMultiplier(level(.cart)) * shardBonus
+        let pixels = hpSum * pixelMultiplier
         let finds = Double(n * Balance.blocksPerLayer) * baseGemChance
-        let gems = (Big(finds) * averageGemValue(depth: d + n / 2, geologist: level(.geologist))).ceiled
+        let gems = (Big(finds) * averageGemValue(depth: d + n / 2)).ceiled
         state.layerDamage = damage - hpSum
         state.pixels += pixels
         state.totalPixels += pixels
@@ -314,8 +329,14 @@ public final class GameEngine {
         let credited = min(elapsed, cap)
         let gemsBefore = state.gems
         let pixelsBefore = state.totalPixels
-        let r = breakInBulk(damage: state.layerDamage + dps * credited)
-        if r.layers == 0 { state.layerDamage += dps * credited }
+        // The Round of ale only counts while you watch; Bofrik's old habits make the time away pay more.
+        let ale = state.aleRemaining
+        state.aleRemaining = 0
+        let damage = dps * credited * offlineYield
+        let r = breakInBulk(damage: state.layerDamage + damage)
+        if r.layers == 0 { state.layerDamage += damage }
+        state.aleRemaining = max(0, ale - elapsed)
+        state.aleCooldown = max(0, state.aleCooldown - elapsed)
         state.nextVeinIn = max(0, state.nextVeinIn - credited)
         return OfflineReport(elapsed: elapsed, credited: credited, capped: elapsed > cap,
                              pixels: state.totalPixels - pixelsBefore, gems: state.gems - gemsBefore, layers: r.layers)
@@ -324,7 +345,11 @@ public final class GameEngine {
     /// Offline cap: Elevator plus Long Shifts.
     public var offlineCap: Double {
         Balance.offlineCap(elevatorLevel: level(.elevator)) + 2 * 3600 * Double(shardLevel(.longShifts))
+            + Tavern.bofrikHoursPerLevel * 3600 * Double(dwarfLevel(3))
     }
+
+    /// Offline yield: Bofrik adds 5% per level.
+    public var offlineYield: Double { 1 + Tavern.bofrikYieldPerLevel * Double(dwarfLevel(3)) }
 
     public func markSaved(_ now: Date = Date()) { state.lastSaved = now }
 
@@ -418,6 +443,7 @@ public final class GameEngine {
         let head = 5 * s.shardLevel(.headStart)
         s.levels = head > 0 ? [.pickaxe: head, .squad: head, .cart: head] : [:]
         s.contracts = []
+        s.dwarfLevels = [:]
         s.dynamiteTimer = 0
         s.veinRemaining = 0
         s.nextVeinIn = 600
@@ -425,6 +451,39 @@ public final class GameEngine {
         refillContracts()
         emit(.reborn(shards: earned))
         return earned
+    }
+
+    // MARK: Tavern (abilities and prices in Tavern.swift)
+
+    /// Trains a dwarf by one level.
+    @discardableResult
+    public func train(_ d: Dwarf) -> Bool {
+        guard canTrain(d) else { return false }
+        state.pixels -= trainingCost(d)
+        state.dwarfLevels[d.id] = dwarfLevel(d.id) + 1
+        emit(.dwarfTrained(d))
+        checkContracts()
+        return true
+    }
+
+    @discardableResult
+    public func hire(_ h: Hire) -> Bool {
+        guard canHire(h) else { return false }
+        state.pixels -= h.cost
+        state.hires.insert(h)
+        emit(.hired(h))
+        return true
+    }
+
+    /// Round of ale: pays a few minutes of income, doubles pixel income for a while.
+    @discardableResult
+    public func drinkAle() -> Bool {
+        guard canDrinkAle else { return false }
+        state.pixels -= aleCost
+        state.aleRemaining = Tavern.aleDuration
+        state.aleCooldown = Tavern.aleCooldown
+        emit(.aleStarted)
+        return true
     }
 
     public func canBuy(_ node: ShardNode) -> Bool {

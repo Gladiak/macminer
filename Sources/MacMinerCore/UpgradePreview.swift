@@ -27,7 +27,7 @@ extension GameEngine {
         func x(_ b: Big) -> String { NumberFormat.multiplier(b) }
         func pct(_ a: Big, _ b: Big) -> Double { a.isZero ? 0 : (b / a).doubleValue - 1 }
         let hp = currentHP
-        let drill = Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier
+        let drill = Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier * tavernDamageMultiplier
 
         switch id {
         case .pickaxe:
@@ -40,7 +40,7 @@ extension GameEngine {
                                   gain: pct(a, b), gainUnit: "pixels/s", milestoneLevel: ms,
                                   milestoneText: "×2, \(PickaxeTier.at(level: ms).name)")
         case .squad:
-            let a = Effects.swingsPerSecond(squad: l), b = Effects.swingsPerSecond(squad: n)
+            let a = Effects.swingsPerSecond(squad: l) * tavernSwingMultiplier, b = Effects.swingsPerSecond(squad: n) * tavernSwingMultiplier
             let joins = Dwarf.crew.filter { $0.joinsAtSquadLevel > l && $0.joinsAtSquadLevel <= n }
             let working = Dwarf.members(squadLevel: l).count
             let note = joins.isEmpty
@@ -55,7 +55,7 @@ extension GameEngine {
                                   note: "Pixels/s: \(NumberFormat.rate(pa)) → \(NumberFormat.rate(pb))",
                                   gain: pct(a, b), gainUnit: "pixels/s", milestoneLevel: ms, milestoneText: "×2")
         case .lantern:
-            let lamps = 0.01 * Double(shardLevel(.luckyLamps))
+            let lamps = 0.01 * Double(shardLevel(.luckyLamps)) + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0)
             let a = Balance.gemChance(lanternLevel: l) + lamps, b = Balance.gemChance(lanternLevel: n) + lamps
             let every = { (c: Double) in Int((1 / c).rounded()) }
             return UpgradePreview(stat: "Gems per block", before: NumberFormat.percent(a), after: NumberFormat.percent(b),
@@ -79,7 +79,7 @@ extension GameEngine {
                                   note: "Plus more rare gems deeper down",
                                   gain: pct(a, b), gainUnit: "gems/s", milestoneLevel: ms, milestoneText: "×2")
         case .elevator:
-            let extra = 2 * Double(shardLevel(.longShifts))
+            let extra = 2 * Double(shardLevel(.longShifts)) + Tavern.bofrikHoursPerLevel * Double(dwarfLevel(3))
             let a = Balance.offlineCap(elevatorLevel: l) / 3600 + extra, b = Balance.offlineCap(elevatorLevel: n) / 3600 + extra
             return UpgradePreview(stat: "Digging while away", before: "\(Int(a)) h", after: "\(Int(b)) h",
                                   note: "The crew keeps digging even with your Mac off", gain: nil, gainUnit: nil,
@@ -91,13 +91,18 @@ extension GameEngine {
     /// Also considers upgrades not yet affordable (to say "save up for this").
     public func bestBuy(in currency: Currency) -> UpgradeID? {
         var best: (UpgradeID, Double)?
-        for spec in UpgradeSpec.all where spec.currency == currency && spec.id != .elevator && isUnlocked(spec.id) {
-            guard let g = preview(spec.id).gain, g > 0 else { continue }
-            let c = cost(spec.id).doubleValue
-            guard c > 0, c.isFinite else { continue }
-            let score = Foundation.log(1 + g) / c
+        for spec in UpgradeSpec.all where spec.currency == currency {
+            guard let score = buyScore(spec.id) else { continue }
             if best == nil || score > best!.1 { best = (spec.id, score) }
         }
         return best?.0
+    }
+
+    /// Income increase per cost of the next level of `id` (nil if it adds no income).
+    public func buyScore(_ id: UpgradeID) -> Double? {
+        guard id != .elevator, isUnlocked(id), let g = preview(id).gain, g > 0 else { return nil }
+        let c = cost(id).doubleValue
+        guard c > 0, c.isFinite else { return nil }
+        return Foundation.log(1 + g) / c
     }
 }

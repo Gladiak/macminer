@@ -367,8 +367,8 @@ struct SaveTests {
         #expect(throws: SaveError.tampered) { try SaveCodec.decode(Data(json.utf8)).get() }
         #expect(throws: SaveError.notJSON) { try SaveCodec.decode(Data("hello".utf8)).get() }
         #expect(throws: SaveError.notMacMiner) { try SaveCodec.decode(Data("{\"app\":\"Other\"}".utf8)).get() }
-        let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : 4", with: "\"version\" : 9")
-        #expect(throws: SaveError.newerVersion(9)) { try SaveCodec.decode(Data(future.utf8)).get() }
+        let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 99")
+        #expect(throws: SaveError.newerVersion(99)) { try SaveCodec.decode(Data(future.utf8)).get() }
     }
 
     @Test func storeWritesAndBacksUp() throws {
@@ -461,7 +461,7 @@ struct RebirthTests {
         #expect(st.shardTree == s.shardTree)
     }
 
-    /// Greedy player who also rebirths and spends shards: the Rebirth loop must speed up later runs.
+    /// Greedy player who also trains dwarves, rebirths and spends shards: the Rebirth loop must speed up later runs.
     @Test func rebirthPacing() {
         let e = GameEngine(state: GameState(seed: 11))
         var t = 0.0, lastBuy = 0.0
@@ -473,9 +473,7 @@ struct RebirthTests {
             e.tick(dt)
             t += dt
             for c in e.state.contracts where c.isComplete(e.state) { e.claimContract(c.id) }
-            for cur in [Currency.pixels, .gems] {
-                while let id = e.bestBuy(in: cur), e.canAfford(id) { e.buy(id); lastBuy = t }
-            }
+            if e.spendGreedily(tavern: true) > 0 { lastBuy = t }
             if reach500.count == rebirthTimes.count, e.state.maxDepth >= Rebirth.minDepth { reach500.append(t - runStart) }
             if e.canRebirth, e.shardsOnOffer >= max(1, 2 * e.state.lifetimeShards) || t - lastBuy > 7200 {
                 e.rebirth()
@@ -491,5 +489,165 @@ struct RebirthTests {
         #expect(rebirthTimes.count >= 2, "at least two Rebirths in two weeks")
         #expect((12 * 3600...3 * 86400).contains(reach500[0]), "first run reaches 500 m in about a day")
         if reach500.count > 1 { #expect(reach500[1] <= reach500[0] / 2, "the second run is much faster") }
+    }
+}
+
+extension GameEngine {
+    /// The idle player of the simulations: buys the best purchase in each currency as soon as it is affordable
+    /// (saving up for it otherwise). With `tavern` dwarf training competes with the pixel upgrades and
+    /// specialists are hired when possible; the Round of ale is never drunk (it needs the popover open).
+    /// Returns the purchases made.
+    @discardableResult
+    func spendGreedily(tavern: Bool) -> Int {
+        var n = 0
+        if tavern { for h in Hire.allCases where canHire(h) { hire(h); n += 1 } }
+        while true {
+            let up = bestBuy(in: .pixels)
+            let upScore = up.flatMap { buyScore($0) } ?? 0
+            if tavern, let best = Dwarf.crew.compactMap({ d in trainingScore(d).map { (d, $0) } }).max(by: { $0.1 < $1.1 }),
+               best.1 > upScore {
+                guard canTrain(best.0) else { break }
+                train(best.0); n += 1
+                continue
+            }
+            guard let up, canAfford(up) else { break }
+            buy(up); n += 1
+        }
+        while let id = bestBuy(in: .gems), canAfford(id) { buy(id); n += 1 }
+        return n
+    }
+}
+
+@Suite("Tavern") @MainActor
+struct TavernTests {
+    func engine(squad: Int = 12, pixels: Double = 1e9) -> GameEngine {
+        var s = GameState(seed: 21)
+        s.levels = [.squad: squad, .pickaxe: 10]
+        s.pixels = Big(pixels)
+        return GameEngine(state: s)
+    }
+
+    @Test func trainingFollowsTheCurveAndStopsAtTheCap() {
+        let e = engine(pixels: 1e30)
+        let brunilda = Dwarf.crew[0]
+        let swings = e.swingsPerSecond
+        #expect(e.trainingCost(brunilda) == Big(500))
+        #expect(e.train(brunilda))
+        #expect(abs((e.swingsPerSecond / swings).doubleValue - 1.03) < 1e-9, "level 1 adds 12% of the +25% cap")
+        while e.train(brunilda) {}
+        #expect(e.dwarfLevel(0) == Tavern.maxLevel(dwarf: 0))
+        let ratio = (e.swingsPerSecond / swings).doubleValue
+        #expect(ratio > 1.22 && ratio < 1.25, "close to the cap at the last level")
+        #expect(e.trainingScore(brunilda) == nil)
+    }
+
+    @Test func onlyDwarvesWhoJoinedCanTrain() {
+        let e = engine(squad: 1, pixels: 1e12)
+        #expect(e.canTrain(Dwarf.crew[1]))
+        #expect(!e.canTrain(Dwarf.crew[2]), "Ilsa joins at Crew Lv 4")
+    }
+
+    @Test func dwarfAbilitiesApply() {
+        let e = engine(pixels: 1e30)
+        let dmg = e.damagePerSwing, gem = e.gemValueMultiplier, cap = e.offlineCap
+        for _ in 0..<5 { e.train(Dwarf.crew[1]); e.train(Dwarf.crew[2]); e.train(Dwarf.crew[3]) }
+        #expect(e.damagePerSwing > dmg)
+        #expect(e.gemValueMultiplier > gem)
+        #expect(e.rarityLevel == 2, "half of Ilsa's levels count as Geologist levels for rarity")
+        #expect(e.offlineCap == cap + 5 * 3600)
+        #expect(abs(e.offlineYield - 1.25) < 1e-9)
+    }
+
+    @Test func lamplighterNeedsDepthAndSurvivesTheRebirth() {
+        var s = GameState(seed: 22)
+        s.depth = 520; s.maxDepth = 520
+        s.levels = [.squad: 12, .pickaxe: 80]
+        s.pixels = Hire.lamplighter.cost
+        let e = GameEngine(state: s)
+        let chance = e.baseGemChance
+        #expect(e.hire(.lamplighter))
+        #expect(abs(e.baseGemChance - chance - 0.02) < 1e-12)
+        e.train(Dwarf.crew[0])
+        e.rebirth()
+        #expect(e.isHired(.lamplighter), "hires are kept")
+        #expect(e.state.dwarfLevels.isEmpty, "training levels reset")
+
+        let shallow = engine(pixels: 1e30)
+        #expect(!shallow.canHire(.lamplighter), "hired from 300 m")
+    }
+
+    @Test func roundOfAleDoublesPixelsForTenMinutes() {
+        let e = engine()
+        let rate = e.pixelsPerSecond
+        let price = e.aleCost
+        #expect(price.isApproximately(rate * Tavern.aleCostSeconds))
+        let before = e.state.pixels
+        #expect(e.drinkAle())
+        #expect(e.state.pixels.isApproximately(before - price))
+        #expect(e.pixelsPerSecond.isApproximately(rate * 2))
+        #expect(!e.canDrinkAle, "one round at a time")
+        e.tick(Tavern.aleDuration + 1)
+        #expect(!e.isAleActive)
+        #expect(e.pixelsPerSecond.isApproximately(rate))
+        #expect(!e.canDrinkAle, "cooldown")
+        e.tick(Tavern.aleCooldown)
+        #expect(e.canDrinkAle)
+    }
+
+    @Test func aleDoesNotCountOffline() {
+        let a = engine(), b = engine()
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        a.markSaved(t0); b.markSaved(t0)
+        b.drinkAle()
+        let spent = a.state.pixels - b.state.pixels
+        a.applyOffline(now: t0 + 3600); b.applyOffline(now: t0 + 3600)
+        #expect((a.state.pixels - b.state.pixels).isApproximately(spent), "same offline income with or without ale")
+        #expect(!b.isAleActive)
+    }
+
+    @Test func tavernStateSurvivesSaving() throws {
+        var s = GameState(seed: 23)
+        s.dwarfLevels = [0: 4, 3: 2]
+        s.hires = [.lamplighter]
+        s.aleRemaining = 120; s.aleCooldown = 900
+        let st = try SaveCodec.decode(SaveCodec.encode(s)).get().state
+        #expect(st.dwarfLevels == s.dwarfLevels && st.hires == s.hires)
+        #expect(st.aleRemaining == 120 && st.aleCooldown == 900)
+    }
+
+    /// v4 files have no Tavern fields: they load with their checksum intact.
+    @Test func loadsVersion4Saves() throws {
+        var s = GameState(seed: 24)
+        s.depth = 60; s.maxDepth = 60; s.shards = 3; s.lifetimeShards = 3
+        let json = try #require(String(data: try SaveCodec.encode(s), encoding: .utf8))
+        for key in ["\"dwarfLevels\"", "\"hires\"", "\"aleRemaining\"", "\"aleCooldown\""] {
+            #expect(!json.contains(key), "\(key) with its initial value must not be written")
+        }
+        let v4 = json.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 4")
+        let st = try SaveCodec.decode(Data(v4.utf8)).get().state
+        #expect(st.shards == 3 && st.depth == 60 && st.dwarfLevels.isEmpty)
+    }
+
+    /// The idle player with the Tavern: faster than without it, but the first Rebirth still takes most of a day.
+    @Test func tavernPacing() {
+        func run(tavern: Bool) -> (reach500: Double, depthAt1d: Int, trained: [Int: Int], hiredAt: Double) {
+            let e = GameEngine(state: GameState(seed: 11))
+            var t = 0.0, reach = -1.0, depth1d = 0, hiredAt = -1.0
+            while t < 2 * 86400, reach < 0 || t < 86400 {
+                let dt = t < 1800 ? 1.0 : (t < 7200 ? 5 : 30)
+                e.tick(dt); t += dt
+                for c in e.state.contracts where c.isComplete(e.state) { e.claimContract(c.id) }
+                e.spendGreedily(tavern: tavern)
+                if hiredAt < 0, e.isHired(.lamplighter) { hiredAt = t }
+                if reach < 0, e.state.maxDepth >= Rebirth.minDepth { reach = t }
+                if depth1d == 0, t >= 86400 { depth1d = e.state.depth }
+            }
+            return (reach, depth1d, e.state.dwarfLevels, hiredAt)
+        }
+        let base = run(tavern: false), tav = run(tavern: true)
+        print("TAVERN 500 m after \(NumberFormat.duration(tav.reach500)) (without: \(NumberFormat.duration(base.reach500))) · depth at 1 d \(tav.depthAt1d) m (without: \(base.depthAt1d) m) · levels \(tav.trained.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")) · Odo hired at \(NumberFormat.duration(tav.hiredAt))")
+        #expect(tav.reach500 < base.reach500, "the Tavern speeds the run up")
+        #expect((12 * 3600...24 * 3600).contains(tav.reach500), "first 500 m still takes most of a day")
+        #expect(tav.depthAt1d <= base.depthAt1d + 90, "a bonus, not a new curve")
     }
 }

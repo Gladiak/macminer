@@ -2,12 +2,12 @@ import SwiftUI
 import MacMinerCore
 
 /// The Village tab: one card per building; a card opens its panel, with a way back. Nothing scrolls.
-/// Tavern and Forge will join the Guild Hall here (workbook §5b).
+/// The Forge will join them in v1.3 (workbook §5b).
 struct VillageView: View {
     let model: AppModel
     @State private var page: Page?
 
-    enum Page: String { case guildHall, shards, records }
+    enum Page: String { case tavern, guildHall, shards, records }
 
     init(model: AppModel, initialPage: Page? = nil) {
         self.model = model
@@ -16,6 +16,7 @@ struct VillageView: View {
 
     var body: some View {
         switch page {
+        case .tavern: VillagePanel(title: "Tavern", back: back) { TavernView(model: model) }
         case .guildHall: VillagePanel(title: "Guild Hall", back: back) { GuildHallView(model: model) }
         case .shards: VillagePanel(title: "Core Shards", back: back) { ShardTreeView(model: model) }
         case .records: VillagePanel(title: "Records", back: back) { RecordsView(model: model) }
@@ -25,10 +26,23 @@ struct VillageView: View {
 
     private func back() { page = nil }
 
+    private var tavernStatus: String {
+        let e = model.engine
+        let ale = e.isAleActive ? "ale flowing, \(NumberFormat.duration(e.state.aleRemaining)) left"
+            : e.state.aleCooldown > 0 ? "next round in \(NumberFormat.duration(e.state.aleCooldown))" : "round of ale ready"
+        if let h = Hire.allCases.first(where: { e.canHire($0) }) { return "\(h.name) can be hired · \(ale)" }
+        let joined = Dwarf.crew.filter { e.hasJoined($0) }
+        let levels = joined.reduce(0) { $0 + e.dwarfLevel($1.id) }, top = joined.reduce(0) { $0 + Tavern.maxLevel(dwarf: $1.id) }
+        return "Training \(levels)/\(top) · \(ale)"
+    }
+
     private var cards: some View {
         let e = model.engine
         let s = e.state
         return VStack(spacing: 6) {
+            VillageCard(symbol: "mug.fill", title: "Tavern", status: tavernStatus, highlight: e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }) {
+                page = .tavern
+            }
             VillageCard(symbol: "building.columns.fill", title: "Guild Hall",
                         status: e.canRebirth ? "Rebirth ready: +\(e.shardsOnOffer) Core Shards"
                                              : "Rebirth from \(Rebirth.minDepth) m · this run \(s.maxDepth) m",
@@ -38,7 +52,7 @@ struct VillageView: View {
                                                       : "\(s.shards) to spend · +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems",
                         highlight: ShardNode.allCases.contains { e.canBuy($0) }) { page = .shards }
             VillageCard(symbol: "book.closed.fill", title: "Records",
-                        status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · the crew and the gems",
+                        status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · stats and gems",
                         highlight: false) { page = .records }
         }
         .padding(10)
@@ -104,6 +118,176 @@ private struct VillagePanel<Content: View>: View {
             .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
+// MARK: - Tavern
+
+/// Training the crew, hiring specialists, the Round of ale.
+struct TavernView: View {
+    let model: AppModel
+
+    var body: some View {
+        VStack(spacing: 3) {
+            ForEach(Dwarf.crew) { d in DwarfRow(model: model, dwarf: d).frame(maxHeight: .infinity) }
+            ForEach(Hire.allCases) { h in HireRow(model: model, hire: h).frame(maxHeight: .infinity) }
+            AleBar(model: model).frame(maxHeight: .infinity)
+        }
+        .padding(.horizontal, 8).padding(.bottom, 6)
+    }
+}
+
+/// A plate button with a pixel price, the same size as the Shop's.
+private struct PriceButton: View {
+    let text: String
+    var pixels = true
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                if pixels { PixelIcon(image: Sprites.pixelIcon, scale: 1.1) }
+                Text(text).font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+            }
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .frame(minWidth: 72, minHeight: 24)
+            .foregroundStyle(enabled ? Theme.onAccent : Theme.muted)
+            .background {
+                RoundedRectangle(cornerRadius: 6).fill(enabled ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(enabled ? Theme.plateEdge : Theme.line))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+    }
+}
+
+private struct TavernRow<Icon: View, Detail: View, Trailing: View>: View {
+    let title: String
+    let badge: String?
+    var dimmed = false
+    @ViewBuilder let icon: Icon
+    @ViewBuilder let detail: Detail
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 7) {
+            icon
+                .frame(width: 28, height: 28)
+                .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
+                .saturation(dimmed ? 0 : 1).opacity(dimmed ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(title).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                    if let badge { Text(badge).font(.system(size: 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper) }
+                }
+                detail.font(.system(size: 9.5)).lineLimit(1).minimumScaleFactor(0.85)
+            }
+            Spacer(minLength: 4)
+            trailing
+        }
+        .padding(.horizontal, 7)
+        .frame(maxHeight: .infinity)
+        .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
+    }
+}
+
+private struct DwarfRow: View {
+    let model: AppModel
+    let dwarf: Dwarf
+
+    var body: some View {
+        let e = model.engine
+        let joined = e.hasJoined(dwarf)
+        let maxed = e.isMaxed(dwarf)
+        let l = e.dwarfLevel(dwarf.id)
+        let p = e.trainingPreview(dwarf)
+        let ability = DwarfAbility.of(dwarf: dwarf.id)
+        TavernRow(title: dwarf.name, badge: joined ? "\(l)/\(Tavern.maxLevel(dwarf: dwarf.id))" : nil, dimmed: !joined) {
+            PixelIcon(image: Sprites.dwarfFaces[dwarf.id], scale: 1)
+        } detail: {
+            if !joined {
+                Text("\(ability.name), \(e.abilityText(dwarf)) · joins at Crew Lv \(dwarf.joinsAtSquadLevel)").foregroundStyle(Theme.muted)
+            } else {
+                HStack(spacing: 3) {
+                    Text("\(ability.name) · \(e.abilityText(dwarf))").foregroundStyle(Theme.muted)
+                    Text(p.before).foregroundStyle(Theme.muted)
+                    if !maxed {
+                        Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
+                        Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
+                        if let g = p.gain { Text("+\(NumberFormat.percent(g))").foregroundStyle(Theme.green).fontWeight(.semibold) }
+                    }
+                }
+                .monospacedDigit()
+            }
+        } trailing: {
+            PriceButton(text: maxed ? "Max" : NumberFormat.short(e.trainingCost(dwarf)), pixels: !maxed, enabled: e.canTrain(dwarf)) {
+                model.train(dwarf)
+            }
+            .opacity(joined ? 1 : 0.4)
+            .accessibilityLabel(maxed ? "\(dwarf.name), fully trained" : "Train \(dwarf.name) for \(NumberFormat.short(e.trainingCost(dwarf))) pixels")
+        }
+    }
+}
+
+private struct HireRow: View {
+    let model: AppModel
+    let hire: Hire
+
+    var body: some View {
+        let e = model.engine
+        let hired = e.isHired(hire)
+        let reached = e.state.maxDepth >= hire.depth
+        TavernRow(title: hire.name, badge: hire.role, dimmed: !hired && !reached) {
+            Image(systemName: "flame.fill").font(.system(size: 13)).foregroundStyle(Theme.bronze)
+        } detail: {
+            Text(hire.effect).foregroundStyle(hired ? Theme.text.opacity(0.85) : Theme.muted)
+        } trailing: {
+            if hired {
+                Label("Hired", systemImage: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.green)
+                    .frame(minWidth: 72)
+            } else if !reached {
+                Text("from \(hire.depth) m").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
+                    .frame(minWidth: 72)
+            } else {
+                PriceButton(text: NumberFormat.short(hire.cost), enabled: e.canHire(hire)) { model.hire(hire) }
+                    .accessibilityLabel("Hire \(hire.name) for \(NumberFormat.short(hire.cost)) pixels")
+            }
+        }
+    }
+}
+
+private struct AleBar: View {
+    let model: AppModel
+
+    var body: some View {
+        let e = model.engine
+        let s = e.state
+        TavernRow(title: "Round of ale", badge: e.isAleActive ? "×2" : nil) {
+            Image(systemName: "mug.fill").font(.system(size: 13)).foregroundStyle(Theme.brass)
+        } detail: {
+            if e.isAleActive {
+                Text("Pixels ×2 for \(NumberFormat.duration(s.aleRemaining)) more").foregroundStyle(Theme.brass)
+            } else {
+                Text("Pixels ×2 for \(Int(Tavern.aleDuration / 60)) min, for \(Int(Tavern.aleCostSeconds / 60)) min of income")
+                    .foregroundStyle(Theme.muted)
+            }
+        } trailing: {
+            if e.isAleActive || s.aleCooldown > 0 {
+                Text(e.isAleActive ? "Cheers!" : "in \(NumberFormat.duration(s.aleCooldown))")
+                    .font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
+                    .frame(minWidth: 72)
+            } else {
+                PriceButton(text: NumberFormat.short(e.aleCost), enabled: e.canDrinkAle) { model.drinkAle() }
+                    .accessibilityLabel("Buy a round of ale for \(NumberFormat.short(e.aleCost)) pixels")
+            }
         }
     }
 }

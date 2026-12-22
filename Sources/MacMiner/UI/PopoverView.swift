@@ -185,6 +185,14 @@ struct SceneOverlay: View {
                             .background(Theme.brassPlate, in: Capsule())
                             .overlay(Capsule().stroke(Theme.plateEdge))
                     }
+                    if e.isAleActive {
+                        Label("Ale ×2 · \(NumberFormat.duration(e.state.aleRemaining))", systemImage: "mug.fill")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .foregroundStyle(Theme.onAccent)
+                            .background(Theme.brassPlate, in: Capsule())
+                            .overlay(Capsule().stroke(Theme.plateEdge))
+                    }
                     Spacer()
                 }
                 .padding(8)

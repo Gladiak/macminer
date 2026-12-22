@@ -34,6 +34,12 @@ public struct GameState: Codable, Sendable, Equatable {
     public var shardTree: [ShardNode: Int] = [:]
     public var rebirths: Int = 0
     public var bestDepth: Int = 0
+    /// Tavern (v5): training level by dwarf id (reset by the Rebirth), hired specialists (kept),
+    /// Round of ale seconds left and seconds until the next one.
+    public var dwarfLevels: [Int: Int] = [:]
+    public var hires: Set<Hire> = []
+    public var aleRemaining: Double = 0
+    public var aleCooldown: Double = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -62,6 +68,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case layersBroken, manualHits, playTime, gemsFound, dynamiteTimer, veinRemaining, nextVeinIn
         case contracts, contractSerial, contractsDone
         case shards, lifetimeShards, shardTree, rebirths, bestDepth
+        case dwarfLevels, hires, aleRemaining, aleCooldown
         case createdAt, lastSaved
     }
 
@@ -97,6 +104,11 @@ public struct GameState: Codable, Sendable, Equatable {
         shardTree = Dictionary(uniqueKeysWithValues: rawTree.compactMap { k, v in ShardNode(rawValue: k).map { ($0, v) } })
         rebirths = try c.decodeIfPresent(Int.self, forKey: .rebirths) ?? 0
         bestDepth = try c.decodeIfPresent(Int.self, forKey: .bestDepth) ?? 0
+        let rawDwarves = try c.decodeIfPresent([String: Int].self, forKey: .dwarfLevels) ?? [:]
+        dwarfLevels = Dictionary(uniqueKeysWithValues: rawDwarves.compactMap { k, v in Int(k).map { ($0, v) } })
+        hires = Set((try c.decodeIfPresent([String].self, forKey: .hires) ?? []).compactMap(Hire.init(rawValue:)))
+        aleRemaining = try c.decodeIfPresent(Double.self, forKey: .aleRemaining) ?? 0
+        aleCooldown = try c.decodeIfPresent(Double.self, forKey: .aleCooldown) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -132,6 +144,12 @@ public struct GameState: Codable, Sendable, Equatable {
         }
         if rebirths != 0 { try c.encode(rebirths, forKey: .rebirths) }
         if bestDepth != 0 { try c.encode(bestDepth, forKey: .bestDepth) }
+        if !dwarfLevels.isEmpty {
+            try c.encode(Dictionary(uniqueKeysWithValues: dwarfLevels.map { (String($0.key), $0.value) }), forKey: .dwarfLevels)
+        }
+        if !hires.isEmpty { try c.encode(hires.map(\.rawValue).sorted(), forKey: .hires) }
+        if aleRemaining != 0 { try c.encode(aleRemaining, forKey: .aleRemaining) }
+        if aleCooldown != 0 { try c.encode(aleCooldown, forKey: .aleCooldown) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

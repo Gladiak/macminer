@@ -80,9 +80,9 @@ Gem types (draft): the value is how many gems a find is worth.
 ### v1.1–v1.3: Village (design in §5b)
 
 - [x] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree (done 2026-12-22)
-- [ ] **v1.2 Tavern:** dwarf levels and abilities, three hires (Smith, Lamplighter, Scout), Round of ale
+- [x] **v1.2 Tavern:** dwarf levels and abilities, Odo the Lamplighter, Round of ale (done 2026-12-22; the Smith arrives with the Forge, the Scout with Expeditions)
 - [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
-- [x] Crew tab becomes **Village**: Guild Hall, Core Shards and Records cards for now; Tavern and Forge join in v1.2 and v1.3
+- [x] Crew tab becomes **Village**: Tavern, Guild Hall, Core Shards and Records cards; the Forge joins in v1.3
 
 ### Later
 
@@ -151,7 +151,7 @@ Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Taver
 4. Dwarves are cosmetic: only their number matters.
 5. A session has one decision only: which upgrade to buy.
 
-**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows one card per building: in v1.1 **Guild Hall** (the Rebirth), **Core Shards** (the tree) and **Records** (stats, crew and gem collection); **Tavern** and **Forge** are added with their versions. Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
+**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows one card per building: **Tavern** (v1.2), **Guild Hall** (the Rebirth), **Core Shards** (the tree) and **Records** (stats, crew and gem collection); the **Forge** is added in v1.3. Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
 
 ### Rebirth ("Guild Hall")
 
@@ -187,20 +187,29 @@ The run ends by choice: the Guild opens a new shaft, and the crew starts again f
 - **What resets:** depth, pixels, gems, upgrade levels, Tavern levels, active contracts, gem vein.
 - **What stays:** shards and shard tree, max depth ever reached, gems found by type (the collection), Forge sockets and inlays, hired dwarves, settings, statistics.
 - **Pacing targets:** first Rebirth after about a day (500 m); the second run reaches 500 m in about a third of the time (~8 h), and each further run a little faster; before the first Rebirth, with Tavern and Forge, the wait between purchases (of any kind) after one day stays under 10 min.
-- **Simulated (test `rebirthPacing`, two weeks).** The greedy player rebirths when the shards on offer are at least double the lifetime shards, or after 2 h without purchases, and spends shards on the cheapest node:
+- **Simulated (test `rebirthPacing`, two weeks).** The greedy player trains the dwarves at the Tavern, rebirths when the shards on offer are at least double the lifetime shards, or after 2 h without purchases, and spends shards on the cheapest node:
 
-  | Run | Reaches 500 m after | Rebirth at (total time) |
-  | --- | ------------------- | ----------------------- |
-  | 1   | 1 d 5 h             | 1 d 5 h                 |
-  | 2   | 4 h 23 min          | 3 d 17 h                |
-  | 3   | 1 h 25 min          | 5 d 11 h                |
-  | 4   | 41 min              | 7 d 15 h                |
-  | 5–7 | 27 → 8 min          | every ~2 days           |
+  | Run | Reaches 500 m after | Rebirth at (total time) | v1.1, without the Tavern |
+  | --- | ------------------- | ----------------------- | ------------------------ |
+  | 1   | 16 h                | 16 h                    | 1 d 5 h                  |
+  | 2   | 2 h 03 min          | 2 d 9 h                 | 4 h 23 min               |
+  | 3   | 42 min              | 4 d 19 h                | 1 h 25 min               |
+  | 4   | 19 min              | 7 d 3 h                 | 41 min                   |
+  | 5–8 | 11 → 2 min          | every ~1.5 days         | 27 → 8 min               |
 
-  After two weeks: 6 Rebirths, 242 lifetime shards (+1,210%), deepest point 729 m. Later runs race through the first 500 m and then slow down on the harder layers: the Rebirth is the main progression and each run goes a little deeper. The test checks: at least two Rebirths in two weeks, the first run reaching 500 m within 12 h–3 days, and the second run at least twice as fast.
+  After two weeks: 7 Rebirths, 311 lifetime shards (+1,555%), deepest point 782 m (v1.1: 6 Rebirths, 242 shards, 729 m). Later runs race through the first 500 m and then slow down on the harder layers: the Rebirth is the main progression and each run goes a little deeper. The test checks: at least two Rebirths in two weeks, the first run reaching 500 m within 12 h–3 days, and the second run at least twice as fast.
 - **Confirmation:** a native `NSAlert` with what is lost and what is gained, and an automatic backup of the save before the reset.
 
 ### Tavern
+
+**Status: implemented in v1.2** (`Tavern.swift`, `GameEngine` › Tavern, `TavernView` in `UI/Village.swift`). What changed from the draft below, after simulating it:
+
+- **Capped abilities instead of milestones.** With open-ended levels (`(1 + step × level) × 2^milestones`) the idle player reached 500 m after **1 hour** instead of a day: every DPS multiplier is reinvested in upgrades and compounds, and even 4× cost growth only delayed it. Each ability now approaches a cap like the Lantern does, `1 + cap × (1 − 0.88^level)`, and stops at level 20 (92% of the cap): Brunilda +25% swings, Durgo +30% damage, Ilsa +60% gem value plus half her level as Geologist levels for rarity. Bofrik stops at level 10 (+10 h offline, +50% offline yield). Training costs stay `base × 1.9^level`.
+- **Hires one at a time.** Only Odo Lanternwick is hired in v1.2: his price is 30 layers' worth of HP at 300 m (162M pixels). Grenna Ashforge arrives with the Forge (v1.3), Maggra Deepdelve with the Expeditions.
+- **Simulated (test `tavernPacing`).** The idle player trains whenever a level beats the best pixel upgrade per pixel spent and never drinks ale: first 500 m after **16 h** (1 d 5 h without the Tavern), 530 m at one day (473 m), all three abilities at level 20 within the first day, Odo hired at 1 h 27 min. One purchase every ~17 min at one day, against ~25 min without: the Forge should bring it under 10 min.
+- **Round of ale** as designed; it is shown as a pill on the scene while it flows. Training and hires are in the Tavern only; the Shop's "Best buy!" still looks at upgrades alone.
+
+**Draft (2026-12-22):**
 
 The dwarves stop being decoration: each one levels up and has an ability of their own. Levels are paid in **pixels**, which gives pixels a second destination.
 
@@ -384,6 +393,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | UI palette switched to Catppuccin Mocha (pastel), scene unchanged (variant B of the preview) | ✅ user request |
 | 2026-12-22 | Adopt the approved RPG pixel art for all four dwarves, portraits, blocks and five biomes. Keep miners about one tile tall so the crew and upcoming gems stay visible. Animate full-body strikes independently of damage to preserve pacing. Group rapid reward popups on the side wall to keep the crew visible. | ✅ user request |
 | 2026-12-22 | v1.1 Rebirth implemented: Village tab with Guild Hall, Core Shards and Records; save v4 | ✅ user request |
+| 2026-12-22 | v1.2 Tavern implemented: dwarf training with capped abilities (open-ended levels made the first 500 m take 1 h), Odo the Lamplighter, Round of ale; save v5 | ✅ user request; caps decided in simulation |
 
 ## 11. Notes
 

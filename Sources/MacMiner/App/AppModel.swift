@@ -180,6 +180,10 @@ final class AppModel {
             showToast(.info, "\(d.name) joins the crew!")
         case let .contractCompleted(c):
             showToast(.contract, "Contract complete: \(c.title)")
+        case let .hired(h):
+            showToast(.info, "\(h.name) joins the Tavern!")
+        case .aleStarted:
+            showToast(.info, "A round for everyone! Pixels ×2")
         case .rebirthAvailable:
             showToast(.info, "Rebirth available in the Village!")
         case let .reborn(shards):
@@ -349,6 +353,18 @@ final class AppModel {
         scene?.snapCamera()
         save()
         onBarChange?()
+    }
+
+    func train(_ d: Dwarf) {
+        if engine.train(d) { onBarChange?() }
+    }
+
+    func hire(_ h: Hire) {
+        if engine.hire(h) { save(); onBarChange?() }
+    }
+
+    func drinkAle() {
+        if engine.drinkAle() { onBarChange?() }
     }
 
     func buyShard(_ node: ShardNode) {

@@ -23,6 +23,11 @@ enum DevSnapshot {
         state.shards = intArg("--shards", 0)
         state.lifetimeShards = intArg("--lifetime-shards", state.shards)
         state.rebirths = intArg("--rebirths", 0)
+        if let i = args.firstIndex(of: "--dwarves"), i + 1 < args.count {
+            for (id, v) in args[i + 1].split(separator: ",").enumerated() { if let n = Int(v), n > 0 { state.dwarfLevels[id] = n } }
+        }
+        if args.contains("--hired") { state.hires = Set(Hire.allCases) }
+        if let i = args.firstIndex(of: "--ale"), i + 1 < args.count, let sec = Double(args[i + 1]) { state.aleRemaining = sec; state.aleCooldown = Tavern.aleCooldown }
         state.pixels = Big(args.firstIndex(of: "--pixels").flatMap { Double(args[$0 + 1]) } ?? 25_000)
         state.totalPixels = Big(482_000_000)
         state.layerDamage = Balance.hp(depth: state.depth) * 0.8
