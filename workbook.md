@@ -445,6 +445,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Pacing kept faster (first Rebirth ~half a day); measured per opening instead of per minute. v1.4 companion pack: menu bar dot, "Since you last looked", Spend best, Round of ale 30 min every 2 h | ✅ user answer (§9, 16) and request |
 | 2026-12-22 | v1.5 Expeditions: Maggra leads them herself (the crew keeps digging), 1/4/8 h, rare gems only valued at the deepest point, real time without cap, no pixels or shards; save v7 | ✅ user request; design by Claude, recorded in §5b |
 | 2026-12-22 | Village cards show each building in pixel art (`Pixel/VillageArt.swift`) on a strip of grass, without a border, instead of SF Symbols; a dot marks the buildings with something waiting. Chosen over a 2×3 grid and a village map | ✅ user request ("too basic"; picked the list variant without the icon border) |
+| 2026-12-22 | Village buildings redrawn in HD-2D (72×60 at Retina density, 7-tone ramps lit from the top left, textured materials, light pass with bloom, embers and contact shadows), each card a small diorama with a blurred dusk backdrop, bloom and vignette. Chosen over the same sprites on a grass strip | ✅ user request ("in stile 2d-hd"; picked the diorama) |
 
 ## 11. Notes
 

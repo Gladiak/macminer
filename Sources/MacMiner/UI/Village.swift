@@ -82,7 +82,7 @@ struct VillageView: View {
 }
 
 /// A building of the Village, as a full-width card.
-/// A building card: its pixel-art sprite on a strip of grass, the name and what it has for you.
+/// A building card: its HD-2D diorama, the name and what it has for you.
 private struct VillageCard: View {
     let art: VillageArt.Building
     let title: String
@@ -93,12 +93,8 @@ private struct VillageCard: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                ZStack(alignment: .bottom) {
-                    LinearGradient(colors: [Theme.gem.opacity(0.10), Theme.bronze.opacity(0.10)], startPoint: .top, endPoint: .bottom)
-                    Rectangle().fill(Theme.green.opacity(0.22)).frame(height: 5)
-                    PixelIcon(image: VillageArt.sprites[art]!, scale: 1).padding(.bottom, 2)
-                }
-                .frame(width: 50)
+                BuildingDiorama(art: art)
+                    .frame(width: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
                 .padding(.vertical, 3)
                 VStack(alignment: .leading, spacing: 3) {
@@ -116,6 +112,27 @@ private struct VillageCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// An HD-2D diorama: the building in crisp pixels (one sprite pixel per screen pixel on Retina) in front of a
+/// dusk landscape blurred for depth of field, with a warm light behind it, a soft bloom and a vignette.
+private struct BuildingDiorama: View {
+    let art: VillageArt.Building
+
+    var body: some View {
+        let sprite = VillageArt.sprites[art]!
+        ZStack(alignment: .bottom) {
+            Image(nsImage: IconCache.image(VillageArt.backdrop)).interpolation(.none).resizable()
+                .blur(radius: 1.1)
+            RadialGradient(colors: [Theme.bronze.opacity(0.28), .clear], center: .init(x: 0.5, y: 0.62),
+                           startRadius: 0, endRadius: 26)
+            PixelIcon(image: sprite, scale: 0.5).padding(.bottom, 1)
+                .blur(radius: 2.5).opacity(0.55).blendMode(.screen)
+            PixelIcon(image: sprite, scale: 0.5).padding(.bottom, 1)
+            RadialGradient(colors: [.clear, Theme.crust.opacity(0.55)], center: .center, startRadius: 14, endRadius: 36)
+        }
+        .compositingGroup()
     }
 }
 
