@@ -20,6 +20,7 @@ final class MineScene: SKScene {
 
     // Software layers
     private let layers = MineLayers()
+    let pip = PipActor()
     private var mid = PixelCanvas(width: W, height: H)
     private var fg = PixelCanvas(width: W, height: H)
     private var lightBytes = [UInt8](repeating: 255, count: LW * LH * 4)
@@ -115,6 +116,7 @@ final class MineScene: SKScene {
         bgBlur.zPosition = 0
         world.addChild(bgBlur)
 
+        pip.attach(to: world)
         let midSprite = sprite(midTex)
         midSprite.zPosition = 1
         world.addChild(midSprite)
@@ -256,6 +258,8 @@ final class MineScene: SKScene {
         let T = Self.T, cx = Double(Self.OX + 7 * T + 6)
         switch e {
         case let .layerBroken(depth, finds, pixels):
+            pip.nudge()
+            if finds.contains(where: { $0.type.isRare }) { pip.cheer() }
             let pal = Tiles.style(for: biome(depth)).palette
             // The crew takes its terraces down one row too: a little rubble, none in a rush.
             if chunks.count < 12 {
@@ -283,16 +287,20 @@ final class MineScene: SKScene {
             burst(cx, Double(engine.state.depth * T), 40, [RGBA(0xFFD36B), RGBA(0xFFFFFF), RGBA(0xB9C2CF)], 2)
             floatText("+\(count) layers", color: RGBA(0xFFD36B), at: cx, Double(engine.state.depth * T - 22))
         case .explosion:
+            pip.startle()
             flash = 1
             shake = 5
             burst(cx, Double(engine.state.depth * T + 6), 40, [RGBA(0xFFB347), RGBA(0xFF6A20), RGBA(0xFFF3C4), RGBA(0x4A2F22)], 2)
             floatText("BOOM!", color: RGBA(0xFF9A3A), at: cx, Double(engine.state.depth * T - 20))
         case let .guardianFelled(g, depth, _, _):
             let look = GuardianArt.look(g)
+            pip.cheer()
             flash = 1
             shake = 4
             for r in depth...(depth + 2) { for c in Self.shaft { shatter(r, c) } }
             for r in 0..<3 { burst(cx, Double((depth + r) * T + 6), 26, [look.glow, RGBA(0xFFFFFF), RGBA(0x8D9494), RGBA(0x515862)], 1.8) }
+        case .pipPetted: pip.petted()
+        case .shiftClaimed, .expeditionClaimed, .contractClaimed, .oathKept, .visitAccepted, .reborn: pip.cheer()
         case let .biomeEntered(b):
             announce(b)
         case let .dwarfJoined(d):
@@ -305,8 +313,12 @@ final class MineScene: SKScene {
     // MARK: Clicks
 
     override func mouseDown(with event: NSEvent) {
-        engine.manualHit()
         let p = event.location(in: self)
+        if pip.contains(CGPoint(x: p.x, y: Self.sceneSize.height - p.y)) {
+            engine.petPip()
+            return
+        }
+        engine.manualHit()
         let T = Self.T
         let x = min(max(Double(p.x / Self.pixelScale), Double(Self.OX + 6 * T + 2)), Double(Self.OX + 9 * T - 2))
         let y = Double(engine.state.depth * T)
@@ -467,6 +479,7 @@ final class MineScene: SKScene {
         computeLights()
         upload()
         updateDust(dt)
+        updatePip(dt)
         updateOverlay()
         // The canvases are drawn at whole art pixels: the rest of the scroll moves the world.
         let sx = (Double.random(in: -0.5...0.5) * shake * 2).rounded() * 2
@@ -725,6 +738,15 @@ final class MineScene: SKScene {
                 for i in 0..<row { out[dst + i] = s[from + i] }
             }
         }
+    }
+
+    /// Tops of the helmets, where Pip likes to sit (scene points from the top left).
+    private func updatePip(_ dt: Double) {
+        let scale = Self.pixelScale
+        let helmets = dwarfSpots.mapValues { CGPoint(x: $0.x * scale, y: ($0.y + Double(Self.T) - camY.rounded()) * scale - 36) }
+        let hour = Calendar.current.component(.hour, from: Date())
+        pip.update(dt, plumage: engine.state.plumage, helmets: helmets,
+                   drowsy: engine.isOnShift || engine.isPaused || hour >= 23 || hour < 6, clock: clock)
     }
 
     private func updateDust(_ dt: Double) {

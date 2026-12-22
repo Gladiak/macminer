@@ -63,6 +63,7 @@ enum DevSnapshot {
         state.layerDamage = Balance.hp(depth: state.depth) * (Guardian.isAt(state.depth) ? Guardian.toughness * 0.45 : 0.8)
         state.bestDepth = intArg("--best", 0)
         state.veinRemaining = 20
+        if let i = args.firstIndex(of: "--plumage"), i + 1 < args.count { state.plumage = Plumage(rawValue: args[i + 1]) ?? .canary }
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -70,6 +71,11 @@ enum DevSnapshot {
 
         if args.contains("--menu-bar") {
             menuBar(output: output)
+            return
+        }
+        if args.contains("--pip-sheet") {
+            let rep = NSBitmapImageRep(cgImage: PipArt.sheet().cgImage(scale: 4))
+            try? rep.representation(using: .png, properties: [:])?.write(to: output)
             return
         }
         if args.contains("--guardians") {
@@ -197,6 +203,7 @@ enum DevSnapshot {
         let scene = MineScene(engine: engine)
         scene.quality = GraphicsQuality(rawValue: args.firstIndex(of: "--quality").map { args[$0 + 1] } ?? "high") ?? .high
         view.presentScene(scene)
+        if let i = args.firstIndex(of: "--pip"), i + 1 < args.count { scene.pip.rehearse(args[i + 1]) }
         func play(_ seconds: Double) -> CGImage? {
             let until = Date().addingTimeInterval(seconds)
             while Date() < until {
