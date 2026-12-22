@@ -618,7 +618,7 @@ public final class GameEngine {
         return true
     }
 
-    public func give(_ o: CrewOrder) { state.order = o }
+    public func give(_ o: CrewOrder) { if areOrdersOpen { state.order = o } }
 
     /// Goes on without the oath: nothing is lost but its prize.
     public func breakOath() { state.oath = nil; refillContracts() }

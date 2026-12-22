@@ -30,6 +30,8 @@ struct PanelTests {
             for d in Dwarf.crew { s.dwarfLevels[d.id] = 7 }
             // An oath under way, and a full day in the journal.
             s.oath = .smallCrew
+            s.gifts = Array(Gift.allCases.prefix(12))
+            s.order = .prospect
             s.journal = (0..<7).map { JournalEntry(at: 1_790_000_000 + $0 * 61, kind: [.shift, .biome, .rebirth, .diamond][$0 % 4], depth: 1240, what: "Emerald Core") }
         }
         model.engine.replaceState(s)
@@ -72,6 +74,15 @@ struct PanelTests {
             #expect(fits(m, .fork), "seed \(seed)")
         }
         for id in [UpgradeID.pickaxe, .squad, .cart, .drill] { #expect(fits(m, .road(id))) }
+        #expect(fits(m, .orders))
+        for held in 0..<Gift.allCases.count {
+            var s = m.engine.state
+            s.gifts = Array(Gift.allCases.shuffled().prefix(held))
+            s.depth = 1700
+            s.maxDepth = 1700
+            m.engine.replaceState(s)
+            #expect(m.engine.giftOffer != nil && fits(m, .gift) && fits(m, .gifts), "\(held) held")
+        }
         for v in Visit.allCases {
             var s = m.engine.state
             (s.visit, s.visitRemaining) = (v, 100)

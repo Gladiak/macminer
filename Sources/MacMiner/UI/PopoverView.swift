@@ -230,8 +230,9 @@ struct SceneOverlay: View {
                     if e.isVeinActive {
                         pill("Gems ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", "bolt.fill")
                     }
-                    if e.isAleActive { pill("Ale ×2 · \(NumberFormat.duration(e.state.aleRemaining))", "mug.fill") }
+                    if e.isAleActive { pill("Ale ×\(Int(e.aleStrength)) · \(NumberFormat.duration(e.state.aleRemaining))", "mug.fill") }
                     if e.isOnShift { pill("Shift · \(NumberFormat.duration(e.state.shiftRemaining))", "timer") }
+                    if e.streak >= 2 { pill("\(e.streak) hits", "burst.fill").accessibilityLabel("\(e.streak) weak spots hit in a row") }
                     Spacer()
                 }
                 .padding(8)
@@ -243,8 +244,8 @@ struct SceneOverlay: View {
                         .id(t.id)
                 }
                 Spacer()
-                SceneActions(model: model).padding(.bottom, 2)
-                if let news = below(e), e.guardian != nil || !e.hasChoice && e.visit == nil {
+                SceneActions(model: model).padding(.horizontal, 8).padding(.bottom, below(e) == nil ? 12 : 2)
+                if let news = below(e) {
                     Label(news.text, systemImage: news.icon)
                         .font(.system(size: 8, weight: .medium))
                         .padding(.horizontal, 6).padding(.vertical, 2)

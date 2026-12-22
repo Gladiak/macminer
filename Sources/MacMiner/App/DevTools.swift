@@ -79,6 +79,12 @@ enum DevSnapshot {
         }
         if let i = args.firstIndex(of: "--plumage"), i + 1 < args.count { state.plumage = Plumage(rawValue: args[i + 1]) ?? .canary }
 
+        // --blast: a charge of dynamite goes off as the image is taken.
+        if args.contains("--blast") { state.levels[.dynamite] = 10; state.dynamiteTimer = Balance.dynamiteInterval - 1.4 }
+        // --gifts snowball,spoils and --order dig: the gifts held and the order of the crew.
+        state.gifts = (word("--gifts") ?? "").split(separator: ",").compactMap { Gift(rawValue: String($0)) }
+        state.order = word("--order").flatMap(CrewOrder.init(rawValue:)) ?? .steady
+
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let engine = GameEngine(state: state)
@@ -89,6 +95,11 @@ enum DevSnapshot {
         }
         if args.contains("--pip-sheet") {
             let rep = NSBitmapImageRep(cgImage: PipArt.sheet().cgImage(scale: 4))
+            try? rep.representation(using: .png, properties: [:])?.write(to: output)
+            return
+        }
+        if args.contains("--gift-sheet") {
+            let rep = NSBitmapImageRep(cgImage: GiftArt.sheet().cgImage(scale: 6))
             try? rep.representation(using: .png, properties: [:])?.write(to: output)
             return
         }
@@ -117,6 +128,9 @@ enum DevSnapshot {
             // --card fork|road|visit|shaft|oath: what can open over the scene.
             switch word("--card") {
             case "fork": model.card = .fork
+            case "gift": model.card = .gift
+            case "gifts": model.card = .gifts
+            case "orders": model.card = .orders
             case "road": model.card = .road(.pickaxe)
             case "visit": model.card = .visit
             case "shaft": model.rehearse(.shaft(number: 2, shards: 12))
@@ -225,6 +239,14 @@ enum DevSnapshot {
         let scene = MineScene(engine: engine)
         scene.quality = GraphicsQuality(rawValue: args.firstIndex(of: "--quality").map { args[$0 + 1] } ?? "high") ?? .high
         view.presentScene(scene)
+        // --weak-spot N: a weak spot in sight, after N hits in a row.
+        if let i = args.firstIndex(of: "--weak-spot") {
+            engine.isWatched = true
+            for hit in 0...(i + 1 < args.count ? Int(args[i + 1]) ?? 0 : 0) {
+                while engine.weakSpot == nil { engine.tick(0.1) }
+                if hit < (i + 1 < args.count ? Int(args[i + 1]) ?? 0 : 0) { engine.strikeWeakSpot() }
+            }
+        }
         if let i = args.firstIndex(of: "--pip"), i + 1 < args.count { scene.pip.rehearse(args[i + 1]) }
         // --bench SEC: processor time of the scene and of one closed-popover second, no image.
         if let i = args.firstIndex(of: "--bench"), i + 1 < args.count, let seconds = Double(args[i + 1]) {

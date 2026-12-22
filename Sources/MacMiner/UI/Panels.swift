@@ -19,7 +19,9 @@ struct ShopView: View {
             HStack(spacing: 4) {
                 // While the recap card is up it carries the same button: show it once.
                 if model.recap == nil { SpendBestButton(model: model) }
-                Spacer()
+                if model.engine.areOrdersOpen { OrderButton(model: model) }
+                if !model.engine.state.gifts.isEmpty { GiftsButton(model: model) }
+                Spacer(minLength: 0)
                 Segmented(options: BuyMode.allCases, selection: $model.buyMode, compact: true) { $0.label }
             }
             .font(.system(size: 10))
@@ -36,6 +38,36 @@ struct ShopView: View {
             .padding(.horizontal, Space.edge).padding(.bottom, 8)
             .frame(maxHeight: .infinity)
         }
+    }
+}
+
+/// The order the crew follows; a click opens the four of them.
+struct OrderButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let o = model.engine.state.order
+        Button { model.card = model.card == .orders ? nil : .orders } label: {
+            HStack(spacing: 4) { PixelIcon(image: GiftArt.icon(o), scale: 1.1); Text(o.name) }
+        }
+        .buttonStyle(PlateButtonStyle(compact: true))
+        .help("Crew orders: \(o.good)\(o.bad.map { ", " + $0.lowercased() } ?? "")")
+        .accessibilityLabel("Crew orders: \(o.name)")
+    }
+}
+
+/// How many gifts of the guardians the crew holds; a click shows them.
+struct GiftsButton: View {
+    let model: AppModel
+
+    var body: some View {
+        let n = model.engine.state.gifts.count
+        Button { model.card = model.card == .gifts ? nil : .gifts } label: {
+            HStack(spacing: 4) { Image(systemName: "gift.fill").font(.system(size: 9)); Text("\(n)").monospacedDigit() }
+        }
+        .buttonStyle(PlateButtonStyle(compact: true))
+        .help("Gifts of the guardians in this run")
+        .accessibilityLabel("Gifts of the guardians: \(n)")
     }
 }
 
@@ -88,11 +120,11 @@ struct UpgradeRow: View {
                 .opacity(unlocked ? 1 : 0.35)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
-                    Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name).font(.system(size: 11.5, weight: .bold))
+                    Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name).font(.system(size: 11.5, weight: .bold)).fixedSize()
                     if unlocked {
                         LevelChip(text: n > 1 ? "Lv \(level) +\(n)" : "Lv \(level)")
                         if best {
-                            Text("Best buy").font(.system(size: 8.5, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                            Text("Best buy").font(.system(size: 8.5, weight: .heavy)).fixedSize().foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 4).padding(.vertical, 1)
                                 .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
                         }

@@ -109,14 +109,26 @@ public enum CrewOrder: String, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    public var effect: String {
+    /// What it gives and what it takes.
+    public var good: String {
         switch self {
         case .steady: "A bit of everything"
-        case .dig: "Digging +30%, pixels and gems −15%"
-        case .haul: "Pixels +20%, gems −30%"
-        case .prospect: "Gems +40%, pixels −15%"
+        case .dig: "Digging +30%"
+        case .haul: "Pixels +20%"
+        case .prospect: "Gems +40%"
         }
     }
+    public var bad: String? {
+        switch self {
+        case .steady: nil
+        case .dig: "Pixels, gems −15%"
+        case .haul: "Gems −30%"
+        case .prospect: "Pixels −15%"
+        }
+    }
+
+    /// The crew takes orders once it has dug this deep.
+    public static let depth = 30
 
     // Pixels and gems come with the layers: digging faster would raise them too, so they are divided by it.
     var damage: Double { self == .dig ? 1.3 : 1 }
@@ -154,6 +166,8 @@ public struct WeakSpot: Sendable, Equatable {
 }
 
 extension GameEngine {
+    public var areOrdersOpen: Bool { state.deepestEver >= CrewOrder.depth }
+
     /// Damage of the next clean hit.
     var weakSpotDamage: Big {
         dps * WeakSpot.seconds * (1 + WeakSpot.step * Double(min(streak, WeakSpot.maxStreak - 1))) * (has(.heavyHands) ? 3 : 1)

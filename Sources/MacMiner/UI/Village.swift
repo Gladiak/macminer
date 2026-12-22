@@ -431,13 +431,13 @@ private struct AleBar: View {
     var body: some View {
         let e = model.engine
         let s = e.state
-        TavernRow(title: "Round of ale", badge: e.isAleActive ? "×2" : nil) {
+        TavernRow(title: "Round of ale", badge: e.isAleActive ? "×\(Int(e.aleStrength))" : nil) {
             PixelIcon(image: Sprites.mugIcon, scale: 1.7)
         } detail: {
             if e.isAleActive {
-                Text("Pixels ×2 for \(NumberFormat.duration(s.aleRemaining)) more").foregroundStyle(Theme.brass)
+                Text("Pixels ×\(Int(e.aleStrength)) for \(NumberFormat.duration(s.aleRemaining)) more").foregroundStyle(Theme.brass)
             } else {
-                Text("Pixels ×2 for \(Int(Tavern.aleDuration / 60)) min, for \(Int(Tavern.aleCostSeconds / 60)) min of income")
+                Text("Pixels ×\(Int(e.aleStrength)) for \(Int(Tavern.aleDuration / 60)) min, for \(Int(Tavern.aleCostSeconds / 60)) min of income")
                     .foregroundStyle(Theme.muted)
             }
         } trailing: {

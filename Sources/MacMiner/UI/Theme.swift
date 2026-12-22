@@ -220,7 +220,7 @@ struct LevelChip: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+            .font(.system(size: 9, weight: .semibold).monospacedDigit()).fixedSize()
             .foregroundStyle(Theme.muted)
             .padding(.horizontal, 4).padding(.vertical, 1)
             .background(Theme.bg.opacity(0.8), in: RoundedRectangle(cornerRadius: 3))

@@ -70,6 +70,9 @@ final class MineScene: SKScene {
     private var chunks: [Chunk] = []
     private var lights: [Light] = []
     private var dust: [Dust] = []
+    /// The dynamite's fire: round puffs that swell, cool down into smoke and fall apart. `age` is negative until they start.
+    private struct Puff { var x, y, r, age, life: Double }
+    private var puffs: [Puff] = []
     private var spark: (x: Double, y: Double, t: Double)?
     private var shake: Double = 0
     private var flash: Double = 0
@@ -237,6 +240,7 @@ final class MineScene: SKScene {
         minerVY = 0
         particles.removeAll()
         chunks.removeAll()
+        puffs.removeAll()
         pending = Rewards()
         lastFloat = -10
         lastTime = 0
@@ -301,8 +305,7 @@ final class MineScene: SKScene {
             pip.startle()
             flash = 1
             shake = 5
-            burst(cx, Double(engine.state.depth * T + 6), 40, [RGBA(0xFFB347), RGBA(0xFF6A20), RGBA(0xFFF3C4), RGBA(0x4A2F22)], 2)
-            floatText("BOOM!", color: RGBA(0xFF9A3A), at: cx, Double(engine.state.depth * T - 20))
+            blast(cx, Double(engine.state.depth * T + 2))
         case let .guardianFelled(g, depth, _, _):
             let look = GuardianArt.look(g)
             pip.cheer()
@@ -312,6 +315,17 @@ final class MineScene: SKScene {
             slow = calm ? 0 : 0.7
             ring = (Double(depth * T + 18), 0, look.glow)
             for r in 0..<3 { burst(cx, Double((depth + r) * T + 6), 26, [look.glow, RGBA(0xFFFFFF), RGBA(0x8D9494), RGBA(0x515862)], 1.8) }
+        case let .weakSpotStruck(column, streak, _, find):
+            let x = Double(Self.OX + (Self.shaft[0] + column) * T + 6), y = Double(engine.state.depth * T + 4)
+            burst(x, y, 24, [RGBA(0xFFD36B), RGBA(0xFFFFFF), RGBA(0xFFF3C4)], 1.5)
+            floatText(streak == 1 ? "CRACK!" : "CRACK ×\(streak)", color: RGBA(0xFFD36B), at: x, y - 14)
+            spark = (x, y, 1)
+            hitFlash = 1
+            shake = max(shake, 2)
+            if let find {
+                pip.cheer()
+                if !calm { fly(find, from: engine.state.depth) }
+            }
         case .pipPetted: pip.petted()
         case .shiftClaimed, .expeditionClaimed, .contractClaimed, .oathKept, .visitAccepted, .reborn: pip.cheer()
         case let .biomeEntered(b):
@@ -329,6 +343,12 @@ final class MineScene: SKScene {
         let p = event.location(in: self)
         if pip.contains(CGPoint(x: p.x, y: Self.sceneSize.height - p.y)) {
             engine.petPip()
+            return
+        }
+        // The weak spot is generous: a finger's width around the ring.
+        if !engine.isPaused, let at = weakSpotCenter,
+           hypot(Double(p.x / Self.pixelScale) - Double(at.x), Double((Self.sceneSize.height - p.y) / Self.pixelScale) + camY - Double(at.y)) < 11 {
+            engine.strikeWeakSpot()
             return
         }
         engine.manualHit()
@@ -370,6 +390,47 @@ final class MineScene: SKScene {
                                     vx: (Double(i - 1) * 0.7 + .random(in: -0.4...0.4)) * lift + push,
                                     vy: (-1.4 - .random(in: 0...1.6) + Double(j - 1) * 0.3) * lift, life: 45 + .random(in: 0...25), s: s))
             }
+        }
+    }
+
+    /// A charge of dynamite: fire and smoke, a ring of light, rock thrown out of the shaft and embers falling back.
+    private func blast(_ x: Double, _ y: Double) {
+        puffs.removeAll()
+        puffs.append(Puff(x: x, y: y, r: calm ? 12 : 17, age: 0, life: 0.9))
+        guard !calm else { return }
+        for i in 0..<8 {
+            let a = -.pi * (0.04 + 0.92 * Double(i) / 7), far = Double.random(in: 11...21)
+            puffs.append(Puff(x: x + cos(a) * far, y: y + sin(a) * far * 0.8, r: .random(in: 7...12),
+                              age: -.random(in: 0.03...0.2), life: .random(in: 0.9...1.4)))
+        }
+        ring = (y, 0, RGBA(0xFFB347))
+        let d = engine.state.depth
+        if chunks.count < 90 {
+            for c in Self.shaft { shatter(d, c) }
+            for c in [4, 5, 9, 10] { if let up = MineArt.rowsUp(column: c) { shatter(d - up, c, pieces: 2) } }
+        }
+        burst(x, y, 60, [RGBA(0xFFFDE8), RGBA(0xFFD36B), RGBA(0xFF9A3A), RGBA(0xFF6A20), RGBA(0xB0301A)], 2.4)
+        burst(x, y, 16, [RGBA(0xE23B3B), RGBA(0x9C2A24), RGBA(0x4A2F22)], 1.7)
+    }
+
+    private static let fire = [RGBA(0xFFFDE8), RGBA(0xFFE08A), RGBA(0xFFB347), RGBA(0xFF6A20), RGBA(0xB0301A), RGBA(0x5A3A38), RGBA(0x362B33)]
+
+    private func drawPuffs(cy: Int) {
+        for p in puffs where p.age > 0 {
+            let t = p.age / p.life, r = p.r * (1 - pow(1 - min(1, t * 1.6), 3))
+            // Smoke rises.
+            let x0 = Int(p.x.rounded()), y0 = Int((p.y - t * t * 9).rounded()) - cy, n = Int(r.rounded(.up))
+            for dy in -n...n {
+                for dx in -n...n {
+                    let d = Double(dx * dx + dy * dy).squareRoot() / max(1, r)
+                    // The edge is ragged; then holes open in the smoke.
+                    let grain = h((dx + n) / 2, (dy + n) / 2 &+ Int(p.r * 10), 77)
+                    if d > 1 - 0.22 * grain || t > 0.58 && grain < (t - 0.58) * 2.4 { continue }
+                    let heat = t * 1.2 + d * 0.28 + (grain - 0.5) * 0.18
+                    mid.plot(x0 + dx, y0 + dy, Self.fire[max(0, min(Self.fire.count - 1, Int(heat * Double(Self.fire.count))))])
+                }
+            }
+            if t < 0.6 { lights.append(Light(x: p.x, y: Double(y0), r: p.r * 3, col: RGBA(0xFF9A3A), i: (0.6 - t) * 1.4)) }
         }
     }
 
@@ -608,6 +669,8 @@ final class MineScene: SKScene {
             if particles[i].life <= 0 { particles.remove(at: i) }
             i -= 1
         }
+        for k in puffs.indices { puffs[k].age += dt }
+        puffs.removeAll { $0.age >= $0.life }
         shake = max(0, shake - dt * 8)
         flash = max(0, flash - dt * 1.8)
         if let r = ring { ring = r.t + dt * 1.4 < 1 ? (r.y, r.t + dt * 1.4, r.col) : nil }
@@ -696,6 +759,8 @@ final class MineScene: SKScene {
             }
         } }
 
+        drawWeakSpot(clock: t)
+
         let crew = engine.crew
         let leadY = Int(minerY.rounded()) - cy + T
         layers.updateCrew(crew, tier: PickaxeTier.at(level: engine.level(.pickaxe)),
@@ -719,10 +784,36 @@ final class MineScene: SKScene {
             let a = min(1, p.life / 18)
             mid.blit(p.img, Int(p.x.rounded()), Int((p.y - Double(cy)).rounded()), alpha: a, sx: p.sx, sy: p.sy, sw: p.s, sh: p.s)
         }
+        drawPuffs(cy: cy)
         ambience.draw(&mid, clock: t, light: lamp)
         for p in particles {
             mid.plot(Int(p.x.rounded()), Int((p.y - Double(cy)).rounded()), p.col.alpha(min(1, p.life / 15)))
         }
+    }
+
+    /// Where the weak spot is, in scene art pixels: on the working layer, or on the face of a guardian.
+    private var weakSpotCenter: (x: Int, y: Int)? {
+        guard let spot = engine.weakSpot else { return nil }
+        let left = Self.OX + Self.shaft[0] * Self.T, top = engine.state.depth * Self.T
+        guard let g = engine.guardian else { return (left + spot.column * Self.T + 6, top + 6) }
+        // An eye, or the middle of the forehead.
+        let eyes = GuardianArt.look(g).eyes
+        return spot.column == 1 ? (left + 18, top + 8) : (left + eyes[spot.column / 2].x / 2, top + eyes[0].y / 2)
+    }
+
+    /// A star of light in the rock, inside a ring that burns down with the time left.
+    private func drawWeakSpot(clock t: Double) {
+        guard let spot = engine.weakSpot, let at = weakSpotCenter else { return }
+        let x = at.x, y = at.y - Int(camY.rounded()), beat = calm ? 0.8 : 0.65 + 0.35 * sin(t * 7)
+        let gold = RGBA(0xFFD36B), left = min(1, max(0, spot.remaining / WeakSpot.stay))
+        for k in 0..<Int(32 * left) {
+            let a = Double(k) * .pi / 16 - .pi / 2
+            mid.plot(x + Int((cos(a) * 7).rounded()), y + Int((sin(a) * 7).rounded()), k == 0 ? RGBA(0xFFFFFF) : gold)
+        }
+        mid.fill(x - 2, y - 2, 5, 5, gold.alpha(0.35 * beat))
+        mid.sparkle(x, y, gold, 3)
+        mid.sparkle(x, y, RGBA(0xFFFFFF), beat > 0.7 ? 2 : 1)
+        lights.append(Light(x: Double(x), y: Double(y), r: 26, col: gold, i: 0.55 + 0.4 * beat))
     }
 
     // MARK: Drawing: foreground

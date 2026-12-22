@@ -3,7 +3,7 @@ import MacMinerCore
 
 /// What can open over the scene. Nothing opens by itself except the moments, and those only with the popover open.
 enum SceneCard: Equatable {
-    case fork, road(UpgradeID), visit
+    case gift, fork, road(UpgradeID), visit, orders, gifts
 }
 
 /// Big news worth a pause: shown one at a time, until a click.
@@ -13,20 +13,24 @@ enum Moment: Equatable {
     case shaft(number: Int, shards: Int)
 }
 
-/// The buttons above the layer bar: a choice that waits, a visitor.
+/// The buttons at the sides of the shaft: a choice that waits on the left, a visitor on the right. Each side has 140
+/// points: the middle stays free for the guardians' faces and the weak spots.
 struct SceneActions: View {
     let model: AppModel
 
     var body: some View {
         let e = model.engine
         HStack(spacing: 6) {
-            if e.forkOffer != nil {
+            if e.giftOffer != nil {
+                button(e.giftsWaiting > 1 ? "\(e.giftsWaiting) gifts to choose" : "A guardian's gift", "gift.fill", .primary) { model.card = .gift }
+            } else if e.forkOffer != nil {
                 button("The shaft forks", "arrow.triangle.branch", .primary) { model.card = .fork }
             } else if let id = e.pathToChoose {
-                button("\(UpgradeSpec.spec(id).name): choose a road", "signpost.right.fill", .primary) { model.card = .road(id) }
+                button("Choose a road", "signpost.right.fill", .primary) { model.card = .road(id) }
             }
+            Spacer(minLength: 0)
             if let v = e.visit {
-                button(v.name, v == .mole ? "suitcase.fill" : v == .grotto ? "sparkle" : "lightbulb.fill", .secondary) { model.card = .visit }
+                button(v == .mole ? "A polite mole" : v.name, v == .mole ? "suitcase.fill" : v == .grotto ? "sparkle" : "lightbulb.fill", .secondary) { model.card = .visit }
             }
         }
     }
@@ -46,6 +50,9 @@ struct SceneCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             switch card {
+            case .gift: gift
+            case .orders: orders
+            case .gifts: GiftShelf(model: model, close: { model.card = nil })
             case .fork: fork
             case .road(let id): road(id)
             case .visit: visit
@@ -98,6 +105,75 @@ struct SceneCardView: View {
             Image(systemName: icon).font(.system(size: 8)).foregroundStyle(color)
             Text(text).font(.system(size: 10.5, weight: .medium)).fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    @ViewBuilder private var gift: some View {
+        let e = model.engine
+        if let offer = e.giftOffer {
+            header(e.giftsWaiting > 1 ? "Gifts of the guardians · \(e.giftsWaiting) to choose" : "The guardian left something", "Take one. It lasts until the next Rebirth.")
+            VStack(spacing: 6) {
+                ForEach(offer) { g in
+                    Button { model.choose(g) } label: { giftRow(g) }.buttonStyle(PressStyle()).accessibilityLabel("\(g.name): \(g.effect)")
+                }
+            }
+            if !e.state.gifts.isEmpty {
+                HStack(spacing: 3) {
+                    Text("You hold").font(.system(size: 10)).foregroundStyle(Theme.muted).padding(.trailing, 3)
+                    ForEach(e.state.gifts) { PixelIcon(image: GiftArt.icons[$0]!, scale: 1.15).help("\($0.name): \($0.effect)") }
+                }
+                .frame(height: 14)
+            }
+        }
+    }
+
+    private func giftRow(_ g: Gift) -> some View {
+        HStack(spacing: 10) {
+            PixelIcon(image: GiftArt.icons[g]!, scale: 2).frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(g.name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
+                Text(g.effect).font(.system(size: 10.5, weight: .medium))
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 42)
+        .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
+        .contentShape(Rectangle())
+    }
+
+    private var orders: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            header("Crew orders", "Change them whenever you like, as often as you like.")
+            ForEach([[CrewOrder.steady, .dig], [.haul, .prospect]], id: \.self) { row in
+                HStack(spacing: 8) { ForEach(row) { orderTile($0) } }
+            }
+        }
+    }
+
+    private func orderTile(_ o: CrewOrder) -> some View {
+        let on = model.engine.state.order == o
+        return Button { model.give(o) } label: {
+            HStack(alignment: .top, spacing: 8) {
+                PixelIcon(image: GiftArt.icon(o), scale: 1.8).frame(width: 24, height: 24)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(o.name).font(.system(size: 12, weight: .bold)).foregroundStyle(on ? Theme.onAccent : Theme.brass)
+                    Text(o.good).fontWeight(.semibold).foregroundStyle(on ? Theme.onAccent : Theme.green)
+                    if let bad = o.bad { Text(bad).foregroundStyle(on ? Theme.onAccent : Theme.copper) }
+                }
+                .font(.system(size: 10.5)).lineLimit(1).minimumScaleFactor(0.9)
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, minHeight: 64, maxHeight: 64, alignment: .topLeading)
+            .background(on ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.ironPlate), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(o.name): \(o.good)\(o.bad.map { ", " + $0 } ?? "")")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder private var fork: some View {
@@ -154,6 +230,48 @@ struct SceneCardView: View {
         case .mole: "It came up through the floor, dusted off its coat and opened the suitcase."
         case .grotto: "The wall gave way to a cave full of mushrooms. Something sparkles on the floor."
         case .stranger: "Someone is standing where nobody digs, holding a lamp. It isn't one of ours."
+        }
+    }
+}
+
+/// The gifts of this run; a click tells what one does.
+private struct GiftShelf: View {
+    let model: AppModel
+    let close: () -> Void
+    @State private var chosen: Gift?
+
+    var body: some View {
+        let held = model.engine.state.gifts, shown = chosen ?? held.last
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Gifts of this run").font(.system(size: 13, weight: .bold))
+                Spacer()
+                Text("\(held.count) of \(Gift.allCases.count)").font(.system(size: 10).monospacedDigit()).foregroundStyle(Theme.muted)
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.muted)
+                        .frame(width: 18, height: 18).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle()).accessibilityLabel("Close")
+            }
+            ForEach(Array(stride(from: 0, to: held.count, by: 8)), id: \.self) { i in
+                HStack(spacing: 5) {
+                    ForEach(held[i..<min(i + 8, held.count)]) { g in
+                        Button { chosen = g } label: {
+                            PixelIcon(image: GiftArt.icons[g]!, scale: 2).frame(width: 35, height: 35)
+                                .background(shown == g ? Theme.raised : Theme.bg, in: RoundedRectangle(cornerRadius: 6))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(PressStyle()).accessibilityLabel("\(g.name): \(g.effect)")
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            if let g = shown {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(g.name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
+                    Text(g.effect).font(.system(size: 10.5, weight: .medium))
+                }
+            }
         }
     }
 }

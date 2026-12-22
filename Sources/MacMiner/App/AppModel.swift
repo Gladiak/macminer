@@ -225,6 +225,7 @@ final class AppModel {
         startTimer()
         skView?.isPaused = !isPopoverOpen
         card = nil
+        engine.isWatched = isPopoverOpen
         if isPopoverOpen {
             engine.greetPip()
             scene?.snapCamera()
@@ -384,7 +385,7 @@ final class AppModel {
                 showToast(.info, "\(g.name) felled! \(Self.describe(loot))")
             }
         case .aleStarted:
-            showToast(.info, "A round for everyone! Pixels ×2")
+            showToast(.info, "A round for everyone! Pixels ×\(Int(engine.aleStrength))")
         case .rebirthAvailable:
             showToast(.info, "Rebirth available in the Village!")
         case let .reborn(shards):
@@ -395,6 +396,10 @@ final class AppModel {
             showToast(.biome, t == .mainShaft ? "Straight down, then" : "Into the \(t.name)")
         case let .pathChosen(p):
             showToast(.unlock, "\(p.name): \(p.effect)")
+        case let .giftTaken(g):
+            showToast(.unlock, "\(g.name) is yours until the Rebirth")
+        case let .weakSpotStruck(_, _, _, find):
+            if let find { showToast(.gem(find.type), "\(find.type.name) shaken loose! +\(NumberFormat.short(find.value))") }
         case let .pageFound(p):
             showToast(.page, "A page in the rubble: \(p.title)")
         case let .visitArrived(v):
@@ -585,10 +590,18 @@ final class AppModel {
 
     func choose(_ t: Tunnel) { if engine.choose(t) { settled() } }
     func choose(_ p: ToolPath) { if engine.choose(p) { settled() } }
+    func choose(_ g: Gift) { if engine.choose(g) { settled() } }
+
+    func give(_ o: CrewOrder) {
+        engine.give(o)
+        card = nil
+        save()
+        onBarChange?()
+    }
 
     /// One choice made: the next one opens if it was waiting behind it.
     private func settled() {
-        card = engine.pathToChoose.map(SceneCard.road)
+        card = engine.giftOffer != nil ? .gift : engine.pathToChoose.map(SceneCard.road)
         save()
         onBarChange?()
     }

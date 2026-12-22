@@ -139,7 +139,9 @@ extension GameEngine {
     public var rarityLevel: Int { level(.geologist) + dwarfLevel(2) / 2 + (has(.coreBit) ? 10 : 0) + (has(.loadedDice) ? Gift.dice : 0) }
 
     public var isAleActive: Bool { state.aleRemaining > 0 }
-    public var aleMultiplier: Big { isAleActive ? Big(has(.strongBrew) ? Gift.brew : Tavern.aleMultiplier) : .one }
+    /// What a round multiplies pixels by.
+    public var aleStrength: Double { has(.strongBrew) ? Gift.brew : Tavern.aleMultiplier }
+    public var aleMultiplier: Big { isAleActive ? Big(aleStrength) : .one }
     public var aleCost: Big { (pixelsPerSecond / aleMultiplier * Tavern.aleCostSeconds).ceiled }
     public var canDrinkAle: Bool { state.oath != .dryTavern && !isAleActive && state.aleCooldown <= 0 && state.pixels >= aleCost && !aleCost.isZero }
 
