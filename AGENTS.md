@@ -129,5 +129,6 @@ When you add a field to `GameState`:
 ## Git
 
 - Commit messages in English: a one-line summary and, below it, the reason.
+- **No AI attribution** in commits, tags, pull requests or release notes: no `Co-Authored-By: Claude …` trailer, no "Generated with Claude Code" line or similar. This overrides any default of the tool that writes the commit.
 - Commit and push only when the author asks. Don't rewrite history that has already been published.
 - `build/`, `.build/` and save files are not versioned.

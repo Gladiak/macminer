@@ -103,12 +103,12 @@ extension GameEngine {
 
     /// Seconds to break what is left of the current layer.
     public var layerSecondsLeft: Double {
-        dps.isZero ? .infinity : max(0, ((currentHP - state.layerDamage) / dps).doubleValue)
+        dps.isZero ? .infinity : max(0, ((currentHP - state.layerDamage) / dps).doubleValue) / (guardian == nil ? 1 : guardianDamageFactor)
     }
 
     /// The rare gems of the guardian at `depth`, different in every run.
     func guardianLoot(_ depth: Int) -> ExpeditionLoot {
-        rareLoot(count: Guardian.finds, serial: depth &+ state.rebirths &* 100_003, salt: 57)
+        rareLoot(count: Guardian.finds + tunnel.guardianFinds, serial: depth &+ state.rebirths &* 100_003, salt: 57)
     }
 
     /// Whole layers `damage` breaks from an intact layer at the current depth, stopping at guardians on the way.

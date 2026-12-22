@@ -136,18 +136,18 @@ extension GameEngine {
     /// Ilsa: gem value.
     public var tavernGemValueMultiplier: Big { abilityMultiplier(dwarf: 2, level: dwarfLevel(2)) }
     /// Gem rarity: Geologist levels plus half of Ilsa's.
-    public var rarityLevel: Int { level(.geologist) + dwarfLevel(2) / 2 }
+    public var rarityLevel: Int { level(.geologist) + dwarfLevel(2) / 2 + (has(.coreBit) ? 10 : 0) }
 
     public var isAleActive: Bool { state.aleRemaining > 0 }
     public var aleMultiplier: Big { isAleActive ? Big(Tavern.aleMultiplier) : .one }
     public var aleCost: Big { (pixelsPerSecond / aleMultiplier * Tavern.aleCostSeconds).ceiled }
-    public var canDrinkAle: Bool { !isAleActive && state.aleCooldown <= 0 && state.pixels >= aleCost && !aleCost.isZero }
+    public var canDrinkAle: Bool { state.oath != .dryTavern && !isAleActive && state.aleCooldown <= 0 && state.pixels >= aleCost && !aleCost.isZero }
 
     public func trainingCost(_ d: Dwarf) -> Big { Tavern.trainingCost(dwarf: d.id, level: dwarfLevel(d.id)) }
 
     public func isMaxed(_ d: Dwarf) -> Bool { dwarfLevel(d.id) >= Tavern.maxLevel(dwarf: d.id) }
 
-    public func canTrain(_ d: Dwarf) -> Bool { hasJoined(d) && !isMaxed(d) && state.pixels >= trainingCost(d) }
+    public func canTrain(_ d: Dwarf) -> Bool { state.oath != .dryTavern && hasJoined(d) && !isMaxed(d) && state.pixels >= trainingCost(d) }
 
     public func canHire(_ h: Hire) -> Bool {
         !isHired(h) && state.maxDepth >= h.depth && state.pixels >= h.cost
@@ -172,7 +172,7 @@ extension GameEngine {
 
     /// Income increase per pixel of the next training level (nil for Bofrik, whose ability is offline only).
     public func trainingScore(_ d: Dwarf) -> Double? {
-        guard hasJoined(d), !isMaxed(d), let g = trainingPreview(d).gain, g > 0 else { return nil }
+        guard state.oath != .dryTavern, hasJoined(d), !isMaxed(d), let g = trainingPreview(d).gain, g > 0 else { return nil }
         let c = trainingCost(d).doubleValue
         guard c > 0, c.isFinite else { return nil }
         return Foundation.log(1 + g) / c

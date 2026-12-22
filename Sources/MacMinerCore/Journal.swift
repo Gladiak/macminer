@@ -1,0 +1,122 @@
+import Foundation
+
+/// What can end up in the crew's journal.
+public enum JournalKind: String, Codable, Sendable, CaseIterable {
+    case biome, guardian, relic, tunnel, road, rebirth, oath, hire, dwarf, firstGem, diamond, shift, expedition, away, pip, mole, grotto, stranger, page
+
+    /// The day keeps the entries that weigh most.
+    var weight: Int {
+        switch self {
+        case .rebirth, .oath, .relic: 10
+        case .biome, .firstGem, .hire, .dwarf: 8
+        case .stranger, .pip, .tunnel: 7
+        case .guardian, .page, .road: 6
+        case .mole, .grotto, .diamond: 5
+        case .shift, .expedition: 4
+        case .away: 3
+        }
+    }
+
+    /// Things that happen more than once in a day share one entry with a counter.
+    var addsUp: Bool { [.shift, .expedition, .diamond, .away, .guardian, .page].contains(self) }
+}
+
+/// One line of the journal: only the facts are saved, the words are found when it is read.
+public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
+    /// Seconds since 1970.
+    public var at: Int
+    public let kind: JournalKind
+    public var depth: Int
+    /// What it is about: a guardian, a gem, a tunnel…
+    public var what: String?
+    public var count: Int
+
+    public var id: String { "\(at)-\(kind.rawValue)-\(what ?? "")" }
+    public var date: Date { Date(timeIntervalSince1970: Double(at)) }
+
+    /// Who writes it, by dwarf id.
+    public var author: Int {
+        switch kind {
+        case .biome, .rebirth, .tunnel, .oath, .dwarf: 0
+        case .guardian, .road, .grotto, .shift: 1
+        case .firstGem, .diamond, .relic, .mole, .expedition: 2
+        case .away, .hire, .pip, .stranger, .page: 3
+        }
+    }
+
+    public func text(bird: String) -> String {
+        let w = what ?? "", many = count > 1
+        let lines: [String]
+        switch kind {
+        case .biome:
+            lines = ["\(w) at \(depth) m. New rock, same shovels.",
+                     "We are in the \(w) now. Everyone wiped their boots. No idea why.",
+                     "\(depth) m: \(w). I told the crew it was all planned."]
+        case .guardian:
+            lines = many ? ["\(count) guardians down today, the last a \(w) at \(depth) m. My arms are longer than this morning."]
+                : ["The \(w) at \(depth) m fell. I said sorry first. It is only polite.",
+                   "Hit the \(w) until it stopped being in the way.",
+                   "The \(w) singed my beard. The \(w) no longer has that option."]
+        case .relic:
+            lines = ["It was holding the \(w). I polished it. It hummed at me.",
+                     "Found the \(w) in the rubble. Nobody is allowed to sit on it."]
+        case .tunnel:
+            lines = w == Tunnel.mainShaft.name ? ["Two tunnels, and we took neither. Straight down never lied to me."]
+                : ["We took the \(w). The other tunnel looked at us sadly.", "The \(w) it is. Whoever is upstairs has taste."]
+        case .road:
+            lines = ["New trick: \(w). I practiced on a wall. There is no wall now.", "They let me choose. \(w). Nobody let me choose. Still, \(w)."]
+        case .rebirth:
+            lines = ["Shaft number \(count). Clean boots, morning light. I keep reaching for things that aren't there yet.",
+                     "New shaft, number \(count). The grass is wet. I could swear I know this stake."]
+        case .oath:
+            lines = ["Oath kept: \(w). The Guild sent a seal and no biscuits."]
+        case .hire:
+            lines = ["\(w) joined us. Knew where the mugs were without asking.", "\(w) signed on. In my day we were fewer, and louder."]
+        case .dwarf:
+            lines = ["\(w) turned up with a pick and an appetite."]
+        case .firstGem:
+            lines = ["Our first \(w)! I didn't cry. The lamp was smoking.", "First \(w). It looked at me first."]
+        case .diamond:
+            lines = many ? ["\(count) diamonds in a day. I have run out of names for them."]
+                : ["A diamond. I am calling this one Margaret.", "Diamond at \(depth) m. Everybody went quiet, even Durgo."]
+        case .shift:
+            lines = many ? ["\(count) shifts with the one upstairs. We are getting good at this."]
+                : ["A full shift with the one upstairs. They work, we work. Good arrangement.", "Shift done. I like it when we stop at the same time."]
+        case .expedition:
+            lines = many ? ["Maggra came back \(count) times. She counts her toes each time."] : ["Maggra is back. She won't say where the third sandwich went."]
+        case .away:
+            lines = ["Quiet hours. \(count) layers and nobody watching. We sang anyway.",
+                     "They were away. We dug \(count) layers and left the lamp on."]
+        case .pip:
+            lines = ["\(bird) let someone scratch its head today. In my day you had to earn that.", "\(bird) sings differently when they look in. I notice these things."]
+        case .mole:
+            lines = ["Bought \(w) from the mole. The suitcase was warm.", "The mole had \(w). I paid. It bowed. We all bowed."]
+        case .grotto:
+            lines = ["A cave full of glowing mushrooms. I touched one. I am fine. My thumb glows."]
+        case .stranger:
+            lines = ["A lamp, far off, where nobody digs. We waved. It waved back. I didn't sleep much.",
+                     "That light again. \(bird) sang to it, the way you sing to someone you know."]
+        case .page:
+            lines = many ? ["\(count) pages today, same careful hand. I read them twice."] : ["Found a page in the rock. Ninth Company. Neat writing. Mine used to look like that."]
+        }
+        return lines[at / 60 % lines.count]
+    }
+}
+
+public enum Journal {
+    static let perDay = 7, limit = 84
+
+    /// Adds an entry: the ones that add up join today's, and a full day drops what weighs least.
+    static func add(_ e: JournalEntry, to list: inout [JournalEntry], calendar: Calendar = .current) {
+        let today = list.indices.filter { calendar.isDate(list[$0].date, inSameDayAs: e.date) }
+        if e.kind.addsUp, let i = today.first(where: { list[$0].kind == e.kind }) {
+            list[i].count += e.count
+            list[i].depth = e.depth
+            list[i].what = e.what
+            return
+        }
+        list.append(e)
+        if today.count >= perDay, let i = (today + [list.count - 1]).min(by: { list[$0].kind.weight < list[$1].kind.weight }) { list.remove(at: i) }
+        if list.count > limit { list.removeFirst(list.count - limit) }
+    }
+}

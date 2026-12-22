@@ -1130,6 +1130,7 @@ struct ExpeditionTests {
 
     @Test func oneAtATimeAndThePackWaits() {
         let e = engine()
+        e.choose(Tunnel.mainShaft)
         #expect(e.startExpedition(.deep))
         #expect(!e.startExpedition(.short), "one expedition at a time")
         #expect(e.claimExpedition() == nil, "not back yet")

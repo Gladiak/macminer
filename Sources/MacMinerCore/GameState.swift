@@ -55,6 +55,27 @@ public struct GameState: Codable, Sendable, Equatable {
     public var shiftSerial: Int = 0
     public var shiftsDone: Int = 0
     public var shiftSeconds: Double = 0
+    /// Choices (v9): the tunnel taken and the border it starts at, each tool's road, the oath of this run and the
+    /// seals earned with each one.
+    public var tunnel: Tunnel?
+    public var tunnelDepth: Int = 0
+    public var paths: [UpgradeID: ToolPath] = [:]
+    public var oath: Oath?
+    public var seals: [Oath: Int] = [:]
+    /// Pip (v9): name, friendship, plumage, last day it was greeted (days since 1970, local) and caresses that day.
+    public var pipName: String = Pip.defaultName
+    public var pipBond: Int = 0
+    public var plumage: Plumage = .canary
+    public var pipDay: Int = 0
+    public var pipCaresses: Int = 0
+    /// Journal (v9): the crew's entries, oldest first, and how many pages of the Ninth Company were read.
+    public var journal: [JournalEntry] = []
+    public var pagesRead: Int = 0
+    /// Visits (v9): who came last, seconds it stays, seconds to the next one, how many so far.
+    public var visit: Visit?
+    public var visitRemaining: Double = 0
+    public var nextVisitIn: Double = Visit.first
+    public var visitSerial: Int = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -87,6 +108,9 @@ public struct GameState: Codable, Sendable, Equatable {
         case sockets, bestPickaxeLevel
         case expeditionLength, expeditionRemaining, expeditionSerial
         case shiftLength, shiftRemaining, shiftSerial, shiftsDone, shiftSeconds
+        case tunnel, tunnelDepth, paths, oath, seals
+        case pipName, pipBond, plumage, pipDay, pipCaresses
+        case journal, pagesRead, visit, visitRemaining, nextVisitIn, visitSerial
         case createdAt, lastSaved
     }
 
@@ -138,6 +162,24 @@ public struct GameState: Codable, Sendable, Equatable {
         shiftSerial = try c.decodeIfPresent(Int.self, forKey: .shiftSerial) ?? 0
         shiftsDone = try c.decodeIfPresent(Int.self, forKey: .shiftsDone) ?? 0
         shiftSeconds = try c.decodeIfPresent(Double.self, forKey: .shiftSeconds) ?? 0
+        tunnel = try c.decodeIfPresent(Tunnel.self, forKey: .tunnel)
+        tunnelDepth = try c.decodeIfPresent(Int.self, forKey: .tunnelDepth) ?? 0
+        let rawPaths = try c.decodeIfPresent([ToolPath].self, forKey: .paths) ?? []
+        paths = Dictionary(rawPaths.map { ($0.tool, $0) }, uniquingKeysWith: { a, _ in a })
+        oath = try c.decodeIfPresent(Oath.self, forKey: .oath)
+        let rawSeals = try c.decodeIfPresent([String: Int].self, forKey: .seals) ?? [:]
+        seals = Dictionary(uniqueKeysWithValues: rawSeals.compactMap { k, v in Oath(rawValue: k).map { ($0, v) } })
+        pipName = try c.decodeIfPresent(String.self, forKey: .pipName) ?? Pip.defaultName
+        pipBond = try c.decodeIfPresent(Int.self, forKey: .pipBond) ?? 0
+        plumage = try c.decodeIfPresent(Plumage.self, forKey: .plumage) ?? .canary
+        pipDay = try c.decodeIfPresent(Int.self, forKey: .pipDay) ?? 0
+        pipCaresses = try c.decodeIfPresent(Int.self, forKey: .pipCaresses) ?? 0
+        journal = try c.decodeIfPresent([JournalEntry].self, forKey: .journal) ?? []
+        pagesRead = try c.decodeIfPresent(Int.self, forKey: .pagesRead) ?? 0
+        visit = try c.decodeIfPresent(Visit.self, forKey: .visit)
+        visitRemaining = try c.decodeIfPresent(Double.self, forKey: .visitRemaining) ?? 0
+        nextVisitIn = try c.decodeIfPresent(Double.self, forKey: .nextVisitIn) ?? Visit.first
+        visitSerial = try c.decodeIfPresent(Int.self, forKey: .visitSerial) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -191,6 +233,22 @@ public struct GameState: Codable, Sendable, Equatable {
         if shiftSerial != 0 { try c.encode(shiftSerial, forKey: .shiftSerial) }
         if shiftsDone != 0 { try c.encode(shiftsDone, forKey: .shiftsDone) }
         if shiftSeconds != 0 { try c.encode(shiftSeconds, forKey: .shiftSeconds) }
+        try c.encodeIfPresent(tunnel, forKey: .tunnel)
+        if tunnelDepth != 0 { try c.encode(tunnelDepth, forKey: .tunnelDepth) }
+        if !paths.isEmpty { try c.encode(paths.values.sorted { $0.rawValue < $1.rawValue }, forKey: .paths) }
+        try c.encodeIfPresent(oath, forKey: .oath)
+        if !seals.isEmpty { try c.encode(Dictionary(uniqueKeysWithValues: seals.map { ($0.key.rawValue, $0.value) }), forKey: .seals) }
+        if pipName != Pip.defaultName { try c.encode(pipName, forKey: .pipName) }
+        if pipBond != 0 { try c.encode(pipBond, forKey: .pipBond) }
+        if plumage != .canary { try c.encode(plumage, forKey: .plumage) }
+        if pipDay != 0 { try c.encode(pipDay, forKey: .pipDay) }
+        if pipCaresses != 0 { try c.encode(pipCaresses, forKey: .pipCaresses) }
+        if !journal.isEmpty { try c.encode(journal, forKey: .journal) }
+        if pagesRead != 0 { try c.encode(pagesRead, forKey: .pagesRead) }
+        try c.encodeIfPresent(visit, forKey: .visit)
+        if visitRemaining != 0 { try c.encode(visitRemaining, forKey: .visitRemaining) }
+        if nextVisitIn != Visit.first { try c.encode(nextVisitIn, forKey: .nextVisitIn) }
+        if visitSerial != 0 { try c.encode(visitSerial, forKey: .visitSerial) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

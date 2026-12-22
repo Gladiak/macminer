@@ -20,7 +20,7 @@ extension GameEngine {
     /// The Round of ale is ready and pays back sooner than any purchase: save for it before buying anything else.
     /// Early in a run purchases pay back in minutes, and stopping them for the ale would slow the crew down.
     var isSavingForAle: Bool {
-        !isAleActive && state.aleCooldown <= 0 && !aleCost.isZero && bestPixelPayback >= Tavern.aleDuration
+        state.oath != .dryTavern && !isAleActive && state.aleCooldown <= 0 && !aleCost.isZero && bestPixelPayback >= Tavern.aleDuration
     }
 
     /// One round of "Spend best", the button and the automatic player alike: contracts and Maggra's pack, Core Shards, specialists and ale, the best

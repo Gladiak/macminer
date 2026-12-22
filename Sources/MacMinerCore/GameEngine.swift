@@ -32,6 +32,16 @@ public enum GameEvent: Sendable {
     case shiftOver(WorkShift)
     case shiftClaimed(ExpeditionLoot)
     /// `relic` only the first time.
+    case tunnelChosen(Tunnel)
+    case pathChosen(ToolPath)
+    case oathKept(Oath, seals: Int, shards: Int)
+    case pageFound(LostPage)
+    case visitArrived(Visit)
+    case visitEnded(Visit)
+    case visitAccepted(Visit, loot: ExpeditionLoot?)
+    /// The friendship reached a new level.
+    case pipGrew(level: Int)
+    case pipPetted
     case guardianFelled(Guardian, depth: Int, relic: Relic?, loot: ExpeditionLoot)
 }
 
@@ -69,7 +79,11 @@ public final class GameEngine {
 
     public func removeListener(_ id: UUID) { listeners[id] = nil }
 
+    /// The clock of the journal and of Pip's days; tests set their own.
+    @ObservationIgnored public var now: () -> Date = { Date() }
+
     private func emit(_ e: GameEvent) {
+        write(e)
         for l in listeners.values { l(e) }
     }
 
@@ -78,32 +92,37 @@ public final class GameEngine {
     public func level(_ id: UpgradeID) -> Int { state.level(id) }
 
     public func shardLevel(_ node: ShardNode) -> Int { state.shardLevel(node) }
+    /// The level that counts in this run: The Old Way switches the tree off.
+    func shardEffect(_ node: ShardNode) -> Int { shardsWork ? state.shardLevel(node) : 0 }
 
     /// Rebirth passive bonus to pixels and gems: +5% per shard ever earned.
-    public var shardBonus: Big { Big(1 + Rebirth.passivePerShard * Double(state.lifetimeShards)) }
+    public var shardBonus: Big { shardsWork ? Big(1 + Rebirth.passivePerShard * Double(state.lifetimeShards)) : .one }
     /// Ancestral Pick: +25% damage per level.
-    public var shardDamageMultiplier: Big { Big(1 + 0.25 * Double(shardLevel(.ancestralPick))) }
+    public var shardDamageMultiplier: Big { Big(1 + 0.25 * Double(shardEffect(.ancestralPick))) }
     /// Guild Discount: −5% upgrade costs per level.
-    public var costFactor: Double { 1 - 0.05 * Double(shardLevel(.guildDiscount)) }
+    public var costFactor: Double { 1 - 0.05 * Double(shardEffect(.guildDiscount)) }
     /// Lantern chance plus Lucky Lamps, before the gem vein.
     public var baseGemChance: Double {
-        Balance.gemChance(lanternLevel: level(.lantern)) + 0.01 * Double(shardLevel(.luckyLamps))
-            + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0) + forgeGemChance
+        (Balance.gemChance(lanternLevel: level(.lantern)) + extraGemChance) * choiceGemChance
+    }
+    /// What adds to the Lantern's chance.
+    var extraGemChance: Double {
+        0.01 * Double(shardEffect(.luckyLamps)) + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0) + forgeGemChance
     }
     /// Pixels a broken layer at `depth` gives.
     func pixelsPerLayer(depth: Int) -> Big { layerHP(depth) * pixelMultiplier }
     /// Pixels per point of damage: Minecart, shards, Round of ale.
-    var pixelMultiplier: Big { Effects.cartMultiplier(level(.cart)) * shardBonus * aleMultiplier }
+    var pixelMultiplier: Big { Effects.cartMultiplier(level(.cart)) * shardBonus * aleMultiplier * choicePixels }
 
     public var damagePerSwing: Big {
         Effects.damagePerSwing(pickaxe: level(.pickaxe)) * Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier
-            * tavernDamageMultiplier * forgeDamageMultiplier
+            * tavernDamageMultiplier * forgeDamageMultiplier * choiceDamage
     }
-    public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) * tavernSwingMultiplier * forgeSwingMultiplier }
+    public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) * tavernSwingMultiplier * forgeSwingMultiplier * choiceSwings }
     /// DPS without dynamite.
     public var baseDPS: Big { damagePerSwing * swingsPerSecond }
     /// Average DPS, dynamite included.
-    public var dps: Big { baseDPS * Effects.dynamiteMultiplier(level(.dynamite)) }
+    public var dps: Big { baseDPS * explosionMultiplier(level: level(.dynamite)) }
     /// Pixels per second: (DPS / HP) layers/s × (HP × minecart) pixels per layer.
     public var pixelsPerSecond: Big { dps * pixelMultiplier }
 
@@ -154,7 +173,7 @@ public final class GameEngine {
     /// Value of a find: always a whole number of gems (at least 1).
     /// Gem value: Geologist, shards, Ilsa.
     var gemValueMultiplier: Big {
-        Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier * forgeGemValueMultiplier
+        Effects.geologistMultiplier(level(.geologist)) * shardBonus * tavernGemValueMultiplier * forgeGemValueMultiplier * tunnel.gemValue
     }
 
     public func gemValue(_ type: GemType, depth: Int) -> Big {
@@ -175,7 +194,7 @@ public final class GameEngine {
             if state.dynamiteTimer >= Balance.dynamiteInterval {
                 state.dynamiteTimer = 0
                 // On average the explosion is worth (multiplier − 1) × base DPS over the whole interval.
-                let extra = Effects.dynamiteMultiplier(level(.dynamite)) - .one
+                let extra = explosionMultiplier(level: level(.dynamite)) - .one
                 emit(.explosion)
                 if has(.fuse) { state.manualHits += 1 }
                 applyDamage(baseDPS * extra * Balance.dynamiteInterval, guardianFactor: has(.fang) ? Relic.fangFactor : 1)
@@ -187,6 +206,7 @@ public final class GameEngine {
     private func tickEvents(_ dt: Double) {
         advanceExpedition(by: dt)
         advanceShift(by: dt)
+        advanceVisit(by: dt)
         if state.aleCooldown > 0 { state.aleCooldown = max(0, state.aleCooldown - dt) }
         if state.aleRemaining > 0 {
             state.aleRemaining -= dt
@@ -202,7 +222,7 @@ public final class GameEngine {
                 emit(.veinEnded)
             }
         } else {
-            state.nextVeinIn -= dt
+            state.nextVeinIn -= dt * tunnel.veinRate
             if state.nextVeinIn <= 0 {
                 state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1) * (has(.echo) ? 2 : 1)
                 emit(.veinStarted)
@@ -228,6 +248,7 @@ public final class GameEngine {
     /// `guardianFactor` multiplies the damage only while a guardian stands: what is left over is normal damage.
     func applyDamage(_ damage: Big, guardianFactor: Double = 1) {
         var damage = damage
+        let guardianFactor = guardianFactor * guardianDamageFactor
         if guardianFactor > 1, guardian != nil {
             let left = currentHP - state.layerDamage
             damage = damage * guardianFactor <= left ? damage * guardianFactor : left + (damage - left / guardianFactor)
@@ -256,7 +277,7 @@ public final class GameEngine {
                 finds.append(GemFind(column: c, type: g, value: v))
                 state.gems += v
                 state.totalGems += v
-                state.gemsFound[g, default: 0] += 1
+                add(g, 1)
             }
         }
         state.pixels += pixels
@@ -295,7 +316,9 @@ public final class GameEngine {
         let weights = GemType.weights(depth: d + n / 2, geologist: rarityLevel)
         let total = weights.reduce(0, +)
         for (g, w) in zip(GemType.allCases, weights) where w > 0 {
-            state.gemsFound[g, default: 0] += Int((finds * w / total).rounded())
+            let n = Int((finds * w / total).rounded())
+            if n > 0, state.gemsFound[g, default: 0] == 0 { note(.firstGem, g.name) }
+            state.gemsFound[g, default: 0] += n
         }
         state.layersBroken += n
         let deepest = state.deepestEver
@@ -307,7 +330,7 @@ public final class GameEngine {
 
     private func advanceDepth(by n: Int) {
         let old = state.depth
-        let oldMax = state.maxDepth
+        let oldMax = state.maxDepth, oldDeepest = state.deepestEver
         state.depth += n
         state.maxDepth = max(state.maxDepth, state.depth)
         if oldMax < Rebirth.minDepth, state.maxDepth >= Rebirth.minDepth { emit(.rebirthAvailable) }
@@ -316,6 +339,15 @@ public final class GameEngine {
         }
         let b = Biome.at(depth: state.depth)
         if b.startDepth > old { emit(.biomeEntered(b)) }
+        for page in LostPage.all where page.depth > oldDeepest && page.depth <= state.deepestEver { emit(.pageFound(page)) }
+        if let o = state.oath, state.maxDepth >= o.goal(seals: seals(o)) {
+            let shards = o.prize(seals: seals(o))
+            state.seals[o, default: 0] += 1
+            state.oath = nil
+            state.shards += shards
+            state.lifetimeShards += shards
+            emit(.oathKept(o, seals: seals(o), shards: shards))
+        }
     }
 
     // MARK: Shop
@@ -329,20 +361,24 @@ public final class GameEngine {
         return costFactor < 1 ? (base * Big(costFactor)).ceiled : base
     }
 
+    /// Within what the oath allows.
+    private func fits(_ id: UpgradeID, _ count: Int) -> Bool { levelCap(id).map { level(id) + count <= $0 } ?? true }
+
     public func canAfford(_ id: UpgradeID, count: Int = 1) -> Bool {
-        isUnlocked(id) && state.balance(UpgradeSpec.spec(id).currency) >= cost(id, count: count)
+        isUnlocked(id) && fits(id, count) && state.balance(UpgradeSpec.spec(id).currency) >= cost(id, count: count)
     }
 
     public func maxAffordable(_ id: UpgradeID) -> Int {
         let spec = UpgradeSpec.spec(id)
         var n = spec.maxAffordable(level: level(id), budget: state.balance(spec.currency) / Big(costFactor))
+        if let cap = levelCap(id) { n = min(n, max(0, cap - level(id))) }
         while n > 0, cost(id, count: n) > state.balance(spec.currency) { n -= 1 }
         return n
     }
 
     @discardableResult
     public func buy(_ id: UpgradeID, count: Int = 1) -> Bool {
-        guard count > 0, isUnlocked(id) else { return false }
+        guard count > 0, isUnlocked(id), fits(id, count) else { return false }
         let spec = UpgradeSpec.spec(id)
         let price = cost(id, count: count)
         guard state.balance(spec.currency) >= price else { return false }
@@ -383,13 +419,15 @@ public final class GameEngine {
         // The Round of ale only counts while you watch; Bofrik's old habits make the time away pay more.
         let ale = state.aleRemaining
         state.aleRemaining = 0
-        let damage = dps * credited * offlineYield
+        let damage = dps * credited * awayFactor
         let r = breakInBulk(damage: state.layerDamage + damage)
         if r.layers == 0 { state.layerDamage += damage }
         state.aleRemaining = max(0, ale - elapsed)
         state.aleCooldown = max(0, state.aleCooldown - elapsed)
         advanceExpedition(by: elapsed)  // real time, no offline cap
         advanceShift(by: elapsed)
+        advanceVisit(by: elapsed)
+        if r.layers > 0, elapsed >= 3600 { note(.away, count: r.layers) }
         state.nextVeinIn = max(0, state.nextVeinIn - credited)
         return OfflineReport(elapsed: elapsed, credited: credited, capped: elapsed > cap,
                              pixels: state.totalPixels - pixelsBefore, gems: state.gems - gemsBefore, layers: r.layers)
@@ -397,12 +435,14 @@ public final class GameEngine {
 
     /// Offline cap: Elevator plus Long Shifts.
     public var offlineCap: Double {
-        Balance.offlineCap(elevatorLevel: level(.elevator)) + 2 * 3600 * Double(shardLevel(.longShifts))
+        Balance.offlineCap(elevatorLevel: level(.elevator)) + 2 * 3600 * Double(shardEffect(.longShifts))
             + Tavern.bofrikHoursPerLevel * 3600 * Double(dwarfLevel(3))
     }
 
     /// Offline yield: Bofrik adds 5% per level.
     public var offlineYield: Double { 1 + Tavern.bofrikYieldPerLevel * Double(dwarfLevel(3)) }
+    /// …and so do the tunnel and the Night Crew.
+    var awayFactor: Double { offlineYield * choiceOffline }
 
     public func markSaved(_ now: Date = Date()) { state.lastSaved = now }
 
@@ -456,10 +496,10 @@ public final class GameEngine {
     public func gemReward(_ c: Contract) -> Int { Int((Double(c.rewardGems) * contractRewardFactor).rounded()) }
 
     /// Contract Ledger: +25% rewards per level.
-    public var contractRewardFactor: Double { 1 + 0.25 * Double(shardLevel(.contractLedger)) }
+    public var contractRewardFactor: Double { 1 + 0.25 * Double(shardEffect(.contractLedger)) }
 
     /// Active contracts: 3, or 4 with the Fourth Contract node.
-    public var activeContracts: Int { Balance.activeContracts + shardLevel(.fourthContract) }
+    public var activeContracts: Int { Balance.activeContracts + shardEffect(.fourthContract) }
 
     // MARK: Rebirth
 
@@ -475,12 +515,16 @@ public final class GameEngine {
 
     /// Depth a new run starts at (Deep Lift, at most half the deepest point ever reached).
     public var rebirthStartDepth: Int {
-        min(25 * shardLevel(.deepLift), state.deepestEver / 2)
+        startDepth(for: nil)
+    }
+
+    private func startDepth(for oath: Oath?) -> Int {
+        oath == .oldWay ? 0 : min(25 * state.shardLevel(.deepLift), state.deepestEver / 2)
     }
 
     /// Ends the run: shards are credited, the run resets, permanent progress stays. Returns the shards earned.
     @discardableResult
-    public func rebirth() -> Int {
+    public func rebirth(oath: Oath? = nil) -> Int {
         guard canRebirth else { return 0 }
         let earned = shardsOnOffer
         var s = state
@@ -488,17 +532,21 @@ public final class GameEngine {
         s.lifetimeShards += earned
         s.rebirths += 1
         s.bestDepth = s.deepestEver
-        s.depth = rebirthStartDepth
+        s.oath = oath.flatMap { areOathsOpen && openOaths.contains($0) ? $0 : nil }
+        s.tunnel = nil
+        s.tunnelDepth = 0
+        s.paths = [:]
+        s.depth = startDepth(for: s.oath)
         s.maxDepth = s.depth
         s.layerDamage = .zero
         s.pixels = .zero
         s.gems = has(.heart) ? (s.gems * 0.5).floored : .zero
         s.bestPickaxeLevel = max(s.bestPickaxeLevel, s.level(.pickaxe))
-        let head = 5 * s.shardLevel(.headStart)
+        let head = s.oath == .oldWay ? 0 : 5 * s.shardLevel(.headStart)
         s.levels = head > 0 ? [.pickaxe: head, .squad: head, .cart: head] : [:]
         s.contracts = []
         s.dwarfLevels = has(.banner) ? s.dwarfLevels.mapValues { $0 / 2 }.filter { $0.value > 0 } : [:]
-        if has(.horn) { s.aleRemaining = Tavern.aleDuration }
+        if has(.horn), s.oath != .dryTavern { s.aleRemaining = Tavern.aleDuration }
         s.dynamiteTimer = 0
         s.veinRemaining = 0
         s.nextVeinIn = 600
@@ -507,6 +555,155 @@ public final class GameEngine {
         emit(.reborn(shards: earned))
         return earned
     }
+
+    // MARK: Choices (tunnels and roads in Tunnels.swift, oaths in Oaths.swift)
+
+    /// Takes one of the tunnels on offer, or the main shaft.
+    @discardableResult
+    public func choose(_ t: Tunnel) -> Bool {
+        guard let offer = forkOffer, t == .mainShaft || offer.contains(t) else { return false }
+        state.tunnel = t
+        state.tunnelDepth = biome.startDepth
+        emit(.tunnelChosen(t))
+        return true
+    }
+
+    @discardableResult
+    public func choose(_ p: ToolPath) -> Bool {
+        guard state.paths[p.tool] == nil, level(p.tool) >= ToolPath.level else { return false }
+        state.paths[p.tool] = p
+        emit(.pathChosen(p))
+        return true
+    }
+
+    /// Goes on without the oath: nothing is lost but its prize.
+    public func breakOath() { state.oath = nil; refillContracts() }
+
+    // MARK: Journal (words in Journal.swift)
+
+    private func note(_ kind: JournalKind, _ what: String? = nil, count: Int = 1) {
+        Journal.add(JournalEntry(at: Int(now().timeIntervalSince1970), kind: kind, depth: state.depth, what: what, count: count),
+                    to: &state.journal)
+    }
+
+    private func write(_ e: GameEvent) {
+        switch e {
+        case let .biomeEntered(b): note(.biome, b.name)
+        case let .guardianFelled(g, _, relic, _):
+            note(.guardian, g.name)
+            if let relic { note(.relic, relic.name) }
+        case let .tunnelChosen(t): note(.tunnel, t.name)
+        case let .pathChosen(p): note(.road, p.name)
+        case .reborn: note(.rebirth, count: state.rebirths + 1)
+        case let .oathKept(o, _, _): note(.oath, o.name)
+        case let .hired(h): note(.hire, h.name)
+        case let .dwarfJoined(d): note(.dwarf, d.name)
+        case .expeditionClaimed: note(.expedition)
+        case .pipGrew: note(.pip)
+        case .pageFound: note(.page)
+        case let .visitAccepted(v, _):
+            switch v {
+            case .mole: note(.mole, moleGoods)
+            case .grotto: note(.grotto)
+            case .stranger: note(.stranger)
+            }
+        default: break
+        }
+    }
+
+    private var moleGoods: String {
+        let o = moleOffer
+        return o.count > 1 ? "\(o.count) \(o.gem.name.lowercased())s" : "a \(o.gem.name.lowercased())"
+    }
+
+    /// The pages found so far have been seen.
+    public func readPages() { state.pagesRead = max(state.pagesRead, pagesFound) }
+
+    // MARK: Pip (friendship in Pip.swift)
+
+    private var today: Int { Int(((now().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT(for: now()))) / 86400).rounded(.down)) }
+
+    private func befriend(_ points: Int) {
+        let before = pipLevel
+        state.pipBond += points
+        if pipLevel > before { emit(.pipGrew(level: pipLevel)) }
+    }
+
+    /// The player looks into the mine: the first time in a day Pip is glad.
+    public func greetPip() {
+        guard state.pipDay != today else { return }
+        state.pipDay = today
+        state.pipCaresses = 0
+        befriend(Pip.greeting)
+    }
+
+    /// A caress always pleases it; only the first three of the day count.
+    public func petPip() {
+        greetPip()
+        if state.pipCaresses < Pip.caressesPerDay {
+            state.pipCaresses += 1
+            befriend(Pip.caress)
+        }
+        emit(.pipPetted)
+    }
+
+    public func renamePip(_ name: String) {
+        let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Pip.maxNameLength))
+        state.pipName = n.isEmpty ? Pip.defaultName : n
+    }
+
+    public func wear(_ p: Plumage) { if canWear(p) { state.plumage = p } }
+
+    // MARK: Visits (who and when in Visits.swift)
+
+    private func advanceVisit(by dt: Double) {
+        if state.visitRemaining > 0 {
+            state.visitRemaining = max(0, state.visitRemaining - dt)
+            if state.visitRemaining <= 0 { endVisit() }
+            return
+        }
+        state.nextVisitIn = max(0, state.nextVisitIn - dt)
+        guard state.nextVisitIn <= 0 else { return }
+        state.visitSerial += 1
+        let v = nextVisitor(serial: state.visitSerial)
+        state.visit = v
+        state.visitRemaining = v.length
+        emit(.visitArrived(v))
+    }
+
+    private func endVisit() {
+        guard let v = state.visit else { return }
+        let r = Visit.interval
+        state.visitRemaining = 0
+        state.nextVisitIn = r.lowerBound + (r.upperBound - r.lowerBound) * WorldHash.unit(state.visitSerial, 0, 64, seed: state.seed)
+        state.visit = nil
+        emit(.visitEnded(v))
+    }
+
+    public var canAcceptVisit: Bool { visit == .mole ? state.gems >= moleOffer.price : visit != nil }
+
+    /// Buys from the mole, picks up the gems of the grotto, waves at the light.
+    @discardableResult
+    public func acceptVisit() -> ExpeditionLoot? {
+        guard let v = visit, canAcceptVisit else { return nil }
+        var loot: ExpeditionLoot?
+        switch v {
+        case .mole:
+            let o = moleOffer
+            state.gems -= o.price
+            loot = ExpeditionLoot(found: [o.gem: o.count], gems: .zero)
+        case .grotto: loot = grottoLoot()
+        case .stranger: break
+        }
+        if let loot { collect(loot) }
+        emit(.visitAccepted(v, loot: loot))
+        if v == .stranger { befriend(Pip.caress) }
+        endVisit()
+        return loot
+    }
+
+    /// Lets the visitor go.
+    public func dismissVisit() { if visit != nil { endVisit() } }
 
     // MARK: Expeditions (lengths and loot in Expeditions.swift)
 
@@ -544,7 +741,13 @@ public final class GameEngine {
     private func collect(_ loot: ExpeditionLoot) {
         state.gems += loot.gems
         state.totalGems += loot.gems
-        for (g, n) in loot.found { state.gemsFound[g, default: 0] += n }
+        for (g, n) in loot.found { add(g, n) }
+    }
+
+    /// `n` finds join the collection; the first of a kind and every diamond are news.
+    private func add(_ g: GemType, _ n: Int) {
+        if state.gemsFound[g, default: 0] == 0 { note(.firstGem, g.name) } else if g == .diamond { note(.diamond, count: n) }
+        state.gemsFound[g, default: 0] += n
     }
 
     // MARK: Work shifts (lengths and pay in Shifts.swift)
@@ -570,7 +773,11 @@ public final class GameEngine {
     public func endShift() -> ExpeditionLoot? {
         guard currentShift != nil else { return nil }
         let loot = shiftLoot()
-        if isShiftOver { state.shiftsDone += 1 }
+        if isShiftOver {
+            state.shiftsDone += 1
+            note(.shift)
+            befriend(Pip.shift)
+        }
         state.shiftSeconds += state.shiftLength - state.shiftRemaining
         state.shiftLength = 0
         state.shiftRemaining = 0
@@ -634,7 +841,7 @@ public final class GameEngine {
         guard canDrinkAle else { return false }
         state.pixels -= aleCost
         state.aleRemaining = Tavern.aleDuration
-        state.aleCooldown = Tavern.aleCooldown
+        state.aleCooldown = Tavern.aleCooldown * tunnel.aleCooldown
         emit(.aleStarted)
         return true
     }

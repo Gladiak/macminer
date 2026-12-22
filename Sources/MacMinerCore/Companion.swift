@@ -50,7 +50,7 @@ extension GameEngine {
     public var contractsReady: Int { state.contracts.filter { $0.isComplete(state) }.count }
 
     /// Something to collect: the menu bar shows a dot.
-    public var needsAttention: Bool { contractsReady > 0 || canRebirth || isExpeditionBack || isShiftOver }
+    public var needsAttention: Bool { contractsReady > 0 || canRebirth || isExpeditionBack || isShiftOver || hasChoice }
 
     /// Claims the completed contracts, Maggra's pack and the work shift's, then buys the best purchase in each currency for as long as it is
     /// affordable, and stops to save up when it is not (the "Best buy!" rule). Pixels go to upgrades and
