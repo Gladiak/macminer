@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MacMiner — concept pergamena</title>
+<style>
+:root{
+  --slate:#3d3f42; --slate2:#2f3133; --ink:#2a2018; --ink2:#4a3b2c;
+  --paper:#eadbb7; --paper2:#dccaa0; --paper3:#cdb98c;
+  --red:#b2473a; --redD:#8a3328; --green:#5f7e43; --greenD:#46602f; --blue:#4c6b88; --gold:#d6a03e;
+  --text:#2e251c; --faded:#6b5a45; --gem:#3fb6d8;
+  --hand:"Chalkboard SE","Noteworthy","Marker Felt","Comic Sans MS",sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .12  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --slategrain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#e8e2d6;font:13px/1.35 var(--ui);background:var(--slategrain),radial-gradient(ellipse at 50% 0,#4a4c50,#2a2b2d 75%)}
+header{max-width:1240px;margin:0 auto;padding:26px 24px 6px}
+header h1{margin:0 0 4px;font:700 22px var(--hand);color:#f1e6cc}
+header p{margin:0;color:#b9b2a4;max-width:860px}
+.wrap{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;padding:18px 16px 40px;align-items:flex-start}
+.col{width:368px}
+.col>h2{font:700 15px var(--hand);margin:0 0 8px;color:#f1e6cc}
+ul.notes{margin:12px 0 0;padding-left:18px;color:#b9b2a4;font-size:12px}
+ul.notes li{margin:3px 0} ul.notes b{color:#efe6d2}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+img.pix{image-rendering:pixelated;display:block}
+.gemi{display:inline-block!important;vertical-align:-2px}
+
+/* ---------- il kit: carta, inchiostro, nastri ---------- */
+.paper{position:relative;color:var(--text);background:var(--grain),radial-gradient(ellipse at 50% 40%,var(--paper) 55%,var(--paper2));
+  border-radius:7px;box-shadow:inset 0 0 18px rgba(120,80,30,.28),0 3px 0 rgba(0,0,0,.35)}
+.paper::before,.ink::before{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:8px;filter:url(#rough);pointer-events:none}
+.ink{position:relative}
+.rib{position:relative;margin:-1px -1px 0;padding:3px 6px 4px;text-align:center;font:700 13px var(--hand);color:#fbefd6;
+  background:var(--grain),var(--red);border-radius:7px 7px 0 0;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.rib::after{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:8px 8px 2px 2px;filter:url(#rough2)}
+.rib.green{background:var(--grain),var(--green)} .rib.blue{background:var(--grain),var(--blue)} .rib.plain{background:none;color:var(--text);text-shadow:none}
+.rib.plain::after{border-width:0 0 2px;border-radius:0}
+.slot{position:relative;display:grid;place-items:center;background:var(--grain),var(--paper2);border-radius:5px;box-shadow:inset 0 1px 3px rgba(80,50,20,.35)}
+.slot::before{content:"";position:absolute;inset:0;border:2px solid var(--ink2);border-radius:6px;filter:url(#rough2)}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 14px;font:700 13px var(--hand);color:#fbefd6;border-radius:6px;
+  background:var(--grain),var(--green);box-shadow:inset 0 -3px 0 rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.18),0 2px 0 rgba(0,0,0,.4);text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.btn::before{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:7px;filter:url(#rough)}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 rgba(0,0,0,.4)}
+.btn.red{background:var(--grain),var(--red)} .btn.paperb{background:var(--grain),var(--paper2);color:var(--text);text-shadow:none}
+.btn.off{background:var(--grain),#a89b80;color:#ece3cf}
+.tip{position:relative;padding:7px 10px;border-radius:6px;background:var(--grain),#2a2a2b;color:#efe6d2;font:12px var(--hand);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.tip::before{content:"";position:absolute;inset:0;border:2px solid #0d0c0b;border-radius:7px;filter:url(#rough2)}
+.tip b{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px;color:#f6d9a2}
+.bar{position:relative;height:16px;border-radius:5px;background:#5a4a3a;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.4)}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--grain),linear-gradient(#d0574a,#9b3a2f)}
+.bar.green i{background:var(--grain),linear-gradient(#7c9c5a,#55703c)}
+.bar span{position:absolute;inset:0;display:grid;place-items:center;font:700 11px var(--hand);color:#fff3dc;text-shadow:0 1px 0 #000a}
+.barwrap{position:relative}.barwrap::before{content:"";position:absolute;inset:-2px;border:2.5px solid var(--ink);border-radius:7px;filter:url(#rough2);z-index:1;pointer-events:none}
+
+/* ---------- popover ---------- */
+.pop{position:relative;width:368px;padding:8px;border-radius:12px;background:var(--slategrain),#37393c;box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07)}
+.top{display:flex;gap:6px;margin-bottom:8px}
+.chip{flex:1;padding:3px 0 4px;text-align:center}
+.chip small{display:block;font:700 10px var(--hand);color:var(--faded);line-height:1.1}
+.chip b{display:flex;align-items:center;justify-content:center;gap:4px;font:700 16px var(--hand);line-height:1.15}
+.chip.gear{flex:0 0 38px;display:grid;place-items:center;font-size:18px;color:var(--ink2)}
+.frame{position:relative;padding:5px;margin-bottom:8px}
+.scene{position:relative;width:100%;height:220px;border-radius:4px;background:url(assets/scene.png) center/cover;image-rendering:pixelated;box-shadow:inset 0 0 0 2px var(--ink)}
+.scene .vein{position:absolute;left:8px;top:8px;width:170px}
+.frame .hp{margin:6px 2px 1px}
+.tabs{display:flex;gap:4px;margin-bottom:-2px;padding:0 4px;position:relative;z-index:1}
+.tabs button{position:relative;flex:1;padding:4px 0 5px;font:700 12px var(--hand);color:var(--faded);background:var(--grain),var(--paper3);border-radius:7px 7px 0 0}
+.tabs button::before{content:"";position:absolute;inset:0 0 -2px;border:2.5px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0;filter:url(#rough2)}
+.tabs button.on{color:var(--text);background:var(--grain),var(--paper)}
+.sheet{padding:8px}
+.sheetHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:700 12px var(--hand);color:var(--faded)}
+.seg{display:flex;gap:3px}
+.seg button{position:relative;padding:1px 8px;font:700 12px var(--hand);border-radius:5px;color:var(--faded)}
+.seg button.on{color:#fbefd6;background:var(--grain),var(--ink2)}
+
+/* carte potenziamento */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 7px;padding-bottom:10px}
+.card{display:flex;flex-direction:column;align-items:center;padding-bottom:16px;min-height:150px}
+.card .rib{width:calc(100% + 2px);font-size:12px;white-space:nowrap}
+.card .lv{position:absolute;right:-8px;bottom:-7px;z-index:2;padding:0 5px;border-radius:8px;font:700 10px/16px var(--hand);color:#fbefd6;background:var(--grain),var(--ink2);box-shadow:0 0 0 2px var(--paper)}
+.card .art{width:58px;height:50px;margin:8px 0 4px}
+.card p{margin:0;padding:0 6px;text-align:center;font:11px/1.2 var(--hand);color:var(--text);min-height:27px}
+.card p em{font-style:normal;color:var(--greenD);font-weight:700}
+.cost{position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 8px 3px;border-radius:12px;
+  font:700 12px var(--hand);color:#fbefd6;background:var(--grain),var(--green);white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.cost::before{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:13px;filter:url(#rough2)}
+.cost.no{background:var(--grain),#9d907a}
+.card.locked .art{filter:grayscale(1) opacity(.45)} .card.locked{opacity:.75}
+.stamp{position:absolute;top:44px;left:2px;z-index:3;font:700 9px var(--hand);color:var(--red);border:2px solid var(--red);border-radius:4px;padding:0 3px;transform:rotate(-12deg);background:rgba(234,219,183,.8)}
+
+/* cronache */
+.hero{display:flex;gap:10px;padding:8px;margin-bottom:8px}
+.hero .portrait{width:74px;height:84px;flex:none}
+.hero h4{margin:0 0 3px;font:700 14px var(--hand)}
+.hero .st{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font:12px var(--hand)}
+.hero .st span{display:flex;gap:5px;align-items:center}
+.log{padding:6px 10px 8px;margin-bottom:8px;font:12px/1.45 var(--hand)}
+.log .rib{margin:-6px -10px 5px}
+.log div::before{content:"• ";color:var(--ink2)}
+.log .r{color:var(--redD)} .log .g{color:var(--greenD)} .log .b{color:#3b5a75}
+.inv{padding:0 8px 8px}
+.inv .rib{margin:0 -8px 8px}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.grid6 .slot{aspect-ratio:1}
+.grid6 .slot small{position:absolute;right:3px;bottom:1px;font:700 10px var(--hand);color:var(--text)}
+.crew{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px}
+.crew .slot{aspect-ratio:1}
+.crew .slot.off img{filter:grayscale(1) opacity(.35)}
+
+/* colonna 3 */
+.dialog{width:290px;margin:0 auto;text-align:center;padding-bottom:12px}
+.dialog .x{position:absolute;right:6px;top:5px;width:20px;height:20px;border-radius:4px;background:var(--grain),var(--redD);color:#fbefd6;font:700 12px var(--hand);display:grid;place-items:center}
+.dialog p{margin:6px 14px;font:13px var(--hand)}
+.loot{display:flex;justify-content:center;gap:12px;margin:6px 0 10px;font:700 15px var(--hand)}
+.loot span{display:flex;align-items:center;gap:4px}
+.menubar{display:flex;align-items:center;gap:14px;justify-content:flex-end;padding:5px 12px;border-radius:8px;background:rgba(30,32,36,.8);font:13px var(--ui);color:#f2f2f2;margin-bottom:14px}
+.menubar .mm{display:flex;align-items:center;gap:5px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.18)}
+.kit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px}
+.row .slot{width:40px;height:40px;flex:none}
+.row .nm{flex:1;min-width:0}
+.row .nm b{display:block;font:700 13px var(--hand)}
+.row .nm small{font:11px var(--hand);color:var(--faded)}
+.sub{font:700 13px var(--hand);color:#f1e6cc;margin:18px 0 8px}
+/* ---------- pagina concept ---------- */
+.wrap{display:flex;flex-direction:column;gap:44px;max-width:860px;margin:0 auto;padding:20px 16px 50px}
+header{max-width:860px}
+.concept{display:flex;gap:22px;align-items:flex-start}
+.concept .pop{flex:none}
+.concept .desc{flex:1;min-width:0}
+.desc h2{margin:0 0 4px;font:700 18px var(--hand);color:#f1e6cc}
+.desc .tag{display:inline-block;margin-bottom:8px;padding:1px 8px;border-radius:10px;font:700 11px var(--ui);color:#2e251c;background:#d8c49a}
+.desc p{margin:0 0 8px;color:#cfc7b8;font-size:12.5px}
+.desc ul{margin:0 0 8px;padding-left:18px;color:#b9b2a4;font-size:12px}.desc li{margin:3px 0}.desc b{color:#efe6d2}
+.desc .pc{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11.5px;color:#b9b2a4}
+.desc .pc div{padding:6px 8px;border-radius:6px;background:rgba(255,255,255,.05)}
+.desc .pc strong{display:block;color:#efe6d2;font-size:11px;margin-bottom:2px}
+.pop{padding:0}
+.row{margin-bottom:5px}
+.mini{font:11px/1.2 var(--hand);color:var(--faded)}
+
+/* ===== 1 · Taccuino del capomastro ===== */
+.c1{background:radial-gradient(ellipse at 30% 20%,#5a3f2e,#3a271c 70%);padding:10px 10px 12px;border-radius:12px}
+.c1::after{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(235,200,150,.35);border-radius:9px;pointer-events:none}
+.c1 .page{position:relative;padding:30px 12px 12px;border-radius:3px 6px 6px 3px;color:var(--text);
+  background:var(--grain),repeating-linear-gradient(transparent 0 21px,rgba(90,120,150,.18) 21px 22px),radial-gradient(ellipse at 50% 40%,var(--paper) 55%,var(--paper2));
+  box-shadow:inset 8px 0 10px -6px rgba(80,50,20,.45),0 3px 0 rgba(0,0,0,.4)}
+.c1 .page::before{content:"";position:absolute;left:26px;top:0;bottom:0;width:1.5px;background:rgba(178,71,58,.35)}
+.c1 .bms{position:absolute;right:12px;top:-10px;display:flex;gap:4px;z-index:2}
+.bm{position:relative;width:62px;height:34px;padding-top:12px;text-align:center;font:700 11px var(--hand);color:#fbefd6;background:var(--grain),var(--red);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.bm.green{background:var(--grain),var(--green);height:28px}.bm.blue{background:var(--grain),var(--blue);height:28px}
+.c1 .note{position:absolute;left:34px;top:7px;font:700 13px var(--hand);display:flex;gap:10px;align-items:center}
+.c1 .note span{display:flex;align-items:center;gap:3px}
+.photo{position:relative;margin:4px 4px 0 18px;padding:6px 6px 22px;background:#f7f1e3;transform:rotate(-1.2deg);box-shadow:0 3px 6px rgba(60,40,20,.35)}
+.photo .scene{height:170px;border-radius:0;box-shadow:none}
+.photo figcaption{position:absolute;left:8px;right:8px;bottom:3px;font:12px var(--hand);color:var(--ink2);text-align:center}
+.tape{position:absolute;width:52px;height:16px;background:rgba(236,220,160,.72);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.tape.t1{left:-14px;top:-6px;transform:rotate(-38deg)}.tape.t2{right:-14px;top:-6px;transform:rotate(36deg)}
+.ledger{margin:14px 0 0 18px;font-family:var(--hand)}
+.lh{display:grid;grid-template-columns:28px 1fr 34px 74px;gap:6px;padding:0 2px 2px;font:700 10px var(--hand);color:var(--faded);border-bottom:2px solid var(--ink2)}
+.lr{position:relative;display:grid;grid-template-columns:28px 1fr 34px 74px;gap:6px;align-items:center;min-height:44px;padding:2px;border-bottom:1.5px solid rgba(74,59,44,.35)}
+.lr b{display:block;font-size:13px}.lr small{font-size:11px;color:var(--faded)}.lr small em{font-style:normal;color:var(--greenD);font-weight:700}
+.lvc{display:grid;place-items:center;width:28px;height:24px;font:700 12px var(--hand);border:1.8px solid var(--ink2);border-radius:50%/45%;transform:rotate(-6deg)}
+.stampb{position:relative;display:flex;align-items:center;justify-content:center;gap:3px;height:28px;font:700 13px var(--hand);color:var(--greenD);border:2.5px solid var(--greenD);border-radius:4px;transform:rotate(-3deg);background:rgba(95,126,67,.08)}
+.stampb.off{color:#a3927a;border-color:#b5a487;border-style:dashed;transform:none;background:none}
+.margin-note{position:absolute;right:-6px;top:-12px;font:700 11px var(--hand);color:var(--red);transform:rotate(6deg)}
+.circled::after{content:"";position:absolute;inset:-2px -4px;border:2px solid var(--red);border-radius:48% 52% 46% 54%/55% 45% 55% 45%;transform:rotate(-1deg);opacity:.8;pointer-events:none}
+
+/* ===== 2 · Bacheca della gilda ===== */
+.c2{padding:10px;border-radius:12px;background:#5b3a22;box-shadow:0 22px 50px rgba(0,0,0,.6),inset 0 0 0 2px #2a1a10}
+.cork{position:relative;padding:10px 8px 8px;border-radius:4px;box-shadow:inset 0 0 0 3px #2a1a10,inset 0 0 22px rgba(0,0,0,.45);
+  background:radial-gradient(circle at 20% 30%,rgba(0,0,0,.12) 0 1.5px,transparent 2px) 0 0/9px 11px,radial-gradient(circle at 70% 60%,rgba(255,220,170,.10) 0 1.2px,transparent 1.6px) 0 0/13px 7px,#a6743f}
+.plaques{display:flex;gap:6px;margin-bottom:10px}
+.plq{flex:1;padding:3px 0 4px;text-align:center;border-radius:4px;background:linear-gradient(#f0cf7a,#c9953a 55%,#9a6a22);box-shadow:inset 0 1px 0 #fff2c2,inset 0 0 0 1.5px #6b4614,0 2px 0 rgba(0,0,0,.45);color:#3a2408}
+.plq small{display:block;font:700 9px var(--hand);opacity:.75}.plq b{display:flex;justify-content:center;align-items:center;gap:3px;font:700 14px var(--hand)}
+.plq i{position:absolute}
+.shaft{position:relative;padding:12px 12px 0;margin-bottom:12px}
+.shaft .scene{height:170px;border-radius:0;box-shadow:inset 0 0 0 2px #1a0f08}
+.beam{position:absolute;background:linear-gradient(90deg,#8a5a30,#6b4526 40%,#5a3a20);box-shadow:inset 0 0 0 2px #2a1a10}
+.beam.top{left:0;right:0;top:0;height:14px;background:linear-gradient(#8a5a30,#6b4526 60%,#4a2f1a)}
+.beam.l{left:0;top:0;bottom:0;width:14px}.beam.r{right:0;top:0;bottom:0;width:14px}
+.beam.top::after{content:"MINIERA BARBAFERRO";position:absolute;inset:0;display:grid;place-items:center;font:700 9px var(--hand);letter-spacing:2px;color:#e8c890;opacity:.85}
+.signs{display:flex;justify-content:center;gap:10px;margin:-4px 0 8px}
+.sign{position:relative;padding:3px 12px 4px;font:700 12px var(--hand);color:#f3dfb8;background:linear-gradient(#8a5a30,#6b4526);border-radius:3px;box-shadow:inset 0 0 0 2px #2a1a10,0 2px 0 rgba(0,0,0,.4)}
+.sign.on{background:linear-gradient(#c08a4a,#9a6a34);color:#fff6e0;transform:rotate(-2deg)}
+.notice{position:relative;display:flex;align-items:center;gap:8px;padding:9px 8px 7px;margin:0 4px 8px;color:var(--text);
+  background:var(--grain),linear-gradient(var(--paper),var(--paper2));box-shadow:0 3px 4px rgba(40,20,5,.45)}
+.notice:nth-child(odd){transform:rotate(-.8deg)}.notice:nth-child(even){transform:rotate(.6deg)}
+.pin{position:absolute;left:50%;top:-5px;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff9a8a,#c0392b 60%,#7a1d14);box-shadow:0 2px 2px rgba(0,0,0,.4)}
+.pin.b{background:radial-gradient(circle at 35% 35%,#9ac8ff,#2f6fb8 60%,#173d6a)}.pin.g{background:radial-gradient(circle at 35% 35%,#b8e08a,#4f7a2a 60%,#2a4514)}
+.notice .slot{width:40px;height:40px;flex:none}
+.notice .nm{flex:1;min-width:0}.notice b{display:block;font:700 13px var(--hand)}.notice small{font:11px var(--hand);color:var(--faded)}
+.seal{position:relative;flex:none;width:54px;height:54px;display:grid;place-items:center;margin:-6px -2px -6px 0;font:700 12px var(--hand);color:#fff1dc;text-shadow:0 1px 0 rgba(0,0,0,.5);
+  background:radial-gradient(circle at 38% 32%,#e0685a,#b2342a 55%,#7e1f17);border-radius:46% 54% 50% 50%/52% 46% 54% 48%;box-shadow:inset 0 0 0 4px rgba(0,0,0,.12),inset 0 0 0 7px rgba(255,180,160,.18),0 2px 3px rgba(0,0,0,.4)}
+.seal span{display:flex;align-items:center;gap:2px}
+.seal.off{background:radial-gradient(circle at 38% 32%,#b8a68a,#8e7c62 55%,#6b5c46);color:#efe4cf}
+.notice .clip{position:absolute;right:-6px;top:-8px;padding:1px 6px;font:700 10px var(--hand);color:#fff;background:var(--green);transform:rotate(8deg);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+
+/* ===== 3 · Mappa in sezione ===== */
+.c3{padding:8px;border-radius:12px;background:var(--slategrain),#37393c}
+.map{position:relative;padding:8px 10px 10px}
+.map .title{margin:-8px -10px 8px}
+.mapgrid{display:grid;grid-template-columns:76px 1fr;gap:10px}
+.strata{position:relative;height:262px;border:2.5px solid var(--ink);border-radius:3px;overflow:hidden;filter:url(#rough2)}
+.band{position:absolute;left:0;right:0;display:flex;align-items:flex-start;padding-top:4px;justify-content:center;font:700 9px var(--hand);color:rgba(46,37,28,.75);border-bottom:1.5px solid rgba(42,32,24,.6)}
+.band.unk{background:repeating-linear-gradient(45deg,rgba(74,59,44,.25) 0 2px,transparent 2px 7px),var(--paper2);color:var(--faded)}
+.here{position:absolute;left:-2px;right:-2px;height:0;border-top:2.5px dashed var(--red)}
+.here span{position:absolute;right:2px;top:-9px;padding:0 3px;font:700 9px var(--hand);color:#fff;background:var(--red);border-radius:3px}
+.mile{position:absolute;left:3px;padding:1px 3px;background:var(--paper);border-radius:3px;display:flex;align-items:center;gap:2px;font:700 8px var(--hand);color:var(--ink)}
+.ruler{position:absolute;right:0;top:0;bottom:0;width:8px;background:repeating-linear-gradient(transparent 0 9px,var(--ink) 9px 10px)}
+.lensw{display:flex;flex-direction:column;align-items:center}
+.lens{position:relative;width:200px;height:200px;border-radius:50%;padding:9px;
+  background:repeating-conic-gradient(var(--ink) 0 1.2deg,transparent 1.2deg 10deg),radial-gradient(circle,var(--paper3) 62%,var(--paper2));box-shadow:0 0 0 2.5px var(--ink),0 4px 0 rgba(0,0,0,.25)}
+.lens .scene{width:100%;height:100%;border-radius:50%;background-size:auto 260px;background-position:52% 46%;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 24px rgba(0,0,0,.7)}
+.lens .n{position:absolute;left:50%;top:-4px;transform:translateX(-50%);font:700 11px var(--hand);background:var(--paper);padding:0 4px;border:2px solid var(--ink);border-radius:8px}
+.mapstats{display:flex;gap:12px;margin-top:8px;font:700 13px var(--hand)}
+.mapstats span{display:flex;align-items:center;gap:3px}
+.map .shop{margin-top:10px;padding-top:6px;border-top:2px solid var(--ink2)}
+.map .row{padding:4px 6px}
+
+/* ===== 4 · Rotolo ===== */
+.c4{padding:0;border-radius:12px;overflow:hidden;background:#232426}
+.c4 .scene{height:258px;border-radius:0;box-shadow:none}
+.tagp{position:absolute;padding:3px 8px 4px;font:700 13px var(--hand);color:var(--text);background:var(--grain),var(--paper);border-radius:3px;box-shadow:0 2px 3px rgba(0,0,0,.5)}
+.tagp::before{content:"";position:absolute;left:7px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#3a2b20;box-shadow:inset 0 0 0 1.5px #b09060}
+.tagp{padding-left:18px;display:flex;align-items:center;gap:3px}
+.tagp.a{left:8px;top:8px;transform:rotate(-2deg)}.tagp.b{left:8px;top:40px;transform:rotate(1.5deg)}.tagp.c{right:8px;top:8px;transform:rotate(2deg)}
+.scroll{position:relative;margin-top:-22px;padding:0 10px 4px}
+.rod{position:relative;height:20px;margin:0 -2px;border-radius:10px;background:linear-gradient(#b27a42,#7a4c24 55%,#4a2c14);box-shadow:inset 0 0 0 2px #2a1a10,0 3px 4px rgba(0,0,0,.5)}
+.rod::before,.rod::after{content:"";position:absolute;top:-3px;width:14px;height:26px;border-radius:6px;background:linear-gradient(#e0b25a,#9a6a22);box-shadow:inset 0 0 0 2px #3a2408}
+.rod::before{left:-8px}.rod::after{right:-8px}
+.sheetr{position:relative;margin:0 6px;padding:8px 8px 6px;color:var(--text);background:var(--grain),linear-gradient(90deg,var(--paper2),var(--paper) 12%,var(--paper) 88%,var(--paper2));box-shadow:inset 0 8px 8px -6px rgba(60,40,20,.5),inset 0 -8px 8px -6px rgba(60,40,20,.5)}
+.sheetr .tabsr{display:flex;justify-content:center;gap:14px;margin-bottom:6px;font:700 12px var(--hand);color:var(--faded)}
+.sheetr .tabsr .on{color:var(--text);border-bottom:2.5px solid var(--red)}
+.pull{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);width:34px;height:20px;border-radius:0 0 10px 10px;background:var(--red);box-shadow:inset 0 0 0 2px var(--ink);z-index:2}
+.pull::after{content:"";position:absolute;left:50%;top:5px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#2a1a10}
+.closed{margin-top:12px;width:368px;border-radius:12px;overflow:hidden;background:#232426;box-shadow:0 14px 30px rgba(0,0,0,.5)}
+.closed .scene{height:80px;border-radius:0}
+.closed .bar1{display:flex;align-items:center;gap:8px;margin:-10px 10px 10px;padding:6px 8px}
+.closed .bar1 .t{flex:1;font:12px var(--hand)}
+
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <filter id="rough2"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+</svg>
+<header>
+  <h1>MacMiner · quattro concept nel filone “pergamena”</h1>
+  <p>Base: la versione pergamena con negozio a lista che ti è piaciuta. Ogni concept cambia la <b>struttura</b>, non solo i colori, e risolve a modo suo lo stacco tra carta disegnata a mano e pixel art: la scena diventa un oggetto del mondo (una foto incollata, una finestra nel pozzo, una lente sulla mappa, il palco sopra un rotolo).</p>
+</header>
+<div class="wrap">
+
+<!-- 1 -->
+<div class="concept">
+  <div class="pop c1">
+    <div class="page">
+      <div class="bms"><div class="bm">Bottega</div><div class="bm green">Diario</div><div class="bm blue">Opzioni</div></div>
+      <div class="note"><span>120 m</span><span><span data-img="gem" data-s="1.4"></span>1.234</span></div>
+      <figure class="photo" style="margin-top:4px"><div class="scene"></div><i class="tape t1"></i><i class="tape t2"></i>
+        <figcaption>Roccia, 120 m · 1,24K pixel/s · vena ancora 18 s</figcaption></figure>
+      <div class="ledger">
+        <div class="lh"><span></span><span>Attrezzo</span><span>Liv.</span><span style="text-align:center">Costo</span></div>
+        <div class="lr"><span data-img="pick" data-s="2.2"></span><span><b>Piccone</b><small>15,1 danno · <em>+5%</em></small></span><span class="lvc">24</span><span class="stampb"><span data-img="gem" data-s="1.2"></span>412</span></div>
+        <div class="lr"><span data-img="squad" data-s="2.2"></span><span><b>Squadra</b><small>1,79 colpi/s · <em>+5%</em></small></span><span class="lvc">12</span><span class="stampb circled"><span data-img="gem" data-s="1.2"></span>538</span><span class="margin-note">conviene!</span></div>
+        <div class="lr"><span data-img="cart" data-s="2.2"></span><span><b>Carrello</b><small>bottino ×1,55</small></span><span class="lvc">9</span><span class="stampb off"><span data-img="gem" data-s="1.2"></span>1.480</span></div>
+        <div class="lr" style="border:0"><span data-img="lantern" data-s="2.2"></span><span><b>Lanterna</b><small>8,4% gemme</small></span><span class="lvc">6</span><span class="stampb off"><span data-img="gem" data-s="1.2"></span>2.310</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="desc">
+    <h2>1 · Il taccuino del capomastro</h2><span class="tag">evoluzione diretta della pergamena</span>
+    <p>Il popover è un taccuino in pelle cucita. La miniera è una <b>foto incollata con lo scotch</b>, con la didascalia scritta a mano: la pixel art “stona” di proposito, come una stampa su una pagina.</p>
+    <ul>
+      <li>Segnalibri di stoffa in alto al posto delle linguette.</li>
+      <li>Negozio come <b>libro mastro</b> a righe: il livello cerchiato a penna, il prezzo come <b>timbro</b> (verde = compra, tratteggiato = non ancora).</li>
+      <li>Il miglior acquisto viene cerchiato in rosso con una nota a margine.</li>
+    </ul>
+    <div class="pc"><div><strong>Pro</strong>Il più vicino a quello che ti piace; caldo e leggibile.</div><div><strong>Contro</strong>La foto rimpicciolisce un po' la scena.</div></div>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="concept">
+  <div class="pop c2">
+    <div class="cork">
+      <div class="plaques">
+        <div class="plq"><small>Profondità</small><b>120 m</b></div>
+        <div class="plq"><small>Gemme</small><b><span data-img="gem" data-s="1.4"></span>1.234</b></div>
+        <div class="plq"><small>Pixel/s</small><b>1,24K</b></div>
+      </div>
+      <div class="shaft"><div class="beam top"></div><div class="beam l"></div><div class="beam r"></div><div class="scene"></div></div>
+      <div class="signs"><span class="sign on">Avvisi</span><span class="sign">Registro</span><span class="sign">Opzioni</span></div>
+      <div>
+        <div class="notice"><i class="pin"></i><div class="slot"><span data-img="pick" data-s="2.4"></span></div><div class="nm"><b>Piccone · Lv 24</b><small>15,1 danno a colpo, +5%</small></div><div class="seal"><span><span data-img="gem" data-s="1.1"></span>412</span></div></div>
+        <div class="notice"><i class="pin b"></i><span class="clip">Conviene!</span><div class="slot"><span data-img="squad" data-s="2.4"></span></div><div class="nm"><b>Cercasi nano · Lv 12</b><small>1,79 colpi/s, +5%</small></div><div class="seal"><span><span data-img="gem" data-s="1.1"></span>538</span></div></div>
+        <div class="notice"><i class="pin g"></i><div class="slot"><span data-img="cart" data-s="2.4"></span></div><div class="nm"><b>Carrello · Lv 9</b><small>bottino ×1,55</small></div><div class="seal off"><span><span data-img="gem" data-s="1.1"></span>1.480</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="desc">
+    <h2>2 · La bacheca della gilda</h2><span class="tag">più fantasy, più tattile</span>
+    <p>Una bacheca di sughero in una cornice di legno. La miniera si vede attraverso le <b>travi del pozzo</b>, quindi la pixel art è “dentro” la scena, mentre la carta resta fuori.</p>
+    <ul>
+      <li>Contatori su <b>targhe di ottone</b> (si lega alla palette nanica che già hai).</li>
+      <li>Ogni potenziamento è un <b>avviso appeso</b> con una puntina colorata; il prezzo è un <b>sigillo di ceralacca</b> da “rompere” per comprare.</li>
+      <li>Testi a tema: “Cercasi nano” per la squadra, “Conviene!” come graffetta.</li>
+    </ul>
+    <div class="pc"><div><strong>Pro</strong>Molto caratterizzato; il sigillo è un clic soddisfacente.</div><div><strong>Contro</strong>Più carico visivamente; meno righe visibili.</div></div>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="concept">
+  <div class="pop c3">
+    <div class="map paper">
+      <div class="rib title">Le profondità di Barbaferro</div>
+      <div class="mapgrid">
+        <div class="strata" id="strata"></div>
+        <div class="lensw">
+          <div class="lens"><div class="scene"></div><span class="n">Roccia · 120 m</span></div>
+          <div class="mapstats"><span><span data-img="gem" data-s="1.5"></span>1.234</span><span>1,24K px/s</span></div>
+          <div class="mini" style="margin-top:4px">Prossima tappa: Cristalli a 200 m</div>
+        </div>
+      </div>
+      <div class="shop">
+        <div class="row"><div class="slot"><span data-img="pick" data-s="2.4"></span></div><div class="nm"><b>Piccone <span class="mini">Lv 24</span></b><small>15,1 danno · <span style="color:var(--greenD)">+5%</span></small></div><button class="btn"><span data-img="gem" data-s="1.2"></span>412</button></div>
+        <div class="row"><div class="slot"><span data-img="squad" data-s="2.4"></span></div><div class="nm"><b>Squadra <span class="mini">Lv 12</span></b><small>1,79 colpi/s · <span style="color:var(--greenD)">+5%</span></small></div><button class="btn"><span data-img="gem" data-s="1.2"></span>538</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="desc">
+    <h2>3 · La mappa in sezione</h2><span class="tag">racconta il progresso</span>
+    <p>Il popover è una <b>mappa disegnata dello spaccato della miniera</b>: strati colorati ad acquerello, il tratteggio rosso “sei qui”, le tappe future nascoste dal tratteggio. La scena in pixel si vede attraverso una <b>lente</b> a bordo graduato.</p>
+    <ul>
+      <li>Dà all'idle game un obiettivo visibile: vedi quanto manca al prossimo bioma e cosa si sblocca (dinamite a 200 m…).</li>
+      <li>Gli strati esplorati si “colorano” man mano che scendi.</li>
+      <li>Sotto, il negozio a lista come nella versione che ti piace.</li>
+    </ul>
+    <div class="pc"><div><strong>Pro</strong>Il più originale; mette il progresso al centro.</div><div><strong>Contro</strong>La lente mostra meno miniera; serve più altezza.</div></div>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="concept">
+  <div>
+    <div class="pop c4">
+      <div class="scene">
+        <span class="tagp a">120 m</span><span class="tagp b"><span data-img="gem" data-s="1.3"></span>1.234</span><span class="tagp c">1,24K/s</span>
+      </div>
+      <div class="scroll">
+        <div class="rod"></div>
+        <div class="sheetr">
+          <div class="tabsr"><span class="on">Bottega</span><span>Diario</span><span>Bisaccia</span><span>Opzioni</span></div>
+          <div class="row"><div class="slot"><span data-img="pick" data-s="2.4"></span></div><div class="nm"><b>Piccone <span class="mini">Lv 24</span></b><small>15,1 danno · <span style="color:var(--greenD)">+5%</span></small></div><button class="btn"><span data-img="gem" data-s="1.2"></span>412</button></div>
+          <div class="row"><div class="slot"><span data-img="squad" data-s="2.4"></span></div><div class="nm"><b>Squadra <span class="mini">Lv 12</span></b><small>1,79 colpi/s · <span style="color:var(--greenD)">+5%</span></small></div><button class="btn"><span data-img="gem" data-s="1.2"></span>538</button></div>
+          <div class="row"><div class="slot"><span data-img="cart" data-s="2.4"></span></div><div class="nm"><b>Carrello <span class="mini">Lv 9</span></b><small>bottino ×1,55</small></div><button class="btn off"><span data-img="gem" data-s="1.2"></span>1.480</button></div>
+        </div>
+        <div class="rod"></div>
+        <div class="pull" style="bottom:-6px"></div>
+      </div>
+      <div style="height:16px"></div>
+    </div>
+    <div class="closed">
+      <div class="scene" style="height:150px"><span class="tagp a">120 m</span><span class="tagp c">1,24K/s</span></div>
+      <div class="rod" style="margin:-10px 10px 0"></div>
+      <div class="bar1 paper"><span data-img="squad" data-s="2"></span><span class="t"><b>Prossimo:</b> Squadra Lv 13</span><button class="btn"><span data-img="gem" data-s="1.2"></span>538</button></div>
+    </div>
+  </div>
+  <div class="desc">
+    <h2>4 · Il rotolo</h2><span class="tag">la miniera prima di tutto</span>
+    <p>La scena occupa <b>tutta la larghezza, senza cornice</b>: è il palcoscenico. Profondità, gemme e pixel/s sono <b>cartellini appesi</b> sopra la scena.</p>
+    <ul>
+      <li>Il negozio è un <b>rotolo di pergamena</b> tra due bastoni: lo srotoli per vedere tutto e lo arrotoli per lasciare spazio alla miniera.</li>
+      <li>Arrotolato (sotto) mostra solo il <b>prossimo acquisto consigliato</b> con il suo bottone: perfetto per un'occhiata veloce dalla barra dei menu.</li>
+    </ul>
+    <div class="pc"><div><strong>Pro</strong>Scena più grande; due modalità (occhiata / gestione).</div><div><strong>Contro</strong>Meno “pagina”, più oggetto; l'animazione del rotolo va curata.</div></div>
+  </div>
+</div>
+</div>
+
+<script>
+const PAL={A:'#d9772b',a:'#9c4a1c',U:'#4f7a3a',u:'#2f4d24',N:'#efe3c2',k:'#2a2018',Y:'#f7c843',y:'#c48a1c',L:'#fff6c2',S:'#f2b48a',s:'#c97f5a',E:'#2a1a14',R:'#c8443a',W:'#6b4a2b',K:'#4a2f22',
+ G:'#b9c2cf',g:'#6d7787',H:'#9a6233',h:'#5e3a1d',C:'#5ee0ff',c:'#2a8fc0',w:'#ffffff',O:'#ff7b2e',r:'#e23b3b',M:'#8b5a2b',m:'#5a3a1c',P:'#7a7f8c',p:'#4b4f5a',T:'#ffd36b',t:'#e07a1f',V:'#9b6bff','#':'#2a2018'};
+const SPR={
+ gem:["..kkkkk..",".kwCCCck.","kCwCCCcck",".kCCCcck.","..kCcck..","...kck...","....k...."],
+ mpick:["................","......####......","...##########...",".#####.##.#####.","###....##....###","##.....##.....##","#......##......#",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......","................"],
+ dwarf:["N..kkkk..N","NkkGGGGTkN",".kggggggk.",".kSESSESk.",".kSSssSSk.","kAAAAAAAAk","kAaAAAAaAk","SUkAAAAkUS",".UUkAAkUU.",".kWWkkWWk.",".kuk..kuk.",".kKKk.kKKk"],
+ pick:["............","....gGGg....","..gGGGGGGg..",".gGg.hH.gGg.",".g...hH...g.",".....hH.....",".....hH.....",".....hH.....",".....hH.....",".....hH.....",".....hh.....","............"],
+ squad:["............",".N..kkkk..N.",".NkkGGGGkkN.","..kGGGGTGk..","..kggggggk..","..kSESSESk..","..kSSssSSk..",".kAAAAAAAAk.",".kAaAAAAaAk.","..kAAaaAAk..","...kAAAAk...","....kAAk...."],
+ cart:["............","...TrT.CT...","..rTTrTCrT..",".kMMMMMMMMk.",".kMmMmMmMMk.","..kMMMMMMk..","..kmmmmmmk..","...kpk.kpk..","...pPp.pPp..","....p...p...","kkkkkkkkkkkk","............"],
+ lantern:["....kkkk....","....k..k....","...kkkkkk...","...kTLLTk...","...kLwwLk...","...kLwwLk...","...kTLLTk...","...kkkkkk...","....kkkk....","............","............","............"],
+ drill:["............",".kkkkk......",".kRRRkGg....",".kRRRkGGGg..",".kRRRkGGGGGg",".kRRRkGGGg..",".kRRRkGg....",".kkkkk......","..kHk.......","..kHk.......","..kkk.......","............"],
+ tnt:["........T...",".......TwT..","........k...",".......k....","..kkkkkk....",".krrrrrrk...",".kWWWWWWk...",".krrrrrrk...",".krrrrrrk...",".kWWWWWWk...",".krrrrrrk...","..kkkkkk...."],
+ geo:["............","...kkkk.....","..kCCCwk....",".kCwCCCCk...",".kCCCCcCk...",".kCCCcCCk...","..kCcCCk....","...kkkkHh...",".......HHh..","........HHh.",".........Hh.","............"],
+ lift:[".....kk.....",".....kk.....","..kkkkkkkk..","..kPPPPPPk..","..kPkTTkPk..","..kPkTTkPk..","..kPkkkkPk..","..kPPPPPPk..","..kppppppk..","..kkkkkkkk..","............","............"],
+};
+const GEMC={quarzo:['#efeaff','#a59cc9'],rubino:['#ff4d6d','#a3213b'],zaffiro:['#4d8bff','#22489e'],smeraldo:['#3ddc84','#1d7f49'],ametista:['#b06bff','#5e2fa3'],diamante:['#c8fbff','#5fb8c9']};
+const DW=[{A:'#d9772b',a:'#9c4a1c',U:'#4f7a3a',u:'#2f4d24'},{A:'#3a2a24',a:'#1e1512',U:'#3d5fa8',u:'#26407a',G:'#8f96a3'},{A:'#f0c24a',a:'#b0821a',U:'#6a3d8a',u:'#43245a'},{A:'#e8e4dc',a:'#a8a294',U:'#8a3b3b',u:'#5a2222',G:'#c9a24a',g:'#8a6a2a'}];
+function img(name,s,over={},cls=''){const rows=SPR[name];const c=document.createElement('canvas');c.width=Math.max(...rows.map(r=>r.length));c.height=rows.length;const x=c.getContext('2d');
+  rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='.')return;x.fillStyle=over[ch]||PAL[ch];x.fillRect(i,j,1,1);}));
+  return `<img class="pix ${cls}" src="${c.toDataURL()}" style="width:${c.width*s}px;height:${c.height*s}px">`;}
+const gemTxt=(s=1.3,o={})=>img('gem',s,o,'gemi');
+document.querySelectorAll('[data-img]').forEach(e=>{e.outerHTML=img(e.dataset.img,+e.dataset.s,{},e.dataset.img==='gem'?'gemi':'');});
+const BANDS=[['Terra',0,50,'#c9a06a'],['Roccia',50,200,'#a9a49a'],['Cristalli',200,500,'#b49ad6'],['Magma',500,1000,'#d9785a'],['Abisso',1000,2000,'#5b6a8a']];
+(function(){const H=262,el=document.getElementById('strata');const y=d=>{const i=Math.max(0,BANDS.findIndex(b=>d<b[2]));const [,a,b]=BANDS[i];return Math.round(H/5*(i+(d-a)/(b-a)));};let h='';
+ BANDS.forEach(([n,a,b,c],i)=>{const top=y(a),bot=y(b);const known=i<2;h+=`<div class="band ${known?'':'unk'}" style="top:${top}px;height:${bot-top}px;${known?`background:var(--grain),${c}`:''}">${known?n:''}</div>`;});
+ h+=`<div class="ruler"></div><div class="here" style="top:${y(120)}px"><span>qui</span></div>`;
+ h+=`<div class="mile" style="top:${y(200)+3}px">${img('tnt',1.2)}200</div><div class="mile" style="top:${y(500)+3}px">${img('lift',1.2)}500</div>`;
+ el.innerHTML=h;})();
+
+</script>
+</body>
+</html>
