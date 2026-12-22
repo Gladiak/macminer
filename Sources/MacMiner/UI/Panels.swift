@@ -30,20 +30,18 @@ struct ShopView: View {
             .frame(height: 22)
             .padding(.horizontal, Space.edge).padding(.top, 7).padding(.bottom, Space.gap + 1)
             // Rows share all the available height: no empty space under the list.
-            // With few rows (early game) they get taller and also show the concrete effect.
-            let roomy = visible.count <= 6
+            // Every row says, in words, what the purchase gives: no detail bar needed.
             VStack(spacing: Space.gap) {
                 ForEach(visible, id: \.id) { spec in
-                    UpgradeRow(model: model, spec: spec, focused: focus == spec.id, roomy: roomy)
+                    UpgradeRow(model: model, spec: spec, focused: focus == spec.id)
                         .frame(maxHeight: .infinity)
                         .onHover { inside in
                             if inside { hovered = spec.id } else if hovered == spec.id { hovered = nil }
                         }
                 }
             }
-            .padding(.horizontal, Space.edge).padding(.bottom, 7)
+            .padding(.horizontal, Space.edge).padding(.bottom, 8)
             .frame(maxHeight: .infinity)
-            UpgradeDetail(model: model, id: focus)
         }
     }
 }
@@ -71,13 +69,12 @@ struct SpendBestButton: View {
     }
 }
 
-/// One shop row: everything on one line, details live in the bottom bar.
+/// One shop row, two lines. Top: name, level and what the purchase adds. Bottom: the gain
+/// in the unit the player cares about ("+36% pixels/s"), then the stat it moves, in words.
 struct UpgradeRow: View {
     let model: AppModel
     let spec: UpgradeSpec
     let focused: Bool
-    /// Tall rows: bigger icon and a second line with the concrete effect.
-    var roomy = false
 
     var body: some View {
         let e = model.engine
@@ -91,54 +88,77 @@ struct UpgradeRow: View {
         let icon = Sprites.shopIcons[spec.id]!
         let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.nugget
 
-        HStack(spacing: 6) {
-            PixelIcon(image: icon, scale: (roomy ? 20 : 16.8) / CGFloat(icon.width))
-                .frame(width: roomy ? 26 : 22, height: roomy ? 26 : 22)
+        HStack(spacing: 8) {
+            PixelIcon(image: icon, scale: 18 / CGFloat(icon.width))
+                .frame(width: 24, height: 24)
                 .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(best ? Theme.ember : Theme.line, lineWidth: best ? 1.5 : 1))
                 .opacity(unlocked ? 1 : 0.35)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 0) {
-                    HStack(spacing: 4) {
-                        Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name)
-                            .font(.system(size: roomy ? 11.5 : 11, weight: .bold)).lineLimit(1)
-                        if unlocked { LevelChip(text: "Lv \(level)") }
-                    }
-                    .frame(width: 96, alignment: .leading)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name).font(.system(size: 11.5, weight: .bold))
                     if unlocked {
-                        HStack(spacing: 3) {
-                            Text(p.before).foregroundStyle(Theme.muted)
-                            Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
-                            Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
-                            if let g = p.gain {
-                                Text("+\(NumberFormat.percent(g))").foregroundStyle(Theme.green).fontWeight(.semibold)
-                            }
+                        LevelChip(text: n > 1 ? "Lv \(level) +\(n)" : "Lv \(level)")
+                        if best {
+                            Text("Best buy").font(.system(size: 8.5, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
                         }
-                        .font(.system(size: 10).monospacedDigit()).lineLimit(1)
-                        .layoutPriority(-1)
-                    } else {
-                        Text("at \(spec.unlockDepth) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                        // The next doubling ("×2, Gold pickaxe at Lv 50"), shortened or left out when it doesn't fit.
+                        if p.milestoneText.hasPrefix("×2") {
+                            ViewThatFits(in: .horizontal) {
+                                Text("\(p.milestoneText) at Lv \(p.milestoneLevel)")
+                                Text("×2 at Lv \(p.milestoneLevel)")
+                                Color.clear.frame(width: 0, height: 0)
+                            }
+                            .font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.bronze)
+                        }
                     }
                 }
-                if roomy {
-                    Text(unlocked ? (p.note ?? p.stat) : "Unlocks at \(spec.unlockDepth) m")
-                        .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1)
+                .lineLimit(1)
+                effectLine(unlocked: unlocked, p)
+            }
+            Spacer(minLength: 4)
+            if unlocked {
+                Button { model.buy(spec.id) } label: {
+                    PricePlate(icon: coin, text: NumberFormat.short(cost), affordable: affordable,
+                               progress: saved(e, spec, cost), height: 24)
                 }
+                .buttonStyle(.plain)
+                .disabled(!affordable)
+                .help(n > 1 ? "Buys \(n) levels" : "Buys one level")
+                .accessibilityLabel("Buy \(n) \(n == 1 ? "level" : "levels") of \(spec.name) for \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gems" : "pixels")")
             }
-            Spacer(minLength: 2)
-            Button { model.buy(spec.id) } label: {
-                PricePlate(icon: coin, text: NumberFormat.short(cost), suffix: n > 1 ? "×\(n)" : nil, affordable: affordable,
-                           progress: saved(e, spec, cost), height: roomy ? 28 : 22)
-            }
-            .buttonStyle(.plain)
-            .disabled(!affordable)
-            .opacity(unlocked ? 1 : 0.4)
-            .accessibilityLabel("Buy \(spec.name) for \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gems" : "pixels")")
         }
-        .padding(.leading, 5).padding(.trailing, 4).padding(.vertical, 2)
+        .padding(.leading, 5).padding(.trailing, 5)
         .frame(maxHeight: .infinity)
         .background((focused ? Theme.raised : Theme.raised.opacity(0.45)), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(focused ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.5)))
+    }
+
+    /// "+36% pixels/s · Damage per hit 641 → 874". Big gains read as a multiplier ("×3.11").
+    @ViewBuilder private func effectLine(unlocked: Bool, _ p: UpgradePreview) -> some View {
+        if !unlocked {
+            Text("Unlocks at \(spec.unlockDepth) m").foregroundStyle(Theme.muted).font(.system(size: 10)).lineLimit(1)
+        } else {
+            HStack(spacing: 4) {
+                if let g = p.gain, let u = p.gainUnit {
+                    Text((g >= 1 ? NumberFormat.multiplier(Big(1 + g)) : "+" + NumberFormat.percent(g)) + " " + u)
+                        .foregroundStyle(Theme.green).fontWeight(.semibold)
+                        .fixedSize()
+                }
+                // A concrete consequence when there is one ("Hits per layer: 3 → 2", "Ilsa joins!"),
+                // otherwise the stat it moves; shortened, then left out, when it doesn't fit.
+                ViewThatFits(in: .horizontal) {
+                    if let note = p.note, note.contains("→") || note.hasSuffix("!") { Text(note) }
+                    Text("\(p.stat) \(p.before) → \(p.after)")
+                    Text("\(p.before) → \(p.after)")
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .foregroundStyle(Theme.muted)
+            }
+            .font(.system(size: 10).monospacedDigit()).lineLimit(1)
+        }
     }
 }
 
@@ -146,45 +166,6 @@ struct UpgradeRow: View {
 @MainActor private func saved(_ e: GameEngine, _ spec: UpgradeSpec, _ cost: Big) -> Double {
     let have = spec.currency == .gems ? e.state.gems : e.state.pixels
     return (have / cost).doubleValue
-}
-
-/// Fixed bar at the bottom of the shop: what the purchase under the mouse
-/// (or the recommended one) actually changes.
-struct UpgradeDetail: View {
-    let model: AppModel
-    let id: UpgradeID
-
-    var body: some View {
-        let e = model.engine
-        let spec = UpgradeSpec.spec(id)
-        let p = e.preview(id, count: model.purchaseCount(id))
-        let best = e.bestBuy(in: spec.currency) == id
-        let unlocked = e.isUnlocked(id)
-        HStack(spacing: 5) {
-            if best {
-                Text("Best buy").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 5).padding(.vertical, 1.5)
-                    .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
-            }
-            Text(spec.name).font(.system(size: 10.5, weight: .bold))
-            if unlocked {
-                Text(p.note ?? "\(p.stat) \(p.before) → \(p.after)").foregroundStyle(Theme.muted)
-                    .lineLimit(1).truncationMode(.tail)
-                Spacer(minLength: 4)
-                Text("×2 at Lv \(p.milestoneLevel)").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.bronze)
-                    .help("Every 25 levels the effect doubles")
-            } else {
-                Text("unlocks at \(spec.unlockDepth) m").foregroundStyle(Theme.muted)
-                Spacer()
-            }
-        }
-        .font(.system(size: 10))
-        .lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Space.edge).frame(height: 26)
-        .background(Theme.bg)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
-    }
 }
 
 // MARK: - Contracts

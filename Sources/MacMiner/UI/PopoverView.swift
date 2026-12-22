@@ -22,13 +22,13 @@ struct PopoverView: View {
     var sceneImage: CGImage?
     @State private var tab: PopoverTab
 
-    /// Only for snapshots: the Village panel to open.
-    var villagePage: VillageView.Page?
+    /// The open Village building (nil: the overview).
+    @State private var villagePage: VillageView.Page?
 
     init(model: AppModel, staticScene: Bool = false, sceneImage: CGImage? = nil, initialTab: PopoverTab = .shop,
          villagePage: VillageView.Page? = nil) {
         self.model = model
-        self.villagePage = villagePage
+        _villagePage = State(initialValue: villagePage)
         self.staticScene = staticScene
         self.sceneImage = sceneImage
         _tab = State(initialValue: initialTab)
@@ -57,7 +57,7 @@ struct PopoverView: View {
                 switch tab {
                 case .shop: ShopView(model: model)
                 case .contracts: ContractsView(model: model)
-                case .stats: VillageView(model: model, initialPage: villagePage)
+                case .stats: VillageView(model: model, page: $villagePage)
                 case .options: OptionsView(model: model)
                 }
             }
@@ -77,7 +77,11 @@ struct PopoverView: View {
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(PopoverTab.allCases) { t in
-                Button { tab = t } label: {
+                Button {
+                    // A second click on Village goes back to the overview.
+                    if t == .stats && tab == .stats { villagePage = nil }
+                    tab = t
+                } label: {
                     VStack(spacing: 4) {
                         HStack(spacing: 4) {
                             Text(t.label)

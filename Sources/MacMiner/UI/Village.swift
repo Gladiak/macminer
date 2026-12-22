@@ -5,28 +5,64 @@ import MacMinerCore
 /// Buildings: Tavern, Forge, Expeditions, Guild Hall, Core Shards, Records (workbook §5b).
 struct VillageView: View {
     let model: AppModel
-    @State private var page: Page?
+    /// Owned by the popover, so the open building survives a tab switch and a second click
+    /// on the Village tab can bring the overview back.
+    @Binding var page: Page?
 
-    enum Page: String { case tavern, forge, expeditions, guildHall, shards, records }
-
-    init(model: AppModel, initialPage: Page? = nil) {
-        self.model = model
-        _page = State(initialValue: initialPage)
-    }
-
-    var body: some View {
-        switch page {
-        case .tavern: VillagePanel(title: "Tavern", back: back) { TavernView(model: model) }
-        case .forge: VillagePanel(title: "Forge", back: back) { ForgeView(model: model) }
-        case .expeditions: VillagePanel(title: "Expeditions", back: back) { ExpeditionsView(model: model) }
-        case .guildHall: VillagePanel(title: "Guild Hall", back: back) { GuildHallView(model: model) }
-        case .shards: VillagePanel(title: "Core Shards", back: back) { ShardTreeView(model: model) }
-        case .records: VillagePanel(title: "Records", back: back) { RecordsView(model: model) }
-        case nil: cards
+    enum Page: String, CaseIterable, Identifiable {
+        case tavern, forge, expeditions, guildHall, shards, records
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .tavern: "Tavern"
+            case .forge: "Forge"
+            case .expeditions: "Expeditions"
+            case .guildHall: "Guild Hall"
+            case .shards: "Core Shards"
+            case .records: "Records"
+            }
+        }
+        var art: VillageArt.Building {
+            switch self {
+            case .tavern: .tavern
+            case .forge: .forge
+            case .expeditions: .expeditions
+            case .guildHall: .guildHall
+            case .shards: .shards
+            case .records: .records
+            }
         }
     }
 
-    private func back() { page = nil }
+    var body: some View {
+        if let current = page {
+            VillagePanel(current: current, page: $page, waiting: waiting) {
+                switch current {
+                case .tavern: TavernView(model: model)
+                case .forge: ForgeView(model: model)
+                case .expeditions: ExpeditionsView(model: model)
+                case .guildHall: GuildHallView(model: model)
+                case .shards: ShardTreeView(model: model)
+                case .records: RecordsView(model: model)
+                }
+            }
+        } else {
+            cards
+        }
+    }
+
+    /// Whether a building has something for the player: the dot on its card and in the switcher.
+    private func waiting(_ p: Page) -> Bool {
+        let e = model.engine
+        switch p {
+        case .tavern: return e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }
+        case .forge: return e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false
+        case .expeditions: return e.isExpeditionBack || e.canStartExpedition
+        case .guildHall: return e.canRebirth
+        case .shards: return ShardNode.allCases.contains { e.canBuy($0) }
+        case .records: return false
+        }
+    }
 
     private var expeditionStatus: String {
         let e = model.engine
@@ -57,22 +93,22 @@ struct VillageView: View {
         let e = model.engine
         let s = e.state
         return VStack(spacing: 5) {
-            VillageCard(art: .tavern, title: "Tavern", status: tavernStatus, highlight: e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }) {
+            VillageCard(art: .tavern, title: "Tavern", status: tavernStatus, highlight: waiting(.tavern)) {
                 page = .tavern
             }
-            VillageCard(art: .forge, title: "Forge", status: forgeStatus, highlight: e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false) {
+            VillageCard(art: .forge, title: "Forge", status: forgeStatus, highlight: waiting(.forge)) {
                 page = .forge
             }
             VillageCard(art: .expeditions, title: "Expeditions", status: expeditionStatus,
-                        highlight: e.isExpeditionBack || e.canStartExpedition) { page = .expeditions }
+                        highlight: waiting(.expeditions)) { page = .expeditions }
             VillageCard(art: .guildHall, title: "Guild Hall",
                         status: e.canRebirth ? "Rebirth ready: +\(e.shardsOnOffer) Core Shards"
                                              : "Rebirth from \(Rebirth.minDepth) m · this run \(s.maxDepth) m",
-                        highlight: e.canRebirth) { page = .guildHall }
+                        highlight: waiting(.guildHall)) { page = .guildHall }
             VillageCard(art: .shards, title: "Core Shards",
                         status: s.lifetimeShards == 0 ? "Earned with your first Rebirth"
                                                       : "\(s.shards) to spend · +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems",
-                        highlight: ShardNode.allCases.contains { e.canBuy($0) }) { page = .shards }
+                        highlight: waiting(.shards)) { page = .shards }
             VillageCard(art: .records, title: "Records",
                         status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · stats and gems",
                         highlight: false) { page = .records }
@@ -136,29 +172,70 @@ private struct BuildingDiorama: View {
     }
 }
 
-/// A Village panel: title bar with the way back, then the building's content.
+/// A Village panel: the way back, the building's name and a switcher to jump to any other
+/// building without going back to the overview; then the building's content.
 private struct VillagePanel<Content: View>: View {
-    let title: String
-    let back: () -> Void
+    let current: VillageView.Page
+    @Binding var page: VillageView.Page?
+    let waiting: (VillageView.Page) -> Bool
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Button(action: back) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold))
-                        Text("Village")
-                    }
-                }
-                .buttonStyle(PlateButtonStyle(compact: true))
-                Text(title).font(.system(size: 13, weight: .bold)).padding(.leading, 4)
-                Spacer()
-            }
-            .padding(.horizontal, Space.edge).padding(.top, 8).padding(.bottom, 7)
+            header
+                .padding(.horizontal, Space.edge).padding(.top, 7).padding(.bottom, 6)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    private var backButton: some View {
+        Button { page = nil } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
+                Text("Village")
+            }
+            .font(.system(size: 11.5, weight: .semibold))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 12).frame(height: 28)
+            .foregroundStyle(Theme.text)
+            .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("[", modifiers: .command)
+        .help("Back to the Village (⌘[)")
+    }
+
+    /// A roomy back button and the title; mini buildings on the right jump straight to another one.
+    private var header: some View {
+        HStack(spacing: 8) {
+            backButton
+            Text(current.title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 2)
+            HStack(spacing: 2) {
+                ForEach(VillageView.Page.allCases) { p in jump(p, size: CGSize(width: 23, height: 26)) }
+            }
+        }
+    }
+
+    private func jump(_ p: VillageView.Page, size: CGSize) -> some View {
+        let on = p == current
+        return Button { page = p } label: {
+            PixelIcon(image: VillageArt.sprites[p.art]!, scale: 0.28)
+                .saturation(on ? 1 : 0.55).opacity(on ? 1 : 0.8)
+                .frame(width: size.width, height: size.height)
+                .background(on ? Theme.raised : Theme.bg, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(on ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.6)))
+                .overlay(alignment: .topTrailing) {
+                    if waiting(p) && !on { Circle().fill(Theme.bronze).frame(width: 6, height: 6).padding(3) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(p.title)
+        .accessibilityLabel(p.title)
     }
 }
 
