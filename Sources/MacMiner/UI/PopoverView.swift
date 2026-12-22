@@ -94,7 +94,7 @@ struct PopoverView: View {
                         }
                         Rectangle().fill(tab == t ? Theme.ember : .clear).frame(height: 2)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 9)
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
@@ -113,42 +113,37 @@ struct HUDView: View {
 
     var body: some View {
         let e = model.engine
-        HStack(alignment: .top, spacing: 0) {
-            stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixels", NumberFormat.short(e.state.pixels))
-            stat(icon: PixelIcon(image: Sprites.menuPick(RGBA(0xC9BFD8)), scale: 0.75), "Per second",
-                 e.isPaused ? "—" : NumberFormat.rate(e.pixelsPerSecond) + "/s")
-            stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.5), "Gems", NumberFormat.short(e.state.gems), color: Theme.gem)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Depth").font(Theme.label).foregroundStyle(Theme.muted)
-                Text("\(e.state.depth) m").font(Theme.numberFont)
-                Text(e.biome.name).font(.system(size: 9)).foregroundStyle(Theme.muted).lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .center, spacing: 0) {
+            // Pixels and their income together: the rate is a property of the currency, not a stat of its own.
+            stat(icon: PixelIcon(image: Sprites.nugget, scale: 1.6), "Pixels", NumberFormat.short(e.state.pixels),
+                 sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + "/s", subColor: Theme.green)
+            stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.6), "Gems", NumberFormat.short(e.state.gems), color: Theme.gem,
+                 sub: "gems", subColor: Theme.muted)
+            stat(icon: PixelIcon(image: Sprites.depthIcon, scale: 1.6), "Depth", "\(e.state.depth) m", sub: e.biome.name, subColor: Theme.muted)
             Button { model.togglePause() } label: {
-                Image(systemName: e.isPaused ? "play.fill" : "pause.fill")
-                    .font(.system(size: 11))
-                    .frame(width: 24, height: 24)
-                    .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+                Image(systemName: e.isPaused ? "play.fill" : "pause.fill").font(.system(size: 11))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PlateButtonStyle(compact: true))
             .help(e.isPaused ? "Resume digging" : "Pause")
             .accessibilityLabel(e.isPaused ? "Resume" : "Pause")
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
+        .padding(.horizontal, Space.edge).padding(.vertical, 9)
         .background(Theme.bg)
     }
 
-    private func stat(icon: some View, _ label: String, _ value: String, color: Color = Theme.text) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-                icon
-                Text(label).font(Theme.label).foregroundStyle(Theme.muted)
+    private func stat(icon: some View, _ label: String, _ value: String, color: Color = Theme.text,
+                      sub: String, subColor: Color) -> some View {
+        HStack(alignment: .center, spacing: 7) {
+            icon.frame(width: 16)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value).font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+                Text(sub).font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundStyle(subColor).lineLimit(1)
             }
-            Text(value).font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .help(label)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
     }
 }
 
@@ -228,9 +223,9 @@ struct SceneOverlay: View {
                 WelcomeBackView(report: r, elevator: e.level(.elevator)) { model.offlineReport = nil }
             } else if let r = model.recap {
                 VStack {
-                    Spacer()
                     RecapCard(model: model, recap: r)
-                        .padding(.horizontal, 30).padding(.bottom, 22)
+                        .padding(.horizontal, 24).padding(.top, 34)
+                    Spacer()
                 }
                 .transition(.opacity)
             }
@@ -297,7 +292,7 @@ struct RecapCard: View {
             }
             HStack(spacing: 10) {
                 if recap.meters > 0 { Label("+\(recap.meters) m", systemImage: "arrow.down").labelStyle(.titleAndIcon) }
-                HStack(spacing: 3) { PixelIcon(image: Sprites.pixelIcon, scale: 1.1); Text("+" + NumberFormat.short(recap.pixels)) }
+                HStack(spacing: 3) { PixelIcon(image: Sprites.nugget, scale: 1.1); Text("+" + NumberFormat.short(recap.pixels)) }
                 HStack(spacing: 3) { PixelIcon(image: Sprites.gemIcon, scale: 1.1); Text("+" + NumberFormat.short(recap.gems)).foregroundStyle(Theme.gem) }
             }
             .font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -337,7 +332,7 @@ struct WelcomeBackView: View {
                 Text("You were away for \(NumberFormat.duration(report.elapsed)). The crew dug through \(report.layers) layers.")
                     .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
                 HStack(spacing: 14) {
-                    HStack(spacing: 4) { PixelIcon(image: Sprites.pixelIcon, scale: 1.5); Text("+" + NumberFormat.short(report.pixels)) }
+                    HStack(spacing: 4) { PixelIcon(image: Sprites.nugget, scale: 1.5); Text("+" + NumberFormat.short(report.pixels)) }
                     HStack(spacing: 4) { PixelIcon(image: Sprites.gemIcon, scale: 1.5); Text("+" + NumberFormat.short(report.gems)).foregroundStyle(Theme.gem) }
                 }
                 .font(Theme.numberFont)

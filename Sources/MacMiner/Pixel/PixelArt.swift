@@ -244,7 +244,15 @@ enum Sprites {
 
     static let gemIconRows = ["..kkkkk..", ".kwCCCck.", "kCwCCCcck", ".kCCCcck.", "..kCcck..", "...kck...", "....k...."]
     @MainActor static let gemIcon = PixelImage(rows: gemIconRows, palette: Pal.base)
-    @MainActor static let pixelIcon = PixelImage(rows: ["kkkkkkk", "kTTkCCk", "kTTkCCk", "kkkkkkk", "kVVkOOk", "kVVkOOk", "kkkkkkk"], palette: Pal.base)
+
+    /// Pixels, the main currency: a gold nugget (9×8).
+    @MainActor static let nugget = PixelImage(rows: ["...kkkk..", "..kwTYYk.", ".kLTYYYyk", "kTYYYYyyk", "kYYYYyyak", "kyYYyyaak", ".kyyaaak.", "..kkkkk.."], palette: Pal.base)
+    /// Depth: an arrow pointing down (7×8).
+    @MainActor static let depthIcon = PixelImage(rows: ["kk...kk", "kNk.kNk", ".kNkNk.", "..kNk..", "kk.k.kk", "kNk.kNk", ".kNkNk.", "..kNk..", "...k..."], palette: Pal.base)
+    /// Tavern hires and the ale, 12×12 like the shop icons.
+    @MainActor static let hammerIcon = PixelImage(rows: ["............", ".kkkkkkkkk..", "kGGGGGGGGgk.", "kGwGGGGGGgk.", "kgggggggggk.", ".kkkkHhkkk..", "....kHhk....", "....kHhk....", "....kHhk....", "....kHhk....", "....kHhk....", ".....kk....."], palette: Pal.base)
+    @MainActor static let mapIcon = PixelImage(rows: ["............", "............", ".kkkkkkkkkk.", ".kNNmNNNmNk.", ".kUNmNNNmNk.", ".kUUmrNrmNk.", ".kNUmNrNmUk.", ".kNNmrNrmUk.", ".kNNmNNNmNk.", ".kkkkkkkkkk.", "............", "............"], palette: Pal.base.merging(["N": RGBA(0xEFE3C2), "m": RGBA(0xB8A47E)]) { $1 })
+    @MainActor static let mugIcon = PixelImage(rows: ["............", "..kkkkkkk...", ".kwwwNwwwk..", ".kNwwwwNwk..", ".kYTYYYYykkk", ".kYTYYYYyk.k", ".kYTYYYYyk.k", ".kYTYYYYykkk", ".kYTYYYYyk..", ".kyyyyyyyk..", "..kkkkkkk...", "............"], palette: Pal.base)
 
     /// 16×16 pickaxe for the menu bar (template image).
     static let menuPickRows = ["................", "......####......", "...##########...", ".#####.##.#####.", "###....##....###",

@@ -21,17 +21,18 @@ struct ShopView: View {
         let focus = hovered ?? e.bestBuy(in: .pixels) ?? .pickaxe
         VStack(spacing: 0) {
             HStack(spacing: 4) {
-                SpendBestButton(model: model)
+                // While the recap card is up it carries the same button: show it once.
+                if model.recap == nil { SpendBestButton(model: model) }
                 Spacer()
                 Segmented(options: BuyMode.allCases, selection: $model.buyMode, compact: true) { $0.label }
             }
             .font(.system(size: 10))
             .frame(height: 22)
-            .padding(.horizontal, 12).padding(.top, 3).padding(.bottom, 1)
+            .padding(.horizontal, Space.edge).padding(.top, 7).padding(.bottom, Space.gap + 1)
             // Rows share all the available height: no empty space under the list.
             // With few rows (early game) they get taller and also show the concrete effect.
             let roomy = visible.count <= 6
-            VStack(spacing: roomy ? 4 : 2) {
+            VStack(spacing: Space.gap) {
                 ForEach(visible, id: \.id) { spec in
                     UpgradeRow(model: model, spec: spec, focused: focus == spec.id, roomy: roomy)
                         .frame(maxHeight: .infinity)
@@ -40,7 +41,7 @@ struct ShopView: View {
                         }
                 }
             }
-            .padding(.horizontal, 8).padding(.bottom, 4)
+            .padding(.horizontal, Space.edge).padding(.bottom, 7)
             .frame(maxHeight: .infinity)
             UpgradeDetail(model: model, id: focus)
         }
@@ -88,11 +89,11 @@ struct UpgradeRow: View {
         let p = e.preview(spec.id, count: n)
         let best = unlocked && e.bestBuy(in: spec.currency) == spec.id
         let icon = Sprites.shopIcons[spec.id]!
-        let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.pixelIcon
+        let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.nugget
 
         HStack(spacing: 6) {
-            PixelIcon(image: icon, scale: (roomy ? 24 : 16.8) / CGFloat(icon.width))
-                .frame(width: roomy ? 30 : 22, height: roomy ? 30 : 22)
+            PixelIcon(image: icon, scale: (roomy ? 20 : 16.8) / CGFloat(icon.width))
+                .frame(width: roomy ? 26 : 22, height: roomy ? 26 : 22)
                 .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(best ? Theme.ember : Theme.line, lineWidth: best ? 1.5 : 1))
                 .opacity(unlocked ? 1 : 0.35)
@@ -100,10 +101,10 @@ struct UpgradeRow: View {
                 HStack(spacing: 0) {
                     HStack(spacing: 4) {
                         Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name)
-                            .font(.system(size: roomy ? 12 : 11, weight: .bold)).lineLimit(1)
-                        if unlocked { Text("\(level)").font(.system(size: roomy ? 10 : 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper) }
+                            .font(.system(size: roomy ? 11.5 : 11, weight: .bold)).lineLimit(1)
+                        if unlocked { LevelChip(text: "Lv \(level)") }
                     }
-                    .frame(width: 84, alignment: .leading)
+                    .frame(width: 96, alignment: .leading)
                     if unlocked {
                         HStack(spacing: 3) {
                             Text(p.before).foregroundStyle(Theme.muted)
@@ -113,7 +114,7 @@ struct UpgradeRow: View {
                                 Text("+\(NumberFormat.percent(g))").foregroundStyle(Theme.green).fontWeight(.semibold)
                             }
                         }
-                        .font(.system(size: roomy ? 11 : 10).monospacedDigit()).lineLimit(1)
+                        .font(.system(size: 10).monospacedDigit()).lineLimit(1)
                         .layoutPriority(-1)
                     } else {
                         Text("at \(spec.unlockDepth) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
@@ -126,43 +127,25 @@ struct UpgradeRow: View {
             }
             Spacer(minLength: 2)
             Button { model.buy(spec.id) } label: {
-                // The label never shrinks: the button grows and the middle column gives up width.
-                HStack(spacing: 3) {
-                    PixelIcon(image: coin, scale: 1.1)
-                    Text(NumberFormat.short(cost))
-                        .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                    if n > 1 {
-                        Text("×\(n)")
-                            .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
-                            .opacity(0.7)
-                    }
-                }
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 8)
-                .frame(minWidth: 72, minHeight: roomy ? 28 : 20)
-                .foregroundStyle(affordable ? Theme.onAccent : Theme.muted)
-                .background {
-                    if affordable {
-                        RoundedRectangle(cornerRadius: 6).fill(Theme.brassPlate)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.plateEdge, lineWidth: 1))
-                    } else {
-                        RoundedRectangle(cornerRadius: 6).fill(Theme.raised)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
-                    }
-                }
-                .contentShape(Rectangle())
+                PricePlate(icon: coin, text: NumberFormat.short(cost), suffix: n > 1 ? "×\(n)" : nil, affordable: affordable,
+                           progress: saved(e, spec, cost), height: roomy ? 28 : 22)
             }
             .buttonStyle(.plain)
             .disabled(!affordable)
             .opacity(unlocked ? 1 : 0.4)
             .accessibilityLabel("Buy \(spec.name) for \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gems" : "pixels")")
         }
-        .padding(.horizontal, 5).padding(.vertical, 1)
+        .padding(.leading, 5).padding(.trailing, 4).padding(.vertical, 2)
         .frame(maxHeight: .infinity)
         .background((focused ? Theme.raised : Theme.raised.opacity(0.45)), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(focused ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.5)))
     }
+}
+
+/// How much of the price is already saved, for the filling plate.
+@MainActor private func saved(_ e: GameEngine, _ spec: UpgradeSpec, _ cost: Big) -> Double {
+    let have = spec.currency == .gems ? e.state.gems : e.state.pixels
+    return (have / cost).doubleValue
 }
 
 /// Fixed bar at the bottom of the shop: what the purchase under the mouse
@@ -176,34 +159,29 @@ struct UpgradeDetail: View {
         let spec = UpgradeSpec.spec(id)
         let p = e.preview(id, count: model.purchaseCount(id))
         let best = e.bestBuy(in: spec.currency) == id
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) {
-                Text(spec.name).font(.system(size: 11, weight: .bold))
-                if e.isUnlocked(id) { Text("· \(p.stat)").font(.system(size: 10)).foregroundStyle(Theme.muted) }
-                if best {
-                    Text("Best buy!").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
-                }
-                Spacer()
-                if e.isUnlocked(id) {
-                    Text("Lv \(p.milestoneLevel): \(p.milestoneText)").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.bronze)
-                }
+        let unlocked = e.isUnlocked(id)
+        HStack(spacing: 5) {
+            if best {
+                Text("Best buy").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 5).padding(.vertical, 1.5)
+                    .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
             }
-            if e.isUnlocked(id) {
-                HStack(spacing: 4) {
-                    Text(p.note ?? "\(p.stat): \(p.before) → \(p.after)").foregroundStyle(Theme.text)
-                    if let g = p.gain, let u = p.gainUnit {
-                        Text("+\(NumberFormat.percent(g)) \(u)").foregroundStyle(Theme.green)
-                    }
-                }
-                .font(.system(size: 10)).lineLimit(1)
+            Text(spec.name).font(.system(size: 10.5, weight: .bold))
+            if unlocked {
+                Text(p.note ?? "\(p.stat) \(p.before) → \(p.after)").foregroundStyle(Theme.muted)
+                    .lineLimit(1).truncationMode(.tail)
+                Spacer(minLength: 4)
+                Text("×2 at Lv \(p.milestoneLevel)").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.bronze)
+                    .help("Every 25 levels the effect doubles")
             } else {
-                Text("Unlocks at \(spec.unlockDepth) m.").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                Text("unlocks at \(spec.unlockDepth) m").foregroundStyle(Theme.muted)
+                Spacer()
             }
         }
+        .font(.system(size: 10))
+        .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12).padding(.vertical, 5)
+        .padding(.horizontal, Space.edge).frame(height: 26)
         .background(Theme.bg)
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
@@ -217,7 +195,7 @@ struct ContractsView: View {
 
     var body: some View {
         let e = model.engine
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 Image(systemName: "scroll.fill").foregroundStyle(Theme.bronze)
                 Text("Guild Contracts").font(.system(size: 12, weight: .bold))
@@ -231,7 +209,7 @@ struct ContractsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(12)
+        .padding(Space.edge)
     }
 }
 
@@ -244,7 +222,7 @@ struct ContractRow: View {
         let c = contract
         let done = c.isComplete(e.state)
         HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
                     Text(c.title).font(.system(size: 12, weight: .semibold))
                     Text("· \(c.giver)").font(.system(size: 10)).foregroundStyle(Theme.muted)
@@ -261,27 +239,27 @@ struct ContractRow: View {
                     .font(.system(size: 10).monospacedDigit()).foregroundStyle(done ? Theme.brass : Theme.muted)
             }
             Button { model.claim(c.id) } label: {
-                VStack(spacing: 1) {
-                    Text(done ? "Claim" : "Reward").font(.system(size: 9, weight: .heavy))
+                VStack(spacing: 2) {
+                    Text(done ? "Claim" : "Reward").font(.system(size: 9, weight: .heavy)).foregroundStyle(done ? Theme.onAccent : Theme.muted)
                     HStack(spacing: 2) {
                         PixelIcon(image: Sprites.gemIcon, scale: 1.1)
                         Text("+\(c.rewardGems)").font(.system(size: 11, weight: .bold, design: .rounded))
-                        PixelIcon(image: Sprites.pixelIcon, scale: 1).padding(.leading, 2)
+                        PixelIcon(image: Sprites.nugget, scale: 1).padding(.leading, 2)
                         Text("+" + NumberFormat.short(e.pixelReward(c))).font(.system(size: 10, weight: .semibold, design: .rounded))
                     }
                 }
                 .fixedSize()
                 .padding(.horizontal, 8)
                 .frame(minWidth: 96, minHeight: 36)
-                .foregroundStyle(done ? Theme.onAccent : Theme.muted)
-                .background(RoundedRectangle(cornerRadius: 7).fill(done ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised)))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(done ? Theme.plateEdge : Theme.line))
+                .foregroundStyle(done ? Theme.onAccent : Theme.text)
+                .background(RoundedRectangle(cornerRadius: 7).fill(done ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Color.clear)))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(done ? Theme.plateEdge : Color.clear))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(!done)
         }
-        .padding(8)
+        .padding(.vertical, 10).padding(.horizontal, 12)
         .background(Theme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(done ? Theme.brass.opacity(0.8) : Theme.line.opacity(0.7)))
     }
@@ -320,20 +298,20 @@ struct OptionsView: View {
                     Button("Import…") { model.importSave() }
                     Button("Backups") { model.revealBackups() }
                     Spacer()
-                    Button("Start over…", role: .destructive) { model.resetGame() }
+                    Button("Start over…") { model.resetGame() }.buttonStyle(PlateButtonStyle(kind: .danger))
                 }
-                .controlSize(.small)
-                .padding(.vertical, 6)
+                .buttonStyle(PlateButtonStyle())
+                .padding(.top, 10)
+                Spacer(minLength: 0)
                 HStack {
                     Text("MacMiner \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                         .font(.system(size: 10)).foregroundStyle(Theme.muted)
                     Spacer()
-                    Button("Quit") { NSApp.terminate(nil) }.controlSize(.small)
+                    Button("Quit MacMiner") { NSApp.terminate(nil) }.buttonStyle(PlateButtonStyle(compact: true))
                 }
-                .padding(.top, 6)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 12).padding(.vertical, 4)
-            Spacer(minLength: 0)
+            .padding(.horizontal, Space.edge).padding(.vertical, 4)
         }
     }
 
@@ -346,7 +324,7 @@ struct OptionsView: View {
             Spacer()
             control()
         }
-        .padding(.vertical, 7)
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .padding(.vertical, 8)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1) }
     }
 }

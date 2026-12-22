@@ -116,3 +116,88 @@ struct Segmented<T: Hashable & Identifiable>: View {
         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
     }
 }
+
+/// One spacing scale for the whole popover.
+enum Space {
+    /// Margin between the panel edge and its content.
+    static let edge: CGFloat = 12
+    /// Gap between rows and between a toolbar and the list below it.
+    static let gap: CGFloat = 5
+    /// Padding inside a row: no button closer than this to the row's edge.
+    static let inset: CGFloat = 8
+}
+
+/// The three button looks: brass plate, outlined iron, red outline for destructive actions.
+struct PlateButtonStyle: ButtonStyle {
+    enum Kind { case primary, secondary, danger }
+    var kind: Kind = .secondary
+    var compact = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: compact ? 10.5 : 11, weight: .semibold))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, compact ? 9 : 11).frame(minHeight: compact ? 22 : 24)
+            .foregroundStyle(kind == .primary ? Theme.onAccent : kind == .danger ? Theme.red : Theme.text)
+            .background {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(kind == .primary ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.ironPlate))
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke(kind == .primary ? Theme.plateEdge : kind == .danger ? Theme.red.opacity(0.5) : Theme.line))
+            }
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(Rectangle())
+    }
+}
+
+/// "Lv 60": the level as a quiet chip, never in an alarm color.
+struct LevelChip: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.system(size: 9, weight: .semibold).monospacedDigit())
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, 4).padding(.vertical, 1)
+            .background(Theme.bg.opacity(0.8), in: RoundedRectangle(cornerRadius: 3))
+    }
+}
+
+/// A price on a plate. When it can't be afforded yet the plate fills up as savings grow,
+/// so the player sees how close the purchase is without reading numbers.
+struct PricePlate: View {
+    let icon: PixelImage
+    let text: String
+    var suffix: String? = nil
+    let affordable: Bool
+    /// 0...1, how much of the price is already saved (only when not affordable).
+    var progress: Double = 0
+    var height: CGFloat = 24
+
+    var body: some View {
+        HStack(spacing: 4) {
+            PixelIcon(image: icon, scale: 1.2)
+            Text(text).font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+            if let suffix { Text(suffix).font(.system(size: 9, weight: .semibold, design: .rounded)).opacity(0.7) }
+        }
+        .lineLimit(1).fixedSize()
+        .padding(.horizontal, 9)
+        .frame(minWidth: 70, minHeight: height)
+        .foregroundStyle(affordable ? Theme.onAccent : Theme.text.opacity(0.92))
+        .background {
+            if affordable {
+                RoundedRectangle(cornerRadius: 6).fill(Theme.brassPlate)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.plateEdge))
+            } else {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Theme.bg
+                        Theme.bronze.opacity(0.26).frame(width: g.size.width * min(1, max(0, progress)))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+            }
+        }
+        .contentShape(Rectangle())
+    }
+}

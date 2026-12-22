@@ -94,6 +94,8 @@ Before trying a build that touches saves, copy `save.json` into `backups/`.
 
 - The popover has **fixed width and height** and **no tab scrolls**. If content doesn't fit, compact it or move it to another tab; don't add a `ScrollView`.
 - Tabs: Shop, Contracts, Village, Settings. The Village shows one card per building (Tavern, Forge, Expeditions, Guild Hall, Core Shards, Records); a card opens its panel with a back arrow. Shop rows share the available height: with 6 upgrades or fewer they are tall and span two lines, with 7–8 they fit on a single line.
+- Spacing comes from `Space` in `Theme.swift` (12 pt panel edge, 5 pt between rows, 8 pt inset): no button touches its row's edge or the element next to it. Buttons use `PlateButtonStyle` (brass for the main action, iron for the others, red outline for destructive ones), prices use `PricePlate`, levels use `LevelChip`; don't use the stock macOS button look.
+- Icons are pixel art (`Sprites` in `Pixel/`): the Pixels currency is a gold nugget (`Sprites.nugget`). SF Symbols only for small UI glyphs (chevrons, close, pause).
 - Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
 - Colors only from `Theme`, which uses the [Catppuccin Mocha](https://catppuccin.com/palette/) palette: Crust/Mantle/Base backgrounds, Surface borders, pastel accents under the dwarven token names (brass = Yellow, bronze = Peach, copper = Maroon, ember = Flamingo, gem = Sky). No hex values in views. **No purple in the UI**: no Mauve or Lavender (the crystals in the scene are another matter).
 - Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.

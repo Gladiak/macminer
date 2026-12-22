@@ -77,7 +77,7 @@ struct VillageView: View {
                         status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · stats and gems",
                         highlight: false) { page = .records }
         }
-        .padding(8)
+        .padding(.horizontal, Space.edge).padding(.vertical, 8)
     }
 }
 
@@ -146,19 +146,16 @@ private struct VillagePanel<Content: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Button(action: back) {
-                    HStack(spacing: 3) {
-                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-                        Text("Village").font(.system(size: 11, weight: .semibold))
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left").font(.system(size: 9, weight: .bold))
+                        Text("Village")
                     }
-                    .foregroundStyle(Theme.bronze)
-                    .padding(.horizontal, 6).padding(.vertical, 3)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                Text(title).font(.system(size: 12, weight: .bold))
+                .buttonStyle(PlateButtonStyle(compact: true))
+                Text(title).font(.system(size: 13, weight: .bold)).padding(.leading, 4)
                 Spacer()
             }
-            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+            .padding(.horizontal, Space.edge).padding(.top, 8).padding(.bottom, 7)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -172,12 +169,12 @@ struct TavernView: View {
     let model: AppModel
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
             ForEach(Dwarf.crew) { d in DwarfRow(model: model, dwarf: d).frame(maxHeight: .infinity) }
             ForEach(Hire.allCases) { h in HireRow(model: model, hire: h).frame(maxHeight: .infinity) }
             AleBar(model: model).frame(maxHeight: .infinity)
         }
-        .padding(.horizontal, 8).padding(.bottom, 6)
+        .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 }
 
@@ -188,24 +185,17 @@ private struct PriceButton: View {
     /// Gem price instead of pixels.
     var gems = false
     let enabled: Bool
+    /// 0...1 of the price already saved, for the filling plate.
+    var progress: Double = 0
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 3) {
-                if pixels { PixelIcon(image: gems ? Sprites.gemIcon : Sprites.pixelIcon, scale: 1.1) }
-                Text(text).font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+            if pixels {
+                PricePlate(icon: gems ? Sprites.gemIcon : Sprites.nugget, text: text, affordable: enabled, progress: progress)
+            } else {
+                Text(text).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).frame(minWidth: 76, minHeight: 24)
             }
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 8)
-            .frame(minWidth: 72, minHeight: 24)
-            .foregroundStyle(enabled ? Theme.onAccent : Theme.muted)
-            .background {
-                RoundedRectangle(cornerRadius: 6).fill(enabled ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(enabled ? Theme.plateEdge : Theme.line))
-            }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
@@ -221,23 +211,23 @@ private struct TavernRow<Icon: View, Detail: View, Trailing: View>: View {
     @ViewBuilder let trailing: Trailing
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             icon
-                .frame(width: 28, height: 28)
+                .frame(width: 26, height: 26)
                 .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
                 .saturation(dimmed ? 0 : 1).opacity(dimmed ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(title).font(.system(size: 11, weight: .bold)).lineLimit(1)
-                    if let badge { Text(badge).font(.system(size: 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper) }
+                    if let badge { LevelChip(text: badge) }
                 }
                 detail.font(.system(size: 9.5)).lineLimit(1).minimumScaleFactor(0.85)
             }
             Spacer(minLength: 4)
             trailing
         }
-        .padding(.horizontal, 7)
+        .padding(.leading, 5).padding(.trailing, 4).padding(.vertical, 2)
         .frame(maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
@@ -255,7 +245,7 @@ private struct DwarfRow: View {
         let l = e.dwarfLevel(dwarf.id)
         let p = e.trainingPreview(dwarf)
         let ability = DwarfAbility.of(dwarf: dwarf.id)
-        TavernRow(title: dwarf.name, badge: joined ? "\(l)/\(Tavern.maxLevel(dwarf: dwarf.id))" : nil, dimmed: !joined) {
+        TavernRow(title: dwarf.name, badge: joined ? "Lv \(l)/\(Tavern.maxLevel(dwarf: dwarf.id))" : nil, dimmed: !joined) {
             PixelIcon(image: Sprites.dwarfFaces[dwarf.id], scale: 1)
         } detail: {
             if !joined {
@@ -273,7 +263,8 @@ private struct DwarfRow: View {
                 .monospacedDigit()
             }
         } trailing: {
-            PriceButton(text: maxed ? "Max" : NumberFormat.short(e.trainingCost(dwarf)), pixels: !maxed, enabled: e.canTrain(dwarf)) {
+            PriceButton(text: maxed ? "Max" : NumberFormat.short(e.trainingCost(dwarf)), pixels: !maxed, enabled: e.canTrain(dwarf),
+                        progress: (e.state.pixels / e.trainingCost(dwarf)).doubleValue) {
                 model.train(dwarf)
             }
             .opacity(joined ? 1 : 0.4)
@@ -291,19 +282,18 @@ private struct HireRow: View {
         let hired = e.isHired(hire)
         let reached = e.state.maxDepth >= hire.depth
         TavernRow(title: hire.name, badge: hire.role, dimmed: !hired && !reached) {
-            Image(systemName: hire == .smith ? "hammer.fill" : hire == .scout ? "map.fill" : "flame.fill")
-                .font(.system(size: 13)).foregroundStyle(Theme.bronze)
+            PixelIcon(image: hire == .smith ? Sprites.hammerIcon : hire == .scout ? Sprites.mapIcon : Sprites.shopIcons[.lantern]!, scale: 1.7)
         } detail: {
             Text(hire.effect).foregroundStyle(hired ? Theme.text.opacity(0.85) : Theme.muted)
         } trailing: {
             if hired {
                 Label("Hired", systemImage: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.green)
-                    .frame(minWidth: 72)
+                    .frame(minWidth: 76)
             } else if !reached {
                 Text("from \(hire.depth) m").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
-                    .frame(minWidth: 72)
+                    .frame(minWidth: 76)
             } else {
-                PriceButton(text: NumberFormat.short(hire.cost), enabled: e.canHire(hire)) { model.hire(hire) }
+                PriceButton(text: NumberFormat.short(hire.cost), enabled: e.canHire(hire), progress: (e.state.pixels / hire.cost).doubleValue) { model.hire(hire) }
                     .accessibilityLabel("Hire \(hire.name) for \(NumberFormat.short(hire.cost)) pixels")
             }
         }
@@ -317,7 +307,7 @@ private struct AleBar: View {
         let e = model.engine
         let s = e.state
         TavernRow(title: "Round of ale", badge: e.isAleActive ? "×2" : nil) {
-            Image(systemName: "mug.fill").font(.system(size: 13)).foregroundStyle(Theme.brass)
+            PixelIcon(image: Sprites.mugIcon, scale: 1.7)
         } detail: {
             if e.isAleActive {
                 Text("Pixels ×2 for \(NumberFormat.duration(s.aleRemaining)) more").foregroundStyle(Theme.brass)
@@ -329,9 +319,9 @@ private struct AleBar: View {
             if e.isAleActive || s.aleCooldown > 0 {
                 Text(e.isAleActive ? "Cheers!" : "in \(NumberFormat.duration(s.aleCooldown))")
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
-                    .frame(minWidth: 72)
+                    .frame(minWidth: 76)
             } else {
-                PriceButton(text: NumberFormat.short(e.aleCost), enabled: e.canDrinkAle) { model.drinkAle() }
+                PriceButton(text: NumberFormat.short(e.aleCost), enabled: e.canDrinkAle, progress: (e.state.pixels / e.aleCost).doubleValue) { model.drinkAle() }
                     .accessibilityLabel("Buy a round of ale for \(NumberFormat.short(e.aleCost)) pixels")
             }
         }
@@ -349,7 +339,7 @@ struct ForgeView: View {
         let e = model.engine
         if !e.isForgeOpen {
             VStack(spacing: 8) {
-                Image(systemName: "hammer.fill").font(.system(size: 26)).foregroundStyle(Theme.bronze.opacity(0.6))
+                PixelIcon(image: Sprites.hammerIcon, scale: 2.6).opacity(0.7)
                 Text("The Forge is cold").font(.system(size: 13, weight: .bold))
                 Text("Hire \(Hire.smith.name), the Smith, at the Tavern (from \(Hire.smith.depth) m). She inlays the gems you find in the pickaxe: every type gives its own bonus, and inlays are kept through the Rebirth.")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
@@ -363,7 +353,7 @@ struct ForgeView: View {
                 SocketInfo(model: model, socket: socket)
                 ForEach(GemType.allCases) { g in GemRow(model: model, gem: g, socket: socket).frame(maxHeight: .infinity) }
             }
-            .padding(.horizontal, 8).padding(.bottom, 6)
+            .padding(.horizontal, Space.edge).padding(.bottom, 8)
         }
     }
 
@@ -475,7 +465,7 @@ private struct GemRow: View {
                 HStack(spacing: 4) {
                     Text(gem.name).font(.system(size: 11, weight: .bold))
                     Text("\(found) found · \(e.inlaidGrades(gem))/\(e.supportedGrades(gem)) grades")
-                        .font(.system(size: 9).monospacedDigit()).foregroundStyle(Theme.copper)
+                        .font(.system(size: 9).monospacedDigit()).foregroundStyle(Theme.muted)
                 }
                 HStack(spacing: 3) {
                     Text(Forge.bonusText(gem) + " per grade").foregroundStyle(Theme.muted)
@@ -491,14 +481,14 @@ private struct GemRow: View {
             Spacer(minLength: 4)
             if missing > 0 {
                 Text("find \(missing) more").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
-                    .frame(minWidth: 72)
+                    .frame(minWidth: 76)
             } else {
                 PriceButton(text: "\(verb) \(NumberFormat.short(e.inlayCost(gem, socket: socket)))", gems: true,
                             enabled: e.canInlay(gem, socket: socket)) { model.inlay(gem, socket: socket) }
                     .accessibilityLabel("\(verb) \(gem.name) in socket \(socket + 1) for \(NumberFormat.short(e.inlayCost(gem, socket: socket))) gems")
             }
         }
-        .padding(.horizontal, 7)
+        .padding(.leading, 6).padding(.trailing, 4)
         .frame(maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
@@ -515,7 +505,7 @@ struct ExpeditionsView: View {
         let e = model.engine
         if !e.isExpeditionOpen {
             VStack(spacing: 8) {
-                Image(systemName: "map.fill").font(.system(size: 26)).foregroundStyle(Theme.bronze.opacity(0.6))
+                PixelIcon(image: Sprites.mapIcon, scale: 2.6).opacity(0.7)
                 Text("No one to lead the way").font(.system(size: 13, weight: .bold))
                 Text("Hire \(Hire.scout.name), the Scout, at the Tavern (from \(Hire.scout.depth) m). She goes away for 1 to 8 hours, even with your Mac off, and comes back with rare gems for the Forge.")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
@@ -534,7 +524,7 @@ struct ExpeditionsView: View {
                 }
                 CollectionStrip(model: model)
             }
-            .padding(.horizontal, 8).padding(.bottom, 6)
+            .padding(.horizontal, Space.edge).padding(.bottom, 8)
         }
     }
 }
@@ -565,7 +555,10 @@ private struct ExpeditionStatus: View {
         let e = model.engine
         let back = e.isExpeditionBack
         VStack(spacing: 10) {
-            Image(systemName: back ? "shippingbox.fill" : "map.fill").font(.system(size: 28)).foregroundStyle(Theme.bronze)
+            Group {
+                if back { Image(systemName: "shippingbox.fill").font(.system(size: 28)).foregroundStyle(Theme.bronze) }
+                else { PixelIcon(image: Sprites.mapIcon, scale: 2.8) }
+            }
             Text(back ? "Maggra is back from the \(expedition.name)!" : "Maggra is on the \(expedition.name)")
                 .font(.system(size: 13, weight: .bold))
             if back {
@@ -664,7 +657,7 @@ struct GuildHallView: View {
             .buttonStyle(.plain)
             .disabled(!e.canRebirth)
         }
-        .padding(.horizontal, 12).padding(.bottom, 10)
+        .padding(.horizontal, Space.edge).padding(.bottom, 10)
     }
 
     private func list(_ title: String, _ items: [String]) -> some View {
@@ -711,7 +704,7 @@ struct ShardTreeView: View {
                     .frame(maxHeight: .infinity)
             }
         }
-        .padding(.horizontal, 8).padding(.bottom, 6)
+        .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 }
 
@@ -728,8 +721,7 @@ private struct ShardRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 4) {
                     Text(node.name).font(.system(size: 11, weight: .bold))
-                    Text(node.maxLevel.map { "\(l)/\($0)" } ?? "\(l)")
-                        .font(.system(size: 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper)
+                    LevelChip(text: node.maxLevel.map { "Lv \(l)/\($0)" } ?? "Lv \(l)")
                 }
                 Text(maxed ? node.effect(level: l) : "\(node.effect(level: l)) → \(node.effect(level: l + 1))")
                     .font(.system(size: 9)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.85)
@@ -754,7 +746,7 @@ private struct ShardRow: View {
             .disabled(!can)
             .accessibilityLabel(maxed ? "\(node.name), maxed" : "Buy \(node.name) for \(node.cost(level: l)) Core Shards")
         }
-        .padding(.horizontal, 7)
+        .padding(.leading, 6).padding(.trailing, 4)
         .frame(maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
@@ -807,7 +799,7 @@ struct RecordsView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 12).padding(.bottom, 6)
+        .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 
     private func pair(_ k1: String, _ v1: String, _ k2: String, _ v2: String) -> some View {
