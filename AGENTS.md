@@ -98,7 +98,9 @@ When you add a field to `GameState`:
 3. If the meaning of the data changes, bump `SaveFile.currentVersion` and add a migration: migrations run after the checksum check.
 4. Add a test to the `Saves` suite that loads a file from the previous version.
 
-Before trying a build that touches saves, copy `save.json` into `backups/`.
+**Development builds have their own game.** Only the packaged `.app` opens `MacMiner/`. A bare executable (Xcode, `swift run`, `.build/debug/MacMiner`) uses `~/Library/Application Support/MacMiner Dev/`, which starts as a copy of the real save. Delete that folder to start again from the current one. Settings shows "MacMiner dev" at the bottom.
+
+`build/MacMiner.app` is the real app: before opening one that touches saves, copy `save.json` into `backups/`.
 
 ## Interface
 

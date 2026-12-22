@@ -128,9 +128,20 @@ public struct SaveStore: Sendable {
 
     public init(directory: URL) { self.directory = directory }
 
-    public static var defaultDirectory: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("MacMiner", isDirectory: true)
+    /// The player's game, or a separate one for development builds (Xcode, `swift run`, dev tools), so that trying
+    /// something never touches the real save. The development game starts as a copy of the real one, which is only read.
+    public static func standard(
+        development: Bool, base: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    ) -> SaveStore {
+        let real = SaveStore(directory: base.appendingPathComponent("MacMiner", isDirectory: true))
+        guard development else { return real }
+        let dev = SaveStore(directory: base.appendingPathComponent("MacMiner Dev", isDirectory: true))
+        let fm = FileManager.default
+        if !fm.fileExists(atPath: dev.saveURL.path), fm.fileExists(atPath: real.saveURL.path) {
+            try? fm.createDirectory(at: dev.directory, withIntermediateDirectories: true)
+            try? fm.copyItem(at: real.saveURL, to: dev.saveURL)
+        }
+        return dev
     }
 
     public var saveURL: URL { directory.appendingPathComponent("save.json") }

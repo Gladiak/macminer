@@ -148,7 +148,10 @@ final class AppModel {
     @ObservationIgnored private var lastNotification = Date.distantPast
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
-    init(store: SaveStore = SaveStore(directory: SaveStore.defaultDirectory)) {
+    /// Only the packaged app plays the real game: a bare executable is a development build.
+    static var isDevelopment: Bool { Bundle.main.bundleURL.pathExtension != "app" }
+
+    init(store: SaveStore = .standard(development: AppModel.isDevelopment)) {
         self.store = store
         barStats = BarStat.saved(in: .standard)
         quality = GraphicsQuality(rawValue: UserDefaults.standard.string(forKey: "quality") ?? "") ?? .high
@@ -469,7 +472,7 @@ final class AppModel {
             Saved on \(df.string(from: file.savedAt)).
 
             Your current game will be replaced. A backup copy is saved in \
-            Application Support/MacMiner/backups.
+            Application Support/\(store.directory.lastPathComponent)/backups.
             """
             let a = NSAlert()
             a.messageText = "Import this save?"
@@ -497,7 +500,7 @@ final class AppModel {
         NSApp.activate()
         let a = NSAlert()
         a.messageText = "Start over from scratch?"
-        a.informativeText = "Depth, gems and upgrades will be reset. A backup copy is saved in Application Support/MacMiner/backups."
+        a.informativeText = "Depth, gems and upgrades will be reset. A backup copy is saved in Application Support/\(store.directory.lastPathComponent)/backups."
         a.alertStyle = .warning
         a.addButton(withTitle: "Start over")
         a.addButton(withTitle: "Cancel")

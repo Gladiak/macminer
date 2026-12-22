@@ -371,6 +371,29 @@ struct SaveTests {
         #expect(throws: SaveError.newerVersion(99)) { try SaveCodec.decode(Data(future.utf8)).get() }
     }
 
+    /// Development builds play a copy: they read the real save once and never write it.
+    @Test func developmentBuildsHaveTheirOwnGame() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("macminer-stores-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: base) }
+        #expect(SaveStore.standard(development: true, base: base).load() == nil, "no real game yet")
+
+        let real = SaveStore.standard(development: false, base: base)
+        var s = GameState(seed: 91)
+        s.depth = 40; s.maxDepth = 40
+        try real.save(s)
+        let before = try Data(contentsOf: real.saveURL)
+
+        let dev = SaveStore.standard(development: true, base: base)
+        #expect(dev.directory != real.directory)
+        #expect(try dev.load()?.get().depth == 40, "starts from the real game")
+        s.depth = 7
+        try dev.save(s)
+        try dev.backup(s, reason: "test")
+        #expect(try Data(contentsOf: real.saveURL) == before)
+        #expect(!FileManager.default.fileExists(atPath: real.backupDirectory.path))
+        #expect(try SaveStore.standard(development: true, base: base).load()?.get().depth == 7, "copied only once")
+    }
+
     @Test func storeWritesAndBacksUp() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let store = SaveStore(directory: dir)

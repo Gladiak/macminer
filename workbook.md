@@ -542,6 +542,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Guardians every 100 m and ten relics (idea B of §5c); relics derived from the deepest point, so old saves receive those already passed; the crew's names left Records to make room for the shelf (they are in the Tavern) | ✅ user request; design by Claude |
 | 2026-12-22 | Scene watchdog: after a long idle the scene sometimes stayed still while the game went on. Cause not reproduced (likely SpriteKit not resuming its display link); the app now restarts the view when the popover appears and whenever frames stop for 0.8 s | ✅ user report; fix by Claude |
 | 2026-12-22 | Release **1.1.0**, not 1.0.1: it adds features, and its saves (v8) do not open in 1.0.0 | ✅ user request |
+| 2026-12-22 | Development builds play their own game in `MacMiner Dev`, copied once from the real one: two instances were writing the same save | ✅ user request |
 
 ## 11. Notes
 
