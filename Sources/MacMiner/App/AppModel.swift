@@ -173,7 +173,7 @@ final class AppModel {
         case let .unlocked(id):
             showToast(.unlock, "Unlocked: \(UpgradeSpec.spec(id).name)!")
         case let .biomeEntered(b):
-            showToast(.biome, "New layer: \(b.name)")
+            showToast(.biome, "Entering \(b.name)")
         case .veinStarted:
             showToast(.vein, "Gem vein! Chance ×\(Int(Balance.veinChanceMultiplier))")
         case let .dwarfJoined(d):

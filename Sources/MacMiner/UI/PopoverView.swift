@@ -157,6 +157,13 @@ struct SceneContainer: NSViewRepresentable {
 struct SceneOverlay: View {
     let model: AppModel
 
+    /// The next biome, when it is at most 25 m below: announced above the layer bar.
+    private func upcomingBiome(_ e: GameEngine) -> (biome: Biome, meters: Int)? {
+        guard let end = e.biome.endDepth else { return nil }
+        let meters = end - e.state.depth
+        return meters > 0 && meters <= 25 ? (Biome.at(depth: end), meters) : nil
+    }
+
     var body: some View {
         let e = model.engine
         ZStack {
@@ -179,6 +186,15 @@ struct SceneOverlay: View {
                         .id(t.id)
                 }
                 Spacer()
+                if let next = upcomingBiome(e) {
+                    Label("\(next.biome.name) in \(next.meters) m", systemImage: "arrow.down")
+                        .font(.system(size: 8, weight: .medium))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .foregroundStyle(Theme.text.opacity(0.75))
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .padding(.bottom, 3)
+                        .transition(.opacity)
+                }
                 HPBar(progress: e.layerProgress)
                     .padding(.horizontal, 110).padding(.bottom, 8)
             }
@@ -247,7 +263,7 @@ struct WelcomeBackView: View {
         ZStack {
             Color.black.opacity(0.55)
             VStack(spacing: 8) {
-                PixelIcon(image: Sprites.dwarfFaces[0], scale: 3)
+                PixelIcon(image: Sprites.dwarfFaces[0], scale: 1.5)
                 Text("Welcome back!").font(.system(size: 16, weight: .bold, design: .rounded))
                 Text("You were away for \(NumberFormat.duration(report.elapsed)). The crew dug through \(report.layers) layers.")
                     .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)

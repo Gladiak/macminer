@@ -256,20 +256,22 @@ Gem types finally matter: the Smith inlays gems in the pickaxe, and every type g
 
 ## 6b. The dwarf crew
 
-The miners are **fantasy-style dwarves**: horned helmet with a lamp, bushy beard, stocky build. Each one has their own name, role, colors (beard, tunic, helmet) and one-liners. Original names, not taken from existing works.
+Each dwarf has a distinct build, beard, helmet and digging rhythm. The portraits in the popover use the same face artwork as the miners in the scene.
 
 | Dwarf              | Role                               | Arrives with  | Look                                      |
 | ------------------ | ---------------------------------- | ------------- | ----------------------------------------- |
 | Brunilda Ironbeard | Dig Boss (main character)          | start         | Red beard, green tunic                    |
 | Durgo Darkhammer   | Rockbreaker                        | Crew Lv 1     | Black beard, blue tunic, dark helmet      |
-| Ilsa Goldeye       | Gem Seeker                         | Crew Lv 4     | Blond beard, purple tunic                 |
+| Ilsa Goldeye       | Gem Seeker                         | Crew Lv 4     | Blond beard, teal tunic                   |
 | Bofrik Whitestone  | Veteran                            | Crew Lv 10    | White beard, red tunic, brass helmet      |
 
 Ideas for later: passive abilities per dwarf (for example Ilsa +gems), skins, new dwarves at higher levels.
 
 ## 7. HD-2D art direction
 
-Crisp pixel art (12–16 px tiles, 10×12 sprites) inside a scene with "diorama" depth and light. Render layers, from the back:
+The 368×244 scene uses 24×24 tiles. Each dwarf stands about one block tall. Two texture pixels fit in one world pixel on the 184×122 effects grid. SpriteKit reuses terrain nodes and caches animation frames for the current pickaxe tier. Each biome has its own backdrop, ledges and props. Gems follow the engine’s predictions.
+
+The layers render in this order.
 
 1. **Background** in parallax (0.55×), blurred and darkened
 2. **Blocks and characters** in crisp pixel art, _nearest_ filter; procedural cracks and pixel-art shards
@@ -282,7 +284,7 @@ Crisp pixel art (12–16 px tiles, 10×12 sprites) inside a scene with "diorama"
 
 "Dwarven" UI: soft black and gunmetal gray backgrounds, iron borders, hammered brass buttons, copper levels, ember orange accents. No purple (user request). Pixel font in the scene, SF Pro in the popover.
 App icon: a dwarf with a raised pickaxe in front of a floating gem, in 48×48 pixel art composited at 1024 px with lights, blurred background, rays and bokeh (`App/AppIcon.swift`).
-Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), **Saver** (flat pixels, 15 fps).
+Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** (no tilt-shift, blur, dust or foreground, 15 fps).
 
 ## 8. Technical architecture
 
@@ -366,6 +368,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), *
 | 2026-12-22 | Whole project translated to English: app UI, code comments, tests, docs             | ✅ user request    |
 | 2026-12-22 | Expansion order: Rebirth → Tavern → Forge, in a Village tab (draft in §5b)        | ✅ user request |
 | 2026-12-22 | Village answers: "Rebirth" + "Core Shards" from 500 m; Tavern levels reset; Round of ale kept; Village replaces Crew; new dwarves as proposed; Forge swap refunds half | ✅ user answer |
+| 2026-12-22 | Adopt the approved RPG pixel art for all four dwarves, portraits, blocks and five biomes. Keep miners about one tile tall so the crew and upcoming gems stay visible. Animate full-body strikes independently of damage to preserve pacing. Group rapid reward popups on the side wall to keep the crew visible. | ✅ user request |
 
 ## 11. Notes
 
@@ -373,6 +376,6 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), *
 - Gems visible in advance in the blocks below the miner are the main source of "just one more minute". Keep them.
 - The Lantern ties balance and graphics together (more levels, more light): look for other upgrades with a visual effect (Pickaxe → material, Miners → helpers).
 - In the preview the numbers are sped up to show gems, unlocks and biome changes within a few seconds. In the real app the first layer takes ~10 s: the slow start is deliberate.
-- The hit animation is separate from the damage, which is continuous, and runs at most at 3 swings/s, even with very high DPS.
+- Damage remains continuous. In a base cycle of 6.4 seconds, Brunilda strikes five times, Durgo four, Ilsa eight in pairs and Bofrik three. Crew upgrades speed up the cycle by up to 24% so the poses stay readable at high DPS.
 - Gems in blocks are deterministic (hash of the seed), so the scene shows them before the block breaks.
 - Possible next steps: "Rebirth from the Core" prestige at 1000 m, milestones, notarization.

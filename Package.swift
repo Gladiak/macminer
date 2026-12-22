@@ -8,10 +8,11 @@ let package = Package(
         .executable(name: "MacMiner", targets: ["MacMiner"]),
     ],
     targets: [
-        // Logica di gioco pura (nessuna dipendenza da AppKit/SpriteKit): testabile.
+        // Pure game logic with no dependency on the macOS UI frameworks.
         .target(name: "MacMinerCore"),
-        // App menu bar: AppKit + SwiftUI + SpriteKit.
+        // Native menu bar app.
         .executableTarget(name: "MacMiner", dependencies: ["MacMinerCore"]),
         .testTarget(name: "MacMinerCoreTests", dependencies: ["MacMinerCore"]),
+        .testTarget(name: "MacMinerArtTests", dependencies: ["MacMiner", "MacMinerCore"]),
     ]
 )

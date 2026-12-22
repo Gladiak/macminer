@@ -67,10 +67,11 @@ struct UpgradeRow: View {
         let affordable = e.canAfford(spec.id, count: n)
         let p = e.preview(spec.id, count: n)
         let best = unlocked && e.bestBuy(in: spec.currency) == spec.id
+        let icon = Sprites.shopIcons[spec.id]!
         let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.pixelIcon
 
         HStack(spacing: 6) {
-            PixelIcon(image: Sprites.shopIcons[spec.id]!, scale: roomy ? 2 : 1.4)
+            PixelIcon(image: icon, scale: (roomy ? 24 : 16.8) / CGFloat(icon.width))
                 .frame(width: roomy ? 30 : 22, height: roomy ? 30 : 22)
                 .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(best ? Theme.ember : Theme.line, lineWidth: best ? 1.5 : 1))
@@ -291,7 +292,7 @@ struct StatsView: View {
                     ForEach(Dwarf.crew) { d in
                         let on = model.engine.level(.squad) >= d.joinsAtSquadLevel
                         HStack(spacing: 6) {
-                            PixelIcon(image: Sprites.dwarfFaces[d.id], scale: 2)
+                            PixelIcon(image: Sprites.dwarfFaces[d.id], scale: 1)
                                 .saturation(on ? 1 : 0).opacity(on ? 1 : 0.4)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(d.name).font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)

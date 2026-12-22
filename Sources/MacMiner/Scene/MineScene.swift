@@ -2,15 +2,14 @@ import AppKit
 import SpriteKit
 import MacMinerCore
 
-/// The HD-2D mine: low-res pixel art (184×122) drawn in software on three layers
-/// (background, scene, foreground), plus soft lights, glows, blur and dust on top.
+/// The effects grid is 184×122. Terrain and crew use 368×244 textures
+/// without changing camera coordinates, hit testing or popover size.
 @MainActor
 final class MineScene: SKScene {
     // Scene grid, in art pixels.
     static let T = 12, W = 184, H = 122
     static let OX = Int((Double(W) / 2 - Double(7 * T + 6)).rounded())
     static let shaft = [6, 7, 8]
-    static let halfWidths = [0, 1, 1, 2, 3, 5]
     static let pixelScale: CGFloat = 2
     static let sceneSize = CGSize(width: CGFloat(W) * pixelScale, height: CGFloat(H) * pixelScale)
     /// Light map resolution (half the art: the linear filter smooths them).
@@ -20,7 +19,7 @@ final class MineScene: SKScene {
     var quality: GraphicsQuality = .high { didSet { applyQuality() } }
 
     // Software layers
-    private var bg = PixelCanvas(width: W, height: H)
+    private let layers = MineLayers()
     private var mid = PixelCanvas(width: W, height: H)
     private var fg = PixelCanvas(width: W, height: H)
     private var lightBytes = [UInt8](repeating: 255, count: LW * LH * 4)
@@ -28,7 +27,6 @@ final class MineScene: SKScene {
     private var lightProd = [Float](repeating: 1, count: LW * LH)
     private var glowAcc = [Float](repeating: 0, count: LW * LH * 3)
 
-    private let bgTex = SKMutableTexture(size: CGSize(width: W, height: H))
     private let midTex = SKMutableTexture(size: CGSize(width: W, height: H))
     private let fgTex = SKMutableTexture(size: CGSize(width: W, height: H))
     private let lightTex = SKMutableTexture(size: CGSize(width: LW, height: LH))
@@ -46,7 +44,6 @@ final class MineScene: SKScene {
     private var vignetteSprite: SKSpriteNode!
     private let overlay = SKNode()
     private let depthTag = SKSpriteNode()
-    private let biomeTag = SKSpriteNode()
     private var dustNodes: [SKSpriteNode] = []
 
     // Visual state
@@ -58,7 +55,7 @@ final class MineScene: SKScene {
     private var camY: Double = 0
     private var minerY: Double = 0
     private var minerVY: Double = 0
-    private var swing: Double = 0
+    private var crewSequence: Double = 0
     private var particles: [Particle] = []
     private var chunks: [Chunk] = []
     private var lights: [Light] = []
@@ -71,11 +68,17 @@ final class MineScene: SKScene {
     private var clock: Double = 0
     private var crackCache: [Int: [(Int, Int)]] = [:]
     private var lastSay: Double = -10
+    private struct Rewards {
+        var pixels = Big.zero
+        var gems = Big.zero
+        var best: GemType?
+        var layers = 0
+    }
+    private var pending = Rewards()
     private var lastFloat: Double = -10
     private var dwarfSpots: [Int: CGPoint] = [:]
     private var engineListener: UUID?
     private var shownDepthTag = ""
-    private var shownBiomeTag = ""
     private var useTilt = true, useBlur = true, useDust = true, useFg = true
 
     init(engine: GameEngine) {
@@ -106,8 +109,8 @@ final class MineScene: SKScene {
         addChild(tilt)
         tilt.addChild(world)
 
-        bgBlur.addChild(sprite(bgTex))
-        bgBlur.filter = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 1.6])
+        layers.attach(to: world, background: bgBlur)
+        bgBlur.filter = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.75])
         bgBlur.shouldEnableEffects = true
         bgBlur.zPosition = 0
         world.addChild(bgBlur)
@@ -152,20 +155,29 @@ final class MineScene: SKScene {
         gradeSprite = SKSpriteNode(texture: EffectTextures.grade, size: Self.sceneSize)
         gradeSprite.anchorPoint = .zero
         gradeSprite.blendMode = .multiplyX2
+        gradeSprite.alpha = 0.35
         gradeSprite.zPosition = 6
         addChild(gradeSprite)
 
+        // A soft warm brightness gain, strongest in the middle and fading out towards the edges.
+        // It multiplies the colors (`.multiplyX2`, 50% gray = unchanged) instead of adding light,
+        // so blacks stay black and the pixel art keeps its contrast and saturation.
+        let lift = SKSpriteNode(texture: EffectTextures.centerGain(size: Self.sceneSize), size: Self.sceneSize)
+        lift.anchorPoint = .zero
+        lift.blendMode = .multiplyX2
+        lift.zPosition = 6.5
+        addChild(lift)
+
         vignetteSprite = SKSpriteNode(texture: EffectTextures.vignette(size: Self.sceneSize), size: Self.sceneSize)
         vignetteSprite.anchorPoint = .zero
+        vignetteSprite.alpha = 0.24
         vignetteSprite.zPosition = 7
         addChild(vignetteSprite)
 
         overlay.zPosition = 10
         addChild(overlay)
         depthTag.anchorPoint = CGPoint(x: 1, y: 0.5)
-        biomeTag.anchorPoint = CGPoint(x: 0, y: 0)
         overlay.addChild(depthTag)
-        overlay.addChild(biomeTag)
     }
 
     private func applyQuality() {
@@ -176,6 +188,8 @@ final class MineScene: SKScene {
         }
         if useTilt {
             let f = TiltShiftFilter()
+            f.radius = 1.25
+            f.band = 0.16
             tilt.filter = f
             tilt.shouldEnableEffects = true
         } else {
@@ -185,6 +199,7 @@ final class MineScene: SKScene {
         bgBlur.shouldEnableEffects = useBlur
         fgBlur.shouldEnableEffects = useBlur
         fgBlur.isHidden = !useFg
+        fgBlur.alpha = 0.38
         for n in dustNodes { n.isHidden = !useDust }
         view?.preferredFramesPerSecond = quality.framesPerSecond
     }
@@ -204,11 +219,13 @@ final class MineScene: SKScene {
     /// Snaps camera and dwarf back to the current layer (after import, offline, reopening).
     func snapCamera() {
         let d = engine.state.depth
-        camY = Double((d - 6) * Self.T + 2)
+        camY = Double(d * Self.T - MineArt.floor)
         minerY = Double(d * Self.T - 12)
         minerVY = 0
         particles.removeAll()
         chunks.removeAll()
+        pending = Rewards()
+        lastFloat = -10
         lastTime = 0
     }
 
@@ -220,15 +237,6 @@ final class MineScene: SKScene {
     }
 
     private func h(_ a: Int, _ b: Int, _ s: Int) -> Double { Tiles.h(a, b, s) }
-
-    private func isOpen(_ r: Int, _ c: Int) -> Bool {
-        let d = engine.state.depth
-        if r < 0 { return true }
-        if r >= d { return false }
-        let k = d - r
-        let hw = k < Self.halfWidths.count ? Self.halfWidths[k] : 9
-        return abs(c - 7) <= hw
-    }
 
     private func biome(_ r: Int) -> Biome { Biome.at(depth: max(0, r)) }
 
@@ -245,20 +253,16 @@ final class MineScene: SKScene {
             burst(cx, Double(depth * T + 6), particles.count > 200 ? 6 : 22, Array(pal[1...]), 1.4)
             burst(cx, Double(depth * T + 4), 10, [RGBA(r: 200, g: 190, b: 210, a: 150), RGBA(r: 160, g: 150, b: 170, a: 120)], 0.5)
             shake = max(shake, 1.6)
-            if clock - lastFloat > 0.3 {
-                lastFloat = clock
-                floatText("+" + NumberFormat.short(pixels), color: RGBA(0xFFF3D6), at: cx, Double(depth * T - 16))
-            }
-            if !finds.isEmpty {
-                var total = Big.zero
-                for f in finds {
-                    total += f.value
-                    let (m, d) = Pal.gem(f.type)
-                    burst(Double(Self.OX + (6 + f.column) * T + 6), Double(depth * T + 6), 14, [m, RGBA(0xFFFFFF), d], 1.2)
+            pending.layers += 1
+            pending.pixels += pixels
+            for find in finds {
+                pending.gems += find.value
+                if pending.best.map({ $0.rawValue < find.type.rawValue }) ?? true {
+                    pending.best = find.type
                 }
-                let best = finds.max { $0.type.rawValue < $1.type.rawValue }!.type
-                floatText("+" + NumberFormat.short(total) + " $", color: Pal.gem(best).main, at: cx, Double(depth * T - 30), gem: best)
-                dwarfSay()
+                let (main, dark) = Pal.gem(find.type)
+                let x = Double(Self.OX + (Self.shaft[0] + find.column) * T + 6)
+                burst(x, Double(depth * T + 6), 14, [main, RGBA(0xFFFFFF), dark], 1.2)
             }
         case let .bulkLayers(count, _, _):
             burst(cx, Double(engine.state.depth * T), 40, [RGBA(0xFFD36B), RGBA(0xFFFFFF), RGBA(0xB9C2CF)], 2)
@@ -303,7 +307,11 @@ final class MineScene: SKScene {
 
     /// Each block shatters into 9 4×4 chunks that fly off and fall back.
     private func shatter(_ r: Int, _ c: Int) {
-        let img = Tiles.tile(biome(r), variant: Int(h(r, c, 1) * 4))
+        let slab = MineArt.slab(biome(r), variant: Int(h(r, c, 1) * 16), surface: true)
+        var img = PixelImage(width: Self.T, height: Self.T)
+        for y in 0..<Self.T {
+            for x in 0..<Self.T { img[x, y] = slab[x * 2, y * 2] }
+        }
         let T = Self.T
         for i in 0..<3 {
             for j in 0..<3 {
@@ -335,6 +343,22 @@ final class MineScene: SKScene {
         }
         crackCache[key] = pts
         return pts
+    }
+
+    /// Group rapid breaks on the side wall so overlapping payouts never hide the crew.
+    private func showRewards() {
+        let elapsed = clock - lastFloat
+        guard pending.layers > 0, elapsed >= 0.95 else { return }
+        let rapid = pending.layers > 1 || elapsed < 1.2
+        let x = rapid ? 31.0 : Double(Self.W / 2)
+        let y = rapid ? camY + 79 : Double(engine.state.depth * Self.T - Self.T - 16)
+        floatText("+" + NumberFormat.short(pending.pixels), color: RGBA(0xFFF3D6), at: x, y)
+        if let best = pending.best {
+            floatText("+" + NumberFormat.short(pending.gems) + " $", color: Pal.gem(best).main, at: x, y - 14, gem: best)
+            dwarfSay()
+        }
+        pending = Rewards()
+        lastFloat = clock
     }
 
     private func floatText(_ text: String, color: RGBA, at x: Double, _ y: Double, gem: GemType? = nil) {
@@ -377,6 +401,8 @@ final class MineScene: SKScene {
         node.addChild(label)
         var p = scenePoint(spot.x, spot.y - camY - 8)
         p.x = min(max(p.x, w / 2 + 4), Self.sceneSize.width - w / 2 - 4)
+        // Leave room above the top ledge for the bubble and its upward drift.
+        p.y = min(p.y, Self.sceneSize.height - 18)
         node.position = p
         node.alpha = 0
         overlay.addChild(node)
@@ -391,8 +417,8 @@ final class MineScene: SKScene {
         clock += dt
         step(dt)
         lights.removeAll(keepingCapacity: true)
-        drawBackground()
         drawMid()
+        showRewards()
         if useFg { drawForeground() }
         computeLights()
         upload()
@@ -405,17 +431,21 @@ final class MineScene: SKScene {
 
     private func step(_ dt: Double) {
         let T = Self.T, d = engine.state.depth
-        let rate = min(3, max(0.8, engine.swingsPerSecond.doubleValue))
-        let prev = swing
-        if !engine.isPaused { swing += dt * rate }
-        if prev < 0.78 && swing >= 0.78 {
+        // Keep the five, four, eight and three hits of the 6.4-second reference
+        // cycle. Extra crew speed shortens it modestly without skipping the wind-up.
+        let rate = 1 + 0.12 * min(2, max(0, engine.swingsPerSecond.doubleValue - 1))
+        let lead = MinerArt.stations[0]
+        let previous = crewSequence * Double(lead.loops) + lead.offset
+        if !engine.isPaused { crewSequence += dt * rate / MinerArt.sequenceDuration }
+        let current = crewSequence * Double(lead.loops) + lead.offset
+        if floor(previous - 25.0 / 32) < floor(current - 25.0 / 32), minerY >= Double(d * T - 12) {
             let pal = Tiles.style(for: biome(d)).palette
-            let x = Double(Self.OX + 7 * T + 6) + .random(in: -5...5), y = Double(d * T)
+            let x = Double(lead.impactX), y = Double(d * T)
             burst(x, y, 4, [pal[2], pal[3], pal[4], RGBA(0xFFF3C4)])
             spark = (x, y, 1)
             hitFlash = 1
         }
-        if swing >= 1 { swing -= 1 }
+        crewSequence.formTruncatingRemainder(dividingBy: 1)
         if engine.level(.drill) > 0, Double.random(in: 0...1) < dt * 8 {
             burst(Double(Self.OX + 7 * T + 6), Double(d * T), 1, [RGBA(0xFFD36B), RGBA(0xFFFFFF)])
         }
@@ -435,8 +465,9 @@ final class MineScene: SKScene {
             minerY = target
             minerVY = 0
         }
-        let camTarget = Double((d - 6) * T + 2)
-        if abs(camTarget - camY) > Double(Self.H * 2) { camY = camTarget - Double(T * 3) }
+        let camTarget = Double(d * T - MineArt.floor)
+        // Keep the working face on screen even when multiple layers break in one tick.
+        camY = max(camY, camTarget - Double(T * 3))
         camY += (camTarget - camY) * min(1, dt * 5)
 
         let f = dt * 60
@@ -465,126 +496,28 @@ final class MineScene: SKScene {
         if let s = spark { spark = s.t - dt * 6 > 0 ? (s.x, s.y, s.t - dt * 6) : nil }
     }
 
-    // MARK: Drawing: background
-
-    private func drawBackground() {
-        let T = Self.T, W = Self.W, H = Self.H
-        bg.clear(RGBA(0x0A0810))
-        let by = camY * 0.55
-        let r0 = Int((by / Double(T)).rounded(.down)) - 1
-        let b = biome(Int((camY / Double(T)).rounded(.down)) + 5)
-        for r in r0...(r0 + 12) {
-            for c in -1...16 {
-                bg.blit(Tiles.tile(b, variant: Int(h(r, c, 2) * 4)), c * T - 4, Int((Double(r * T) - by).rounded()))
-            }
-        }
-        let posts = [Self.OX + 2 * T + 4, Self.OX + 12 * T + 2]
-        for x in posts {
-            bg.fill(x, 0, 4, H, RGBA(0x3E2612))
-            bg.fill(x, 0, 1, H, RGBA(0x6B4423))
-        }
-        let b0 = Int((by / Double(6 * T)).rounded(.down)) - 1
-        for k in b0...(b0 + 3) {
-            let y = Int((Double(k * 6 * T) - by).rounded())
-            if y < -8 || y > H + 8 { continue }
-            bg.fill(posts[0], y, posts[1] - posts[0] + 4, 4, RGBA(0x3E2612))
-            bg.fill(posts[0], y, posts[1] - posts[0] + 4, 1, RGBA(0x6B4423))
-            let lx = W / 2 + ((k & 1) != 0 ? -34 : 34)
-            bg.fill(lx, y + 4, 1, 5, RGBA(0x2A1A10))
-            bg.fill(lx - 1, y + 9, 3, 3, RGBA(0xFFD27A))
-            bg.plot(lx, y + 10, RGBA(0xFFF6C2))
-            if useBlur { lights.append(Light(x: Double(lx), y: Double(y + 10), r: 26, col: RGBA(0xFFB060), i: 0.55)) }
-        }
-        // The background is far away: darker and less saturated (like brightness .55 / saturate .9 in the mockup).
-        let k = useBlur ? 0.55 : 0.45
-        for i in bg.pixels.indices {
-            let p = bg.pixels[i]
-            let l = (Double(p.r) * 0.3 + Double(p.g) * 0.59 + Double(p.b) * 0.11)
-            func ch(_ c: UInt8) -> UInt8 { UInt8(clamping: Int(((Double(c) * 0.9 + l * 0.1) * k).rounded())) }
-            bg.pixels[i] = RGBA(r: ch(p.r), g: ch(p.g), b: ch(p.b), a: p.a)
-        }
-    }
-
-    // MARK: Drawing: mine, dwarves, cracks
-
-    private func plotF(_ x: Double, _ y: Double, _ c: RGBA) { mid.plot(Int(x.rounded()), Int(y.rounded()), c) }
-
-    private static func swingAngle(_ p: Double) -> Double {
-        func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
-        if p < 0.62 { let q = p / 0.62; return lerp(0.9, -2.3, 1 - pow(1 - q, 2)) }
-        if p < 0.78 { let q = (p - 0.62) / 0.16; return lerp(-2.3, 1.05, q * q) }
-        return lerp(1.05, 0.9, (p - 0.78) / 0.22)
-    }
-
-    private func drawPick(_ px: Double, _ py: Double, _ a: Double, _ tier: PickaxeTier) {
-        let dx = cos(a), dy = sin(a)
-        for i in 0...7 { plotF(px + dx * Double(i), py + dy * Double(i), i < 2 ? RGBA(0x3A2412) : RGBA(0x7A4A26)) }
-        let ex = px + dx * 7, ey = py + dy * 7, nx = -dy, ny = dx, col = Pal.pickaxe(tier)
-        for j in -4...4 {
-            let back = Double(j * j) / 9
-            plotF(ex + nx * Double(j) - dx * back, ey + ny * Double(j) - dy * back, abs(j) == 4 ? RGBA(0x241C2E) : col)
-        }
-        plotF(ex + dx, ey + dy, col)
-    }
-
-    private func drawOre(_ x: Int, _ y: Int, _ col: RGBA, _ r: Int, _ c: Int) {
-        let ox = 2 + Int(h(r, c, 12) * 6), oy = 2 + Int(h(c, r, 13) * 6)
-        mid.fill(x + ox, y + oy, 2, 1, col)
-        mid.fill(x + ox + 1, y + oy + 1, 2, 1, col)
-        mid.plot(x + ox + 3, y + oy + 2, col)
-        mid.plot(x + ox, y + oy, RGBA(r: 255, g: 255, b: 255, a: 180))
-    }
+    // MARK: Drawing: animated details, damage and crew
 
     private func drawMid() {
-        let T = Self.T, W = Self.W, OX = Self.OX
+        let T = Self.T, OX = Self.OX
         let t = clock
         mid.clear()
         let cy = Int(camY.rounded())
-        let r0 = Int((Double(cy) / Double(T)).rounded(.down)) - 1
         let D = engine.state.depth
-        var glowOre = 0
+        let offset = D * T - cy - MineArt.floor
+        layers.updateTerrain(engine: engine, offset: offset, impact: hitFlash > 0.55)
+        MineArt.animate(&mid, style: biome(D).style, clock: t, offset: offset)
 
-        for r in r0...(r0 + 12) where r >= 0 {
-            let bm = biome(r)
-            let style = Tiles.style(for: bm)
-            let pal = style.palette
+        for r in D...(D + 4) {
             let y = r * T - cy
-            for c in -1...15 {
-                if isOpen(r, c) { continue }
-                let x = OX + c * T
-                let wob = (r == D && (6...8).contains(c) && hitFlash > 0.55) ? 1 : 0
-                mid.blit(Tiles.tile(bm, variant: Int(h(r, c, 1) * 4)), x, y + wob)
-                if isOpen(r - 1, c) {
-                    mid.fill(x, y, T, 1, pal[4])
-                    mid.fill(x, y, T, 1, RGBA(r: 255, g: 235, b: 200, a: 90))
+            for c in Self.shaft {
+                guard let g = engine.gem(atDepth: r, column: c - Self.shaft[0]) else { continue }
+                let x = OX + c * T + 6
+                if sin(t * 3 + h(r, c, 8) * 40) > 0.92 {
+                    mid.sparkle(x + 2, y + 3, RGBA(0xFFFFFF), 1)
                 }
-                if isOpen(r, c - 1) { mid.fill(x, y, 1, T, RGBA(r: 255, g: 235, b: 200, a: 30)) }
-                if isOpen(r, c + 1) { mid.fill(x + T - 1, y, 1, T, pal[0]) }
-                if (6...8).contains(c), let g = engine.gem(atDepth: r, column: c - 6) {
-                    let gx = x + 3 + Int(h(r, c, 5) * 3), gy = y + 3 + Int(h(c, r, 6) * 4)
-                    mid.blit(Sprites.embeddedGem(g), gx, gy)
-                    if sin(t * 3 + h(r, c, 8) * 40) > 0.94 {
-                        let w = RGBA(0xFFFFFF)
-                        mid.plot(gx + 2, gy - 2, w); mid.plot(gx + 2, gy + 5, w); mid.plot(gx - 1, gy + 1, w); mid.plot(gx + 5, gy + 1, w)
-                    }
-                    lights.append(Light(x: Double(gx + 2), y: Double(gy + 2), r: 11, col: Pal.gem(g).main, i: 0.75 + 0.25 * sin(t * 4 + Double(r))))
-                    continue
-                }
-                if h(r, c, 11) < 0.13 {
-                    drawOre(x, y, style.ore, r, c)
-                    if let glow = style.glow, glowOre < 24 {
-                        glowOre += 1
-                        lights.append(Light(x: Double(x + 6), y: Double(y + 6), r: 9, col: glow, i: 0.45))
-                    }
-                }
-            }
-            if r == bm.startDepth && r > 0 {
-                var x = 0
-                while x < W {
-                    let col = Int((Double(x - OX) / Double(T)).rounded(.down))
-                    if !isOpen(r, col) { mid.plot(x + (r & 1), y, style.ore) }
-                    x += 2
-                }
+                lights.append(Light(x: Double(x), y: Double(y + 6), r: 12, col: Pal.gem(g).main,
+                                    i: 0.7 + 0.25 * sin(t * 4 + Double(r))))
             }
         }
 
@@ -609,47 +542,25 @@ final class MineScene: SKScene {
             }
         }
 
-        // Torches on the ledges
-        for c in [3, 11] {
-            var rt = D - 12
-            while rt < D && isOpen(rt, c) { rt += 1 }
-            let x = OX + c * T + (c < 7 ? 8 : 3), y = rt * T - cy - 7
-            mid.fill(x, y + 3, 1, 4, RGBA(0x6B4423))
-            let fl = sin(t * 17 + Double(c)) > 0
-            mid.plot(x, y + 2, RGBA(0xFFD36B))
-            mid.plot(x + (fl ? 1 : -1), y + 1, RGBA(0xFF9A3A))
-            mid.plot(x, y + 1, RGBA(0xFFF3C4))
-            if sin(t * 11 + Double(c * 3)) > 0.2 { mid.plot(x, y, RGBA(0xFF5A1A)) }
-            lights.append(Light(x: Double(x), y: Double(y + 1), r: 44 * (1 + 0.06 * sin(t * 13 + Double(c))), col: RGBA(0xFF9A40), i: 1))
+        for x in [45, 136] {
+            lights.append(Light(x: Double(x), y: Double(15 + offset), r: 28, col: RGBA(0xFF9A40), i: 0.55))
         }
 
-        // The dwarf crew
-        let tier = PickaxeTier.at(level: engine.level(.pickaxe))
         let crew = engine.crew
-        let spots: [(c: Int, row: Int, flip: Bool, ph: Double)] = [(7, 0, false, 0), (9, 2, false, 0.37), (5, 2, true, 0.71), (12, 4, false, 0.12)]
+        let leadY = Int(minerY.rounded()) - cy + T
+        layers.updateCrew(crew, tier: PickaxeTier.at(level: engine.level(.pickaxe)),
+                          sequence: crewSequence, leadY: leadY, offset: offset)
         dwarfSpots.removeAll(keepingCapacity: true)
-        for d in crew.reversed() {
-            let i = d.id
-            guard i < spots.count else { continue }
-            let s = spots[i]
-            let sprite = Sprites.dwarves[i]
-            if i == 0 {
-                let bob = engine.isPaused ? 0 : abs(sin(swing * .pi)) * 0.6
-                let mx = OX + 7 * T + 1, my = Int((minerY - Double(cy) + bob).rounded())
-                mid.blit(sprite, mx, my)
-                drawPick(Double(mx + 8), Double(my + 7), Self.swingAngle(swing), tier)
-                dwarfSpots[d.id] = CGPoint(x: mx + 5, y: my + cy)
-                let lr = (44 + Double(min(engine.level(.lantern), 20)) * 3) * (1 + 0.03 * sin(t * 9) + 0.02 * sin(t * 23))
-                lights.append(Light(x: Double(mx + 7), y: Double(my + 1), r: lr, col: RGBA(0xFFD89A), i: 1))
-                if flash > 0 { lights.append(Light(x: Double(mx + 5), y: Double(my + 8), r: 140, col: RGBA(0xFFF0C0), i: flash)) }
-            } else {
-                let hx = OX + s.c * T + 1, hy = (D - s.row) * T - 12 - cy
-                let ph = (swing * 0.8 + s.ph).truncatingRemainder(dividingBy: 1)
-                mid.blit(sprite, hx, hy, flip: s.flip)
-                let a = Self.swingAngle(ph)
-                drawPick(Double(hx + (s.flip ? 1 : 8)), Double(hy + 7), s.flip ? .pi - a : a, tier)
-                dwarfSpots[d.id] = CGPoint(x: hx + 5, y: hy + cy)
-                lights.append(Light(x: Double(hx + (s.flip ? 2 : 7)), y: Double(hy + 1), r: 18, col: RGBA(0xFFE0A0), i: 0.55))
+        for dwarf in crew where MinerArt.stations.indices.contains(dwarf.id) {
+            let station = MinerArt.stations[dwarf.id]
+            let y = dwarf.id == 0 ? leadY : (D - station.rowsUp) * T - cy
+            let x = station.x
+            dwarfSpots[dwarf.id] = CGPoint(x: x, y: y + cy - T)
+            mid.fill(x - 3, y, 7, 1, RGBA(0x1B1120, alpha: 180))
+            let radius = dwarf.id == 0 ? 32 + min(engine.level(.lantern), 20) * 3 : 18
+            lights.append(Light(x: Double(x), y: Double(y - 8), r: Double(radius), col: RGBA(0xFFD89A), i: 0.6))
+            if dwarf.id == 0 && flash > 0 {
+                lights.append(Light(x: Double(x), y: Double(y), r: 140, col: RGBA(0xFFF0C0), i: flash))
             }
         }
         if let s = spark { lights.append(Light(x: s.x, y: s.y - Double(cy), r: 14, col: RGBA(0xFFF3C4), i: s.t)) }
@@ -713,7 +624,7 @@ final class MineScene: SKScene {
                     let idx = ty * LW + tx
                     lightProd[idx] *= 1 - f * li
                     if dist < Rg {
-                        let g = Float(1 - dist / Rg) * 0.32 * gi
+                        let g = Float(1 - dist / Rg) * 0.13 * gi
                         glowAcc[idx * 3] += cr * g
                         glowAcc[idx * 3 + 1] += cg * g
                         glowAcc[idx * 3 + 2] += cb * g
@@ -723,9 +634,9 @@ final class MineScene: SKScene {
         }
         for i in 0..<(LW * LH) {
             let p = lightProd[i]
-            lightBytes[i * 4] = UInt8(max(0, min(255, (1 - 0.8 * p) * 255)))
-            lightBytes[i * 4 + 1] = UInt8(max(0, min(255, (1 - 0.81 * p) * 255)))
-            lightBytes[i * 4 + 2] = UInt8(max(0, min(255, (1 - 0.74 * p) * 255)))
+            lightBytes[i * 4] = UInt8(max(0, min(255, (1 - 0.07 * p) * 255)))
+            lightBytes[i * 4 + 1] = UInt8(max(0, min(255, (1 - 0.08 * p) * 255)))
+            lightBytes[i * 4 + 2] = UInt8(max(0, min(255, (1 - 0.06 * p) * 255)))
             lightBytes[i * 4 + 3] = 255
             glowBytes[i * 4] = UInt8(min(255, glowAcc[i * 3] * 255))
             glowBytes[i * 4 + 1] = UInt8(min(255, glowAcc[i * 3 + 1] * 255))
@@ -735,8 +646,7 @@ final class MineScene: SKScene {
     }
 
     private func upload() {
-        let b = bg, m = mid, f = fg
-        bgTex.modifyPixelData { ptr, len in if let ptr { b.writeTexture(into: ptr, length: len) } }
+        let m = mid, f = fg
         midTex.modifyPixelData { ptr, len in if let ptr { m.writeTexture(into: ptr, length: len) } }
         if useFg { fgTex.modifyPixelData { ptr, len in if let ptr { f.writeTexture(into: ptr, length: len) } } }
         let lb = lightBytes, gb = glowBytes, LW = Self.LW, LH = Self.LH
@@ -790,22 +700,5 @@ final class MineScene: SKScene {
             depthTag.size = CGSize(width: CGFloat(img.width) * Self.pixelScale, height: CGFloat(img.height) * Self.pixelScale)
         }
         depthTag.position = scenePoint(Double(Self.W - 3), Double(D * Self.T) - camY + 6)
-
-        let next = Biome.at(depth: D + 5)
-        if next.startDepth > D - 8, next.startDepth <= D + 5, next.startDepth > 0 {
-            let t = "\(next.startDepth) m · \(next.name)"
-            if t != shownBiomeTag {
-                shownBiomeTag = t
-                let img = PixelFont.render(t, color: Tiles.style(for: next).ore)
-                let tex = SKTexture(cgImage: img.cgImage())
-                tex.filteringMode = .nearest
-                biomeTag.texture = tex
-                biomeTag.size = CGSize(width: CGFloat(img.width) * Self.pixelScale, height: CGFloat(img.height) * Self.pixelScale)
-            }
-            biomeTag.isHidden = false
-            biomeTag.position = scenePoint(3, Double(next.startDepth * Self.T) - camY - 1)
-        } else {
-            biomeTag.isHidden = true
-        }
     }
 }

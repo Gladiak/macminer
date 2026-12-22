@@ -239,14 +239,8 @@ enum Pal {
 }
 
 enum Sprites {
-    /// 10×12 dwarf (horned helmet with lamp, bushy beard), facing right.
-    static let dwarfRows = ["N..kkkk..N", "NkkGGGGTkN", ".kggggggk.", ".kSESSESk.", ".kSSssSSk.", "kAAAAAAAAk",
-                            "kAaAAAAaAk", "SUkAAAAkUS", ".UUkAAkUU.", ".kWWkkWWk.", ".kuk..kuk.", ".kKKk.kKKk"]
-    static let dwarfFaceRows = ["............", ".N..kkkk..N.", ".NkkGGGGkkN.", "..kGGGGTGk..", "..kggggggk..", "..kSESSESk..",
-                                "..kSSssSSk..", ".kAAAAAAAAk.", ".kAaAAAAaAk.", "..kAAaaAAk..", "...kAAAAk...", "....kAAk...."]
-
-    @MainActor static let dwarves: [PixelImage] = (0..<Dwarf.crew.count).map { PixelImage(rows: dwarfRows, palette: Pal.palette(dwarf: $0)) }
-    @MainActor static let dwarfFaces: [PixelImage] = (0..<Dwarf.crew.count).map { PixelImage(rows: dwarfFaceRows, palette: Pal.palette(dwarf: $0)) }
+    /// Portraits share their artwork with the animated sprites and occupy 24 points.
+    static let dwarfFaces = Dwarf.crew.map { MinerArt.portrait($0.id) }
 
     static let gemIconRows = ["..kkkkk..", ".kwCCCck.", "kCwCCCcck", ".kCCCcck.", "..kCcck..", "...kck...", "....k...."]
     @MainActor static let gemIcon = PixelImage(rows: gemIconRows, palette: Pal.base)
@@ -275,7 +269,6 @@ enum Sprites {
     static let shopRows: [UpgradeID: [String]] = [
         .pickaxe: ["............", "....gGGg....", "..gGGGGGGg..", ".gGg.hH.gGg.", ".g...hH...g.", ".....hH.....",
                    ".....hH.....", ".....hH.....", ".....hH.....", ".....hH.....", ".....hh.....", "............"],
-        .squad: dwarfFaceRows,
         .cart: ["............", "...TrT.CT...", "..rTTrTCrT..", ".kMMMMMMMMk.", ".kMmMmMmMMk.", "..kMMMMMMk..",
                 "..kmmmmmmk..", "...kpk.kpk..", "...pPp.pPp..", "....p...p...", "kkkkkkkkkkkk", "............"],
         .lantern: ["....kkkk....", "....k..k....", "...kkkkkk...", "...kTLLTk...", "...kLwwLk...", "...kLwwLk...",
@@ -290,7 +283,11 @@ enum Sprites {
                     "..kPkkkkPk..", "..kPPPPPPk..", "..kppppppk..", "..kkkkkkkk..", "............", "............"],
     ]
 
-    @MainActor static let shopIcons: [UpgradeID: PixelImage] = shopRows.mapValues { PixelImage(rows: $0, palette: Pal.palette(dwarf: 0)) }
+    static let shopIcons: [UpgradeID: PixelImage] = {
+        var icons = shopRows.mapValues { PixelImage(rows: $0, palette: Pal.palette(dwarf: 0)) }
+        icons[.squad] = dwarfFaces[0]
+        return icons
+    }()
 }
 
 // MARK: - Procedural biome tiles
