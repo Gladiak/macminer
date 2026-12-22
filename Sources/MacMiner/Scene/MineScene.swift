@@ -21,6 +21,14 @@ final class MineScene: SKScene {
     // Software layers
     private let layers = MineLayers()
     let pip = PipActor()
+    private let ambience = Ambience()
+    /// Multiplies the whole scene by the color of the hour.
+    private let daylight = SKSpriteNode(color: .white, size: MineScene.sceneSize)
+    /// macOS "Reduce motion": no shakes, no flashes, less in the air.
+    private var calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    /// Seconds of slow motion left, and the ring of light of a fallen guardian (0…1).
+    private var slow = 0.0
+    private var ring: (y: Double, t: Double, col: RGBA)?
     private var mid = PixelCanvas(width: W, height: H)
     private var fg = PixelCanvas(width: W, height: H)
     private var lightBytes = [UInt8](repeating: 255, count: LW * LH * 4)
@@ -176,6 +184,11 @@ final class MineScene: SKScene {
         vignetteSprite.zPosition = 7
         addChild(vignetteSprite)
 
+        daylight.anchorPoint = .zero
+        daylight.blendMode = .multiply
+        daylight.zPosition = 6.2
+        addChild(daylight)
+
         overlay.zPosition = 10
         addChild(overlay)
         depthLine.anchorPoint = CGPoint(x: 0, y: 1)
@@ -221,6 +234,9 @@ final class MineScene: SKScene {
 
     /// Snaps camera and dwarf back to the current layer (after import, offline, reopening).
     func snapCamera() {
+        calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        slow = 0
+        ring = nil
         let d = engine.state.depth
         camY = cameraTarget
         minerY = Double(d * Self.T - 12)
@@ -297,7 +313,9 @@ final class MineScene: SKScene {
             pip.cheer()
             flash = 1
             shake = 4
-            for r in depth...(depth + 2) { for c in Self.shaft { shatter(r, c) } }
+            crumble(g, depth: depth)
+            slow = calm ? 0 : 0.7
+            ring = (Double(depth * T + 18), 0, look.glow)
             for r in 0..<3 { burst(cx, Double((depth + r) * T + 6), 26, [look.glow, RGBA(0xFFFFFF), RGBA(0x8D9494), RGBA(0x515862)], 1.8) }
         case .pipPetted: pip.petted()
         case .shiftClaimed, .expeditionClaimed, .contractClaimed, .oathKept, .visitAccepted, .reborn: pip.cheer()
@@ -356,6 +374,22 @@ final class MineScene: SKScene {
                 chunks.append(Chunk(img: img, sx: i * s, sy: j * s, x: Double(Self.OX + c * T + i * s), y: Double(r * T + j * s),
                                     vx: (Double(i - 1) * 0.7 + .random(in: -0.4...0.4)) * lift + push,
                                     vy: (-1.4 - .random(in: 0...1.6) + Double(j - 1) * 0.3) * lift, life: 45 + .random(in: 0...25), s: s))
+            }
+        }
+    }
+
+    /// A guardian breaks into pieces of its own face, thrown away from the middle.
+    private func crumble(_ g: Guardian, depth: Int) {
+        let face = GuardianArt.draw(g, eyes: .shut), side = GuardianArt.size / 2, s = 4
+        var img = PixelImage(width: side, height: side)
+        for y in 0..<side { for x in 0..<side { img[x, y] = face[x * 2, y * 2] } }
+        let left = Double(Self.OX + Self.shaft[0] * Self.T), top = Double(depth * Self.T)
+        for i in 0..<(side / s) {
+            for j in 0..<(side / s) {
+                let dx = Double(i * s + 2 - side / 2) / Double(side / 2), dy = Double(j * s + 2 - side / 2) / Double(side / 2)
+                chunks.append(Chunk(img: img, sx: i * s, sy: j * s, x: left + Double(i * s), y: top + Double(j * s),
+                                    vx: dx * 2.1 + .random(in: -0.4...0.4), vy: dy * 1.2 - 2.4 - .random(in: 0...1.2),
+                                    life: 80 + .random(in: 0...40), s: s))
             }
         }
     }
@@ -471,7 +505,11 @@ final class MineScene: SKScene {
         let dt = lastTime == 0 ? 1.0 / 60 : min(0.05, currentTime - lastTime)
         lastTime = currentTime
         clock += dt
-        step(dt)
+        // A guardian falls in slow motion, then the time catches up.
+        slow = max(0, slow - dt)
+        let camera = camY
+        step(slow > 0 ? dt * 0.3 : dt)
+        ambience.step(dt, style: biome(engine.state.depth).style, tunnel: engine.tunnel, scroll: camY - camera, visit: engine.visit, calm: calm)
         lights.removeAll(keepingCapacity: true)
         drawMid()
         showRewards()
@@ -482,6 +520,7 @@ final class MineScene: SKScene {
         updatePip(dt)
         updateOverlay()
         // The canvases are drawn at whole art pixels: the rest of the scroll moves the world.
+        if calm { shake = 0; flash = min(flash, 0.25) }
         let sx = (Double.random(in: -0.5...0.5) * shake * 2).rounded() * 2
         let sy = (Double.random(in: -0.5...0.5) * shake * 2).rounded() * 2
         world.position = CGPoint(x: sx, y: sy + scrollRest)
@@ -551,6 +590,7 @@ final class MineScene: SKScene {
         }
         shake = max(0, shake - dt * 8)
         flash = max(0, flash - dt * 1.8)
+        if let r = ring { ring = r.t + dt * 1.4 < 1 ? (r.y, r.t + dt * 1.4, r.col) : nil }
         hitFlash = max(0, hitFlash - dt * 8)
         if let s = spark { spark = s.t - dt * 6 > 0 ? (s.x, s.y, s.t - dt * 6) : nil }
     }
@@ -567,12 +607,28 @@ final class MineScene: SKScene {
         layers.updateBackdrop(camera: camY, shift: scrollRest)
         layers.glints(depth: D, cy: cy) { style, index, x, y in
             MineArt.glint(&mid, style: style, index: index, x, y, clock: t)
+            // Treasures in the walls breathe light: lanterns, crystals, lava, gold.
+            guard style > 0 else { return }
+            let slowBreath = 0.5 + 0.5 * sin(t * 1.1 + Double(index) * 2.1)
+            lights.append(Light(x: Double(x), y: Double(y), r: [0, 30, 26, 30, 24][style],
+                                col: RGBA([0, 0xFFB550, index % 2 == 0 ? 0x2FD6E8 : 0xB46CFF, 0xFF7A20, 0xFFDA62][style]), i: 0.35 + 0.35 * slowBreath))
+        }
+        let lamp = { (x: Double, y: Double, r: Double, col: RGBA, i: Double) in self.lights.append(Light(x: x, y: y, r: r, col: col, i: i)) }
+        if engine.tunnel == .cellar { ambience.mushrooms(&mid, amount: 1, clock: t, light: lamp) }
+        ambience.visitor(&mid, clock: t, light: lamp)
+        if let g = ring {
+            let r = 8 + g.t * 110
+            lights.append(Light(x: Double(Self.W / 2), y: g.y - Double(cy), r: 60 + g.t * 90, col: g.col, i: (1 - g.t) * 1.2))
+            for k in 0..<140 {
+                let a = Double(k) * .pi / 70
+                mid.plot(Int(Double(Self.W / 2) + cos(a) * r), Int(g.y - Double(cy) + sin(a) * r * 0.6), g.col.alpha((1 - g.t) * 0.8))
+            }
         }
         // The crew hangs torches on the walls as it goes down; they stay there and scroll away.
         for torch in MineArt.torches(from: max(MineArt.surfaceRow + 1, MineLayers.floorDiv(cy, T) - 1), to: D - 2) {
             let y = torch.row * T + 9 - cy
             MineArt.torch(&mid, torch.x, y, clock: t)
-            lights.append(Light(x: Double(torch.x), y: Double(y - 7), r: 28, col: RGBA(0xFF9A40), i: 0.55))
+            lights.append(Light(x: Double(torch.x), y: Double(y - 7), r: 40, col: RGBA(0xFF9A40), i: 0.75 + 0.1 * sin(t * 9 + Double(torch.row))))
         }
 
         if let g = layers.updateGuardian(depth: D, cy: cy, hit: hitFlash, clock: t), g.awake {
@@ -643,6 +699,7 @@ final class MineScene: SKScene {
             let a = min(1, p.life / 18)
             mid.blit(p.img, Int(p.x.rounded()), Int((p.y - Double(cy)).rounded()), alpha: a, sx: p.sx, sy: p.sy, sw: p.s, sh: p.s)
         }
+        ambience.draw(&mid, clock: t, light: lamp)
         for p in particles {
             mid.plot(Int(p.x.rounded()), Int((p.y - Double(cy)).rounded()), p.col.alpha(min(1, p.life / 15)))
         }
@@ -698,7 +755,7 @@ final class MineScene: SKScene {
                     let idx = ty * LW + tx
                     lightProd[idx] *= 1 - f * li
                     if dist < Rg {
-                        let g = Float(1 - dist / Rg) * 0.13 * gi
+                        let g = Float(1 - dist / Rg) * 0.2 * gi
                         glowAcc[idx * 3] += cr * g
                         glowAcc[idx * 3 + 1] += cg * g
                         glowAcc[idx * 3 + 2] += cb * g
@@ -740,11 +797,20 @@ final class MineScene: SKScene {
         }
     }
 
+    private var shownTint = RGBA.clear
+
     /// Tops of the helmets, where Pip likes to sit (scene points from the top left).
     private func updatePip(_ dt: Double) {
         let scale = Self.pixelScale
         let helmets = dwarfSpots.mapValues { CGPoint(x: $0.x * scale, y: ($0.y + Double(Self.T) - camY.rounded()) * scale - 36) }
-        let hour = Calendar.current.component(.hour, from: Date())
+        let hour = Ambience.hour
+        let tint = Ambience.tint(hour)
+        if tint != shownTint {
+            shownTint = tint
+            daylight.color = tint.nsColor
+        }
+        layers.updateCamp(engine: engine, night: Ambience.night(hour), clock: clock)
+        pip.calm = calm
         pip.update(dt, plumage: engine.state.plumage, helmets: helmets,
                    drowsy: engine.isOnShift || engine.isPaused || hour >= 23 || hour < 6, clock: clock)
     }

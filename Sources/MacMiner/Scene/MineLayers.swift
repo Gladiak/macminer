@@ -28,6 +28,11 @@ final class MineLayers {
     private let far = SKNode()
     private let terrain = SKNode()
     private let meadow = SKSpriteNode()
+    /// The camp behind the shaft: one building for each thing the player has. Night turns the sky blue and lights the stars.
+    private var camp: [SKSpriteNode] = []
+    private let stars = SKSpriteNode()
+    private var campKey = ""
+    private var night = 0.0
     private let guardian = SKSpriteNode()
     private var faces: [Int: SKTexture] = [:]
     private let shade = SKSpriteNode()
@@ -81,6 +86,18 @@ final class MineLayers {
     func attach(to world: SKNode, background: SKNode) {
         let scale = MineScene.pixelScale
         background.addChild(far)
+        var c = PixelCanvas(width: 184, height: 40)
+        for i in 0..<60 {
+            let x = Int(Tiles.h(i, 1, 90) * 184), y = Int(Tiles.h(i, 2, 90) * 40)
+            c.plot(x, y, RGBA(0xE8EEFF).alpha(0.35 + 0.6 * Tiles.h(i, 3, 90)))
+        }
+        for y in -4...4 { for x in -4...4 where x * x + y * y <= 17 && (x - 2) * (x - 2) + (y + 1) * (y + 1) > 12 { c.plot(118 + x, 12 + y, RGBA(0xFFF3D0)) } }
+        stars.texture = texture(c.image)
+        stars.size = CGSize(width: 368, height: 80)
+        stars.anchorPoint = .zero
+        stars.zPosition = 0.4
+        stars.isHidden = true
+        far.addChild(stars)
         terrain.zPosition = 0.25
         world.addChild(terrain)
         let edge = CGFloat(MineScene.T) * scale
@@ -279,7 +296,19 @@ final class MineLayers {
         }
         // The backdrop moves slower, so it can still show a biome the crew has already left.
         let ground = MineArt.backdropY(row: 1, camera: camera)
-        if ground > 0 { place(sky, y: ground - Double(MineArt.skyHeight), height: MineArt.skyHeight) }
+        if ground > 0 {
+            place(sky, y: ground - Double(MineArt.skyHeight), height: MineArt.skyHeight)
+            panels[0].color = NSColor(srgbRed: 0.07, green: 0.1, blue: 0.26, alpha: 1)
+            panels[0].colorBlendFactor = CGFloat(night) * 0.72
+        } else if !panels.isEmpty { panels[0].colorBlendFactor = 0 }
+        let y = MineScene.sceneSize.height - (CGFloat(ground) * MineScene.pixelScale * 2).rounded() / 2
+        for (i, b) in camp.enumerated() {
+            // Parked at the edge when out of view, as for the meadow.
+            b.isHidden = ground < 0
+            b.position = CGPoint(x: 184 + (CGFloat(i) - CGFloat(camp.count - 1) / 2) * min(58, 236 / CGFloat(max(1, camp.count))), y: b.isHidden ? 0 : y + 10)
+        }
+        stars.isHidden = ground < 0 || night <= 0
+        stars.position.y = stars.isHidden ? 0 : y + 40
         let visible = Double(MineScene.H)
         let deepest = Int((camera + visible * 2) / Double(MineScene.T)) + 8
         var biome = Biome.at(depth: max(0, Int(camera / Double(MineScene.T)) - 8))
@@ -305,6 +334,33 @@ final class MineLayers {
             biome = Biome.at(depth: next)
         }
         for node in panels[used...] { node.isHidden = true }
+    }
+
+    /// Rebuilds the camp when a building joins it.
+    func updateCamp(engine: GameEngine, night: Double, clock: Double) {
+        self.night = night
+        stars.alpha = CGFloat(night) * (0.85 + 0.15 * CGFloat(sin(clock * 2)))
+        let s = engine.state
+        guard s.depth < 40 else { return }
+        var owned: [VillageArt.Building] = [.tavern]
+        if engine.isHired(.smith) { owned.append(.forge) }
+        if engine.isHired(.scout) { owned.append(.expeditions) }
+        if s.rebirths > 0 { owned += [.guildHall, .shards] }
+        if engine.pagesFound > 0 { owned.append(.records) }
+        let key = "\(owned)"
+        guard key != campKey else { return }
+        campKey = key
+        camp.forEach { $0.removeFromParent() }
+        camp = owned.map { b in
+            let art = VillageArt.sprites[b]!
+            let n = SKSpriteNode(texture: texture(art), size: CGSize(width: Double(art.width) * 0.75, height: Double(art.height) * 0.75))
+            n.anchorPoint = CGPoint(x: 0.5, y: 0)
+            n.zPosition = 0.5
+            n.color = NSColor(srgbRed: 0.09, green: 0.12, blue: 0.16, alpha: 1)
+            n.colorBlendFactor = 0.1
+            far.addChild(n)
+            return n
+        }
     }
 
     // MARK: Crew

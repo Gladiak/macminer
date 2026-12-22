@@ -91,16 +91,16 @@ enum EffectTextures {
     }
 
     /// Radial gain for `.multiplyX2` blending: 50% gray leaves a pixel unchanged, lighter values brighten it.
-    /// About ×1.3 in the middle (slightly warm), ×1.1 halfway, unchanged at the edges.
+    /// About ×1.7 in the middle (slightly warm), ×1.45 halfway, ×1.25 at the edges.
     static func centerGain(size: CGSize) -> SKTexture {
         let w = Int(size.width), h = Int(size.height)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
         let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
                             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        ctx.setFillColor(CGColor(gray: 0.5, alpha: 1))
+        ctx.setFillColor(CGColor(gray: 0.62, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
-        let colors = [CGColor(red: 0.67, green: 0.65, blue: 0.62, alpha: 1), CGColor(red: 0.56, green: 0.55, blue: 0.54, alpha: 1),
-                      CGColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1)] as CFArray
+        let colors = [CGColor(red: 0.86, green: 0.83, blue: 0.78, alpha: 1), CGColor(red: 0.74, green: 0.72, blue: 0.70, alpha: 1),
+                      CGColor(red: 0.62, green: 0.62, blue: 0.63, alpha: 1)] as CFArray
         let g = CGGradient(colorsSpace: space, colors: colors, locations: [0, 0.55, 1])!
         ctx.scaleBy(x: 1, y: CGFloat(h) / CGFloat(w))
         let c = CGPoint(x: w / 2, y: w / 2)

@@ -63,6 +63,12 @@ enum DevSnapshot {
         state.layerDamage = Balance.hp(depth: state.depth) * (Guardian.isAt(state.depth) ? Guardian.toughness * 0.45 : 0.8)
         state.bestDepth = intArg("--best", 0)
         state.veinRemaining = 20
+        func word(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
+        // --tunnel river, --visit mole, --hour 22.5, --bond 40: choices, visitors, light of the day, friendship.
+        if let t = word("--tunnel").flatMap(Tunnel.init(rawValue:)) { state.tunnel = t; state.tunnelDepth = Biome.at(depth: state.depth).startDepth }
+        if let v = word("--visit").flatMap(Visit.init(rawValue:)) { state.visit = v; state.visitRemaining = 3000; state.visitSerial = 1 }
+        Ambience.fixedHour = word("--hour").flatMap(Double.init) ?? 12
+        state.pipBond = intArg("--bond", 0)
         if let i = args.firstIndex(of: "--plumage"), i + 1 < args.count { state.plumage = Plumage(rawValue: args[i + 1]) ?? .canary }
 
         let app = NSApplication.shared
