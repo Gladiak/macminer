@@ -109,6 +109,7 @@ struct UpgradeRow: View {
         let affordable = e.canAfford(spec.id, count: n)
         let p = e.preview(spec.id, count: n)
         let best = unlocked && e.bestBuy(in: spec.currency) == spec.id
+        let undecided = !ToolPath.roads(of: spec.id).isEmpty && level >= ToolPath.level && e.path(of: spec.id) == nil && !e.has(.bothRoads)
         let icon = Sprites.shopIcons[spec.id]!
         let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.nugget
 
@@ -123,14 +124,18 @@ struct UpgradeRow: View {
                     Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name).font(.system(size: 11.5, weight: .bold)).fixedSize()
                     if unlocked {
                         LevelChip(text: n > 1 ? "Lv \(level) +\(n)" : "Lv \(level)")
-                        if best {
+                        // No room for two chips: the row's fill still says it is the best buy.
+                        if best, !undecided {
                             Text("Best buy").font(.system(size: 8.5, weight: .heavy)).fixedSize().foregroundStyle(Theme.onAccent)
                                 .padding(.horizontal, 4).padding(.vertical, 1)
                                 .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
                         }
-                        if let road = e.path(of: spec.id) {
+                        if let road = e.path(of: spec.id), !e.has(.bothRoads) {
                             Text(road.name).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.gem).help(road.effect)
-                        } else if e.pathToChoose == spec.id || !ToolPath.roads(of: spec.id).isEmpty && level >= ToolPath.level {
+                        } else if e.has(.bothRoads), level >= ToolPath.level, !ToolPath.roads(of: spec.id).isEmpty {
+                            Text("Both roads").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.gem)
+                                .help(ToolPath.roads(of: spec.id).map(\.effect).joined(separator: "; "))
+                        } else if undecided {
                             Button { model.card = .road(spec.id) } label: {
                                 Text("Choose a road").font(.system(size: 8.5, weight: .heavy)).foregroundStyle(Theme.onAccent).fixedSize()
                                     .padding(.horizontal, 5).padding(.vertical, 1)

@@ -91,6 +91,24 @@ struct PanelTests {
         }
     }
 
+    @Test("The Shop is never wider than the popover, whatever chips its rows carry", arguments: BuyMode.allCases)
+    func shopWidth(mode: BuyMode) {
+        let m = model(late: true)
+        m.buyMode = mode
+        for level in [49, 62, 180] {
+            for roads in [[], ToolPath.allCases] as [[ToolPath]] {
+                var s = m.engine.state
+                for u in UpgradeID.allCases { s.levels[u] = level }
+                s.paths = Dictionary(roads.map { ($0.tool, $0) }) { a, b in a.name.count > b.name.count ? a : b }
+                s.pixels = Big(1e60)
+                s.gems = Big(1e40)
+                m.engine.replaceState(s)
+                let size = NSHostingController(rootView: ShopView(model: m)).sizeThatFits(in: CGSize(width: MineScene.sceneSize.width, height: PopoverView.panelHeight))
+                #expect(size.width <= MineScene.sceneSize.width, "level \(level)")
+            }
+        }
+    }
+
     @Test("Every tab fits below the scene", arguments: [false, true])
     func tabs(late: Bool) {
         let m = model(late: late)

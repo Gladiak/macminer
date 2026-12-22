@@ -500,7 +500,6 @@ final class MineScene: SKScene {
                          .removeFromParent()]))
     }
 
-    /// Name of the biome the crew has just reached.
     /// Called when gems leave the scene towards the counter above it.
     var onGemsLanded: (() -> Void)?
 
@@ -524,6 +523,7 @@ final class MineScene: SKScene {
         n.run(.sequence([.wait(forDuration: Double(find.column) * 0.07), fly, .run { [weak self] in MainActor.assumeIsolated { self?.onGemsLanded?() } }, .removeFromParent()]))
     }
 
+    /// Name of the biome the crew has just reached.
     private func announce(_ b: Biome) {
         overlay.childNode(withName: "biome")?.removeFromParent()
         let img = PixelFont.render(b.name, color: Tiles.style(for: b).ore)

@@ -117,7 +117,7 @@ struct VillageView: View {
                 VillageCard(art: .journal, title: "Journal",
                             status: e.newPages > 0 ? "\(e.newPages) unread" : s.journal.isEmpty ? "Still blank" : "The crew writes",
                             highlight: waiting(.journal), narrow: true) { page = .journal }
-                VillageCard(art: .records, title: "Records", status: "Deepest \(s.deepestEver) m", highlight: false, narrow: true) { page = .records }
+                VillageCard(art: .records, title: "Records", status: "Best \(s.deepestEver) m", highlight: false, narrow: true) { page = .records }
             }
         }
         .padding(.horizontal, Space.edge).padding(.vertical, 8)
