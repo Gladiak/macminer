@@ -56,34 +56,35 @@ struct VillageView: View {
     private var cards: some View {
         let e = model.engine
         let s = e.state
-        return VStack(spacing: 6) {
-            VillageCard(symbol: "mug.fill", title: "Tavern", status: tavernStatus, highlight: e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }) {
+        return VStack(spacing: 5) {
+            VillageCard(art: .tavern, title: "Tavern", status: tavernStatus, highlight: e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }) {
                 page = .tavern
             }
-            VillageCard(symbol: "hammer.fill", title: "Forge", status: forgeStatus, highlight: e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false) {
+            VillageCard(art: .forge, title: "Forge", status: forgeStatus, highlight: e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false) {
                 page = .forge
             }
-            VillageCard(symbol: "map.fill", title: "Expeditions", status: expeditionStatus,
+            VillageCard(art: .expeditions, title: "Expeditions", status: expeditionStatus,
                         highlight: e.isExpeditionBack || e.canStartExpedition) { page = .expeditions }
-            VillageCard(symbol: "building.columns.fill", title: "Guild Hall",
+            VillageCard(art: .guildHall, title: "Guild Hall",
                         status: e.canRebirth ? "Rebirth ready: +\(e.shardsOnOffer) Core Shards"
                                              : "Rebirth from \(Rebirth.minDepth) m · this run \(s.maxDepth) m",
                         highlight: e.canRebirth) { page = .guildHall }
-            VillageCard(symbol: "rhombus.fill", title: "Core Shards",
+            VillageCard(art: .shards, title: "Core Shards",
                         status: s.lifetimeShards == 0 ? "Earned with your first Rebirth"
                                                       : "\(s.shards) to spend · +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems",
                         highlight: ShardNode.allCases.contains { e.canBuy($0) }) { page = .shards }
-            VillageCard(symbol: "book.closed.fill", title: "Records",
+            VillageCard(art: .records, title: "Records",
                         status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · stats and gems",
                         highlight: false) { page = .records }
         }
-        .padding(10)
+        .padding(8)
     }
 }
 
 /// A building of the Village, as a full-width card.
+/// A building card: its pixel-art sprite on a strip of grass, the name and what it has for you.
 private struct VillageCard: View {
-    let symbol: String
+    let art: VillageArt.Building
     let title: String
     let status: String
     let highlight: Bool
@@ -92,20 +93,23 @@ private struct VillageCard: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.bronze)
-                    .frame(width: 38, height: 38)
-                    .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(highlight ? Theme.bronze : Theme.line, lineWidth: highlight ? 1.5 : 1))
+                ZStack(alignment: .bottom) {
+                    LinearGradient(colors: [Theme.gem.opacity(0.10), Theme.bronze.opacity(0.10)], startPoint: .top, endPoint: .bottom)
+                    Rectangle().fill(Theme.green.opacity(0.22)).frame(height: 5)
+                    PixelIcon(image: VillageArt.sprites[art]!, scale: 1).padding(.bottom, 2)
+                }
+                .frame(width: 50)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
+                .padding(.vertical, 3)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.system(size: 13, weight: .bold))
                     Text(status).font(.system(size: 10)).foregroundStyle(highlight ? Theme.brass : Theme.muted).lineLimit(1)
                 }
                 Spacer(minLength: 4)
+                if highlight { Circle().fill(Theme.bronze).frame(width: 7, height: 7) }
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, 5).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(Theme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(highlight ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.6)))

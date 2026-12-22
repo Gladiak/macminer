@@ -444,6 +444,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | v1.3 Forge implemented: the collection limits the total grades per gem type, softer bonuses, bulk finds by type; save v6. First Rebirth now ~half a day (rebirthPacing bound 12 h → 9 h) | ✅ user request; numbers decided in simulation |
 | 2026-12-22 | Pacing kept faster (first Rebirth ~half a day); measured per opening instead of per minute. v1.4 companion pack: menu bar dot, "Since you last looked", Spend best, Round of ale 30 min every 2 h | ✅ user answer (§9, 16) and request |
 | 2026-12-22 | v1.5 Expeditions: Maggra leads them herself (the crew keeps digging), 1/4/8 h, rare gems only valued at the deepest point, real time without cap, no pixels or shards; save v7 | ✅ user request; design by Claude, recorded in §5b |
+| 2026-12-22 | Village cards show each building in pixel art (`Pixel/VillageArt.swift`) on a strip of grass, without a border, instead of SF Symbols; a dot marks the buildings with something waiting. Chosen over a 2×3 grid and a village map | ✅ user request ("too basic"; picked the list variant without the icon border) |
 
 ## 11. Notes
 
