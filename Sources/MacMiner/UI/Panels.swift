@@ -32,16 +32,20 @@ struct ShopView: View {
             .font(.system(size: 10))
             .frame(height: 22)
             .padding(.horizontal, 12).padding(.top, 3).padding(.bottom, 1)
-            VStack(spacing: 2) {
+            // Le righe si dividono tutta l'altezza disponibile: niente vuoto sotto la lista.
+            // Con poche righe (inizio partita) diventano più alte e mostrano anche la conseguenza concreta.
+            let roomy = visible.count <= 6
+            VStack(spacing: roomy ? 4 : 2) {
                 ForEach(visible, id: \.id) { spec in
-                    UpgradeRow(model: model, spec: spec, focused: focus == spec.id)
+                    UpgradeRow(model: model, spec: spec, focused: focus == spec.id, roomy: roomy)
+                        .frame(maxHeight: .infinity)
                         .onHover { inside in
                             if inside { hovered = spec.id } else if hovered == spec.id { hovered = nil }
                         }
                 }
             }
-            .padding(.horizontal, 8)
-            Spacer(minLength: 0)
+            .padding(.horizontal, 8).padding(.bottom, 4)
+            .frame(maxHeight: .infinity)
             UpgradeDetail(model: model, id: focus)
         }
     }
@@ -52,6 +56,8 @@ struct UpgradeRow: View {
     let model: AppModel
     let spec: UpgradeSpec
     let focused: Bool
+    /// Righe alte: icona più grande e seconda riga con la conseguenza concreta.
+    var roomy = false
 
     var body: some View {
         let e = model.engine
@@ -65,28 +71,37 @@ struct UpgradeRow: View {
         let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.pixelIcon
 
         HStack(spacing: 6) {
-            PixelIcon(image: Sprites.shopIcons[spec.id]!, scale: 1.4)
-                .frame(width: 22, height: 22)
+            PixelIcon(image: Sprites.shopIcons[spec.id]!, scale: roomy ? 2 : 1.4)
+                .frame(width: roomy ? 30 : 22, height: roomy ? 30 : 22)
                 .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
                 .overlay(RoundedRectangle(cornerRadius: 5).stroke(best ? Theme.ember : Theme.line, lineWidth: best ? 1.5 : 1))
                 .opacity(unlocked ? 1 : 0.35)
-            HStack(spacing: 4) {
-                Text(spec.name == "Squadra di nani" ? "Squadra" : spec.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
-                if unlocked { Text("\(level)").font(.system(size: 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper) }
-            }
-            .frame(width: 92, alignment: .leading)
-            if unlocked {
-                HStack(spacing: 3) {
-                    Text(p.before).foregroundStyle(Theme.muted)
-                    Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
-                    Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
-                    if let g = p.gain {
-                        Text("+\(NumberFormat.percent(g))").foregroundStyle(Color(hex: 0x8FCB6B)).fontWeight(.semibold)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 0) {
+                    HStack(spacing: 4) {
+                        Text(spec.name == "Squadra di nani" ? "Squadra" : spec.name)
+                            .font(.system(size: roomy ? 12 : 11, weight: .bold)).lineLimit(1)
+                        if unlocked { Text("\(level)").font(.system(size: roomy ? 10 : 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper) }
+                    }
+                    .frame(width: 92, alignment: .leading)
+                    if unlocked {
+                        HStack(spacing: 3) {
+                            Text(p.before).foregroundStyle(Theme.muted)
+                            Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
+                            Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
+                            if let g = p.gain {
+                                Text("+\(NumberFormat.percent(g))").foregroundStyle(Color(hex: 0x8FCB6B)).fontWeight(.semibold)
+                            }
+                        }
+                        .font(.system(size: roomy ? 11 : 10).monospacedDigit()).lineLimit(1)
+                    } else {
+                        Text("a \(spec.unlockDepth) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
                     }
                 }
-                .font(.system(size: 10).monospacedDigit()).lineLimit(1)
-            } else {
-                Text("a \(spec.unlockDepth) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                if roomy {
+                    Text(unlocked ? (p.note ?? p.stat) : "Si sblocca raggiungendo \(spec.unlockDepth) m")
+                        .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1)
+                }
             }
             Spacer(minLength: 2)
             Button { model.buy(spec.id) } label: {
@@ -95,7 +110,7 @@ struct UpgradeRow: View {
                     Text(NumberFormat.short(cost) + (n > 1 ? " ×\(n)" : ""))
                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
                 }
-                .frame(minWidth: 64, minHeight: 20)
+                .frame(minWidth: 64, minHeight: roomy ? 28 : 20)
                 .foregroundStyle(affordable ? Color(hex: 0x1A120A) : Theme.muted)
                 .background {
                     if affordable {
@@ -114,6 +129,7 @@ struct UpgradeRow: View {
             .accessibilityLabel("Compra \(spec.name) per \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gemme" : "pixel")")
         }
         .padding(.horizontal, 5).padding(.vertical, 1)
+        .frame(maxHeight: .infinity)
         .background((focused ? Theme.raised : Theme.raised.opacity(0.45)), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(focused ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.5)))
     }
