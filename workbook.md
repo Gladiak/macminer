@@ -77,12 +77,25 @@ Gem types (draft): the value is how many gems a find is worth.
 - [ ] Achievements
 - [ ] Optional sounds (hit, gem, purchase)
 
-### v0.3+
+### v1.1–v1.3: Village (design in §5b)
 
-- [ ] **Prestige, "Rebirth from the Core":** at 1000 m the run resets in exchange for _Core Shards_, which give a permanent multiplier
+- [ ] **v1.1 Rebirth** in the Guild Hall: Core Shards from 250 m, passive +5% per lifetime shard, shard tree
+- [ ] **v1.2 Tavern:** dwarf levels and abilities, three hires (Smith, Lamplighter, Scout), Round of ale
+- [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
+- [ ] Crew tab becomes **Village** (Tavern, Forge, Guild Hall cards; stats inside the Guild Hall)
+
+### Later
+
+- [ ] Expeditions (Maggra Deepdelve): send a dwarf away for 1–8 h for a chest
+- [ ] Gemologist: a permanent bonus for completing a biome's gem set
+- [ ] Forks in the shaft every 100 m (gem-rich or pixel-rich branch)
+- [ ] Guardian layers every 100 m, with a reward
+- [ ] Rotating merchant offer
+- [ ] Achievements with a small permanent multiplier
 - [ ] Pickaxe and miner skins
 - [ ] Widget (WidgetKit) for Notification Center / the desktop
 - [ ] Save sync via iCloud
+- Avoid: daily login rewards and other fear-of-missing-out mechanics.
 
 ## 5. Upgrades and endless balance
 
@@ -125,6 +138,111 @@ Model reworked on 2026-12-22 because the game was painfully slow: the simulation
 Before the rework, after 1 h you were at 87 m with 3 purchases. In the long run the pacing slows down a lot: prestige (phase 2) will be the way to start over.
 
 **v3** saves: levels, gems and records are kept. Spendable pixels start from zero. If with the new HP the current layer would be too hard, the game climbs back up to a layer that breaks in ~10 s. New fields are only written if they differ from their initial value, so the checksum of v1/v2 files stays valid.
+
+## 5b. Expansion: Rebirth, Tavern, Forge (design draft)
+
+Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Tavern → Forge. Every number below is a **first draft**: before implementing, each feature gets a simulation run and the `pacing` test is extended.
+
+**Problems these features solve**
+
+1. The long tail stalls: after one day a purchase every ~30 min, after a week every ~2 h (§5).
+2. Late in a run pixels have only four ever more expensive upgrades to go to.
+3. Gem types only change the value of a find; the collection is just a counter.
+4. Dwarves are cosmetic: only their number matters.
+5. A session has one decision only: which upgrade to buy.
+
+**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows three cards: **Tavern**, **Forge** and **Guild Hall** (the Rebirth). Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. The stats move into the Guild Hall panel. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
+
+### Rebirth ("Guild Hall")
+
+The run ends by choice: the Guild opens a new shaft, and the crew starts again from the surface, stronger.
+
+- **When:** available from **250 m** of max depth in the current run (about 1.5 h with today's pacing). The 1000 m of the original plan is out of reach: a week of play gives ~615 m.
+- **Reward: Core Shards.** `shards = floor(((maxDepth − 150) / 50)^1.6)` for the run.
+
+  | Max depth of the run | Shards |
+  | -------------------- | ------ |
+  | 250 m                | 3      |
+  | 350 m                | 9      |
+  | 500 m                | 22     |
+  | 615 m                | 35     |
+
+  The Guild Hall always shows "Rebirth now: +N shards", and how many more meters give the next shard.
+- **Passive bonus:** every shard **ever earned** gives +5% to pixels and gems (`× (1 + 0.05 × lifetime shards)`). Spending shards does not lower it, so spending is never a loss.
+- **Shard tree** (spending): small, readable, one row per node.
+
+  | Node            | Effect per level                                  | Cost (shards) | Max |
+  | --------------- | ------------------------------------------------- | ------------- | --- |
+  | Ancestral Pick  | +25% damage                                       | 1, 2, 3…      | —   |
+  | Guild Discount  | upgrade costs −5%                                 | 2, 4, 6…      | 10  |
+  | Head Start      | start each run with Pickaxe, Crew, Minecart at Lv 5 × level | 3, 6, 9… | 5 |
+  | Deep Lift       | start each run at 25 m × level (at most half the best depth) | 4, 8, 12… | 8 |
+  | Long Shifts     | +2 h offline cap                                  | 2, 4, 6…      | 6   |
+  | Lucky Lamps     | +1% base gem chance                               | 3, 6, 9…      | 5   |
+  | Contract Ledger | contract rewards +25%                             | 2, 4, 6…      | 8   |
+  | Fourth Contract | one more active contract                          | 15            | 1   |
+
+- **What resets:** depth, pixels, gems, upgrade levels, Tavern levels, active contracts, gem vein.
+- **What stays:** shards and shard tree, max depth ever reached, gems found by type (the collection), Forge sockets and inlays, hired dwarves, settings, statistics.
+- **Pacing targets:** first Rebirth within 2–3 h; the second run reaches the first run's depth in a third of the time; with Rebirths, the wait between purchases after one day stays under 10 min.
+- **Confirmation:** a native `NSAlert` with what is lost and what is gained, and an automatic backup of the save before the reset.
+
+### Tavern
+
+The dwarves stop being decoration: each one levels up and has an ability of their own. Levels are paid in **pixels**, which gives pixels a second destination.
+
+- **Unlock:** from the start (it is the first card of the Village).
+- **Dwarf levels:** a dwarf can be trained once they have joined. Cost `base × 1.9^level` in pixels, with `base` = 500, 2,000, 8,000, 30,000 in joining order. Effects use the same steps as upgrades: `(1 + step × level) × 2^(milestones)`, with a milestone every 25 levels.
+
+  | Dwarf              | Ability                                      | Step  |
+  | ------------------ | -------------------------------------------- | ----- |
+  | Brunilda Ironbeard | Rallying cry: swings/s of the whole crew     | +0.10 |
+  | Durgo Darkhammer   | Heavy blow: damage per hit                   | +0.12 |
+  | Ilsa Goldeye       | Keen eye: gem value, more weight to rare gems | +0.08 |
+  | Bofrik Whitestone  | Old habits: offline cap +1 h and offline yield +5% | per level |
+
+- **New hires:** three specialists can be hired with pixels when depth allows. They do not dig in the shaft (the scene keeps four dwarves) and they unlock something instead:
+
+  | Dwarf            | Role        | Hired from | Unlocks / effect                              |
+  | ---------------- | ----------- | ---------- | --------------------------------------------- |
+  | Grenna Ashforge  | Smith       | 150 m      | The **Forge**                                 |
+  | Odo Lanternwick  | Lamplighter | 300 m      | +2% base gem chance, gem vein lasts 50% longer |
+  | Maggra Deepdelve | Scout       | 450 m      | Later: Expeditions (sends a dwarf away for 1–8 h) |
+
+  Hires survive the Rebirth.
+- **Round of ale:** costs 4 minutes of current pixel production and doubles production for 10 minutes. Cooldown 1 h, no effect on offline progress. It rewards opening the popover without forcing it: there is no penalty for not using it.
+- **Panel layout:** one row per dwarf (face, name, level, ability before → after, Train button), plus the Round of ale button at the bottom. With 4 dwarves and 3 hires it fits in the panel like the Shop does.
+
+### Forge
+
+Gem types finally matter: the Smith inlays gems in the pickaxe, and every type gives a different bonus.
+
+- **Unlock:** hire Grenna Ashforge at the Tavern (150 m).
+- **Sockets:** the pickaxe has 1 socket, plus 1 for each pickaxe tier ever reached (Stone 2, Iron 3, Gold 4, Diamond 5, Obsidian 6). Sockets and inlays survive the Rebirth.
+- **Inlays:** each socket holds one gem type at a **grade** (1, 2, 3…). The same type can fill more sockets.
+  - **Cost:** gem currency, `cost = 10 × 3^(grade − 1)` × the type's value.
+  - **Requirement:** having found at least `5 × 2^(grade − 1)` gems of that type, ever. Finds are not consumed: the collection becomes progress.
+  - **Swap:** emptying a socket gives back half the gems spent.
+
+  | Gem      | Bonus per grade                         |
+  | -------- | --------------------------------------- |
+  | Quartz   | +6% swings/s                            |
+  | Ruby     | +10% damage                             |
+  | Sapphire | +3% critical hit chance (a crit hits ×5) |
+  | Emerald  | +0.5% gem chance (above the Lantern cap) |
+  | Amethyst | +10% gem value                          |
+  | Diamond  | +5% to everything                       |
+
+- **Choices:** with few sockets the player chooses a build: Ruby and Quartz to dig faster, Emerald and Amethyst to farm gems before a Rebirth, Diamond when there is one to spare.
+- **Visual:** inlaid gems appear on the pickaxe head in the shop icon and on the Dig Boss's pickaxe in the scene.
+- **Panel layout:** the six sockets in a row (empty, locked or filled), and under them the six gem types with found count, grade and Inlay button.
+
+### Technical notes
+
+- Save **v4**: new fields `shards`, `lifetimeShards`, `shardTree`, `rebirths`, `dwarfLevels`, `hires`, `aleUntil`, `aleCooldownUntil`, `sockets`. As for v3, they are written only when different from their default (§8, AGENTS.md).
+- All new formulas go in `Balance.swift` / a new `Village.swift` in MacMinerCore, with tests.
+- `UpgradePreview` gets the same treatment for dwarves and inlays: before → after and gain in %.
+- The `pacing` test learns to Rebirth (greedy: rebirth when the shards on offer are at least double the lifetime shards, or after 2 h without purchases).
 
 ## 6. Biomes
 
@@ -202,6 +320,16 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), *
 7. **Actual gem drop rate** it's an endless idle game, start slowly to then ensure infinite progression
 8. **Rendering in Swift:** SpriteKit
 
+**Village expansion (§5b)**: answer by editing below.
+
+9. **Name of the prestige:** "Rebirth" with "Core Shards", or something tied to opening a new shaft (e.g. "New Shaft" with "Guild Renown")?
+10. **Rebirth threshold:** 250 m (first Rebirth after ~1.5 h) or later?
+11. **Tavern levels:** reset with the Rebirth (proposed) or kept?
+12. **Round of ale:** keep it (an optional reason to open the popover) or drop it?
+13. **Village tab:** replace the Crew tab (proposed) or add a fifth tab?
+14. **New dwarves:** are Grenna Ashforge, Odo Lanternwick and Maggra Deepdelve good names and roles?
+15. **Forge swap:** emptying a socket gives back half the gems (proposed), all of them, or none?
+
 ## 10. Decision log
 
 | Date       | Decision                                                                            | Status             |
@@ -236,6 +364,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), *
 | 2026-12-22 | `README.md` with screenshots generated by `--snapshot`, `AGENTS.md` with the conventions | ✅ user request |
 | 2026-12-22 | `config/app.env` for packaging data; balance stays in Swift                         | ✅                 |
 | 2026-12-22 | Whole project translated to English: app UI, code comments, tests, docs             | ✅ user request    |
+| 2026-12-22 | Expansion order: Rebirth → Tavern → Forge, in a Village tab (draft in §5b)        | ✅ user request |
 
 ## 11. Notes
 
