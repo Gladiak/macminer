@@ -130,11 +130,11 @@ struct HUDView: View {
         let e = model.engine
         HStack(alignment: .center, spacing: 0) {
             // Pixels and their income together: the rate is a property of the currency, not a stat of its own.
-            stat(icon: PixelIcon(image: Sprites.nugget, scale: 1.6), "Pixels", NumberFormat.short(e.state.pixels),
+            stat(icon: PixelIcon(image: Sprites.nugget, scale: 1.6), "Pixels", LivePixels(engine: e),
                  sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + "/s", subColor: Theme.green)
-            stat(icon: GemCounterIcon(pulse: model.gemPulse), "Gems", NumberFormat.short(e.state.gems), color: Theme.gem,
+            stat(icon: GemCounterIcon(pulse: model.gemPulse), "Gems", Text(NumberFormat.short(e.state.gems)), color: Theme.gem,
                  sub: "gems", subColor: Theme.muted)
-            stat(icon: PixelIcon(image: Sprites.depthIcon, scale: 1.6), "Depth", "\(e.state.depth) m", sub: e.biome.name, subColor: Theme.muted)
+            stat(icon: PixelIcon(image: Sprites.depthIcon, scale: 1.6), "Depth", Text("\(e.state.depth) m"), sub: e.biome.name, subColor: Theme.muted)
             Button { model.togglePause() } label: {
                 Image(systemName: e.isPaused ? "play.fill" : "pause.fill").font(.system(size: 11))
             }
@@ -146,12 +146,12 @@ struct HUDView: View {
         .background(Theme.bg)
     }
 
-    private func stat(icon: some View, _ label: String, _ value: String, color: Color = Theme.text,
+    private func stat(icon: some View, _ label: String, _ value: some View, color: Color = Theme.text,
                       sub: String, subColor: Color) -> some View {
         HStack(alignment: .center, spacing: 7) {
             icon.frame(width: 16)
             VStack(alignment: .leading, spacing: 0) {
-                Text(value).font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+                value.font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
                 Text(sub).font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundStyle(subColor).lineLimit(1)
             }
         }
@@ -159,6 +159,15 @@ struct HUDView: View {
         .help(label)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
+    }
+}
+
+/// The one number that never stands still.
+private struct LivePixels: View {
+    let engine: GameEngine
+    var body: some View {
+        _ = engine.beat
+        return Text(NumberFormat.short(engine.state.pixels))
     }
 }
 
@@ -255,7 +264,7 @@ struct SceneOverlay: View {
                         .allowsHitTesting(false)
                         .transition(.opacity)
                 }
-                HPBar(progress: e.layerProgress)
+                HPBar(engine: e)
                     .padding(.horizontal, 110).padding(.bottom, 8)
                     .allowsHitTesting(false)
             }
@@ -289,10 +298,12 @@ struct SceneOverlay: View {
 }
 
 struct HPBar: View {
-    let progress: Double
+    let engine: GameEngine
 
     var body: some View {
-        GeometryReader { g in
+        _ = engine.beat
+        let progress = engine.layerProgress
+        return GeometryReader { g in
             ZStack(alignment: .leading) {
                 Rectangle().fill(Theme.crust.opacity(0.55))
                 Rectangle().fill(Theme.barFill)

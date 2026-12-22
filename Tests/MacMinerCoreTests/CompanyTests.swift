@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 
 @testable import MacMinerCore
@@ -147,5 +148,21 @@ struct CompanyTests {
         for key in ["pip", "journal", "visit", "tunnel", "paths", "oath", "seals", "plumage", "pagesRead", "nextVisitIn"] { #expect(!json.contains("\"\(key)")) }
         let v8 = json.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 8")
         #expect(try SaveCodec.decode(Data(v8.utf8)).get().state.shiftsDone == 4)
+    }
+
+    /// The window redraws when it is told to, not at every tick: that is what keeps it light.
+    @Test func ticksAreQuietAndActionsAreNot() {
+        let e = GameEngine(state: { var s = GameState(seed: 5); s.pixels = Big(1e6); return s }())
+        final class Flag: @unchecked Sendable { var on = false }
+        func heard(_ act: () -> Void) -> Bool {
+            let f = Flag()
+            withObservationTracking { _ = e.state.pixels } onChange: { f.on = true }
+            act()
+            return f.on
+        }
+        #expect(!heard { e.tick(0.1) })
+        #expect(heard { e.refresh() })
+        #expect(heard { e.buy(.pickaxe) })
+        #expect(heard { e.manualHit() })
     }
 }

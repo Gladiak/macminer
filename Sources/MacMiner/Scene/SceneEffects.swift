@@ -1,4 +1,3 @@
-import CoreImage
 import CoreGraphics
 import SpriteKit
 
@@ -24,42 +23,30 @@ enum GraphicsQuality: String, CaseIterable, Identifiable {
     }
 }
 
-/// Tilt-shift filter: blurs the top and bottom bands of the image (diorama effect).
-/// SpriteKit sets `inputImage` via KVC; the mask adapts to the actual size.
-final class TiltShiftFilter: CIFilter {
-    @objc dynamic var inputImage: CIImage?
-    var radius: Double = 3.2
-    var band: Double = 0.30
+/// Tilt-shift: softens the top and bottom bands of the image (diorama effect). A shader rather than a Core Image
+/// filter: the same picture for a fraction of the processor time.
+@MainActor
+enum TiltShift {
+    /// Share of the height that each band takes, and how far apart the samples are, in pixels.
+    private static let band = 0.16, reach = 1.5
 
-    override var outputImage: CIImage? {
-        guard let input = inputImage else { return nil }
-        let e = input.extent
-        guard e.height > 0, e.width.isFinite else { return input }
-        // The mask depends on the size alone: built once, not at every frame.
-        let mask = bands(e)
-        let blurred = CIFilter(name: "CIMaskedVariableBlur", parameters: [
-            kCIInputImageKey: input.clampedToExtent(), "inputMask": mask, kCIInputRadiusKey: radius,
-        ])!.outputImage
-        return blurred?.cropped(to: e)
-    }
-
-    private var made: (extent: CGRect, mask: CIImage)?
-
-    private func bands(_ e: CGRect) -> CIImage {
-        if let made, made.extent == e { return made.mask }
-        let top = CIFilter(name: "CILinearGradient", parameters: [
-            "inputPoint0": CIVector(x: 0, y: e.maxY), "inputColor0": CIColor.white,
-            "inputPoint1": CIVector(x: 0, y: e.maxY - e.height * band), "inputColor1": CIColor.black,
-        ])!.outputImage!
-        let bottom = CIFilter(name: "CILinearGradient", parameters: [
-            "inputPoint0": CIVector(x: 0, y: e.minY), "inputColor0": CIColor.white,
-            "inputPoint1": CIVector(x: 0, y: e.minY + e.height * band), "inputColor1": CIColor.black,
-        ])!.outputImage!
-        let mask = CIFilter(name: "CIAdditionCompositing", parameters: [
-            kCIInputImageKey: top, kCIInputBackgroundImageKey: bottom,
-        ])!.outputImage!.cropped(to: e)
-        made = (e, mask)
-        return mask
+    static func shader() -> SKShader {
+        SKShader(source: """
+        void main() {
+            float y = gl_FragCoord.y / u_height;
+            float k = clamp(1.0 - min(y, 1.0 - y) / \(band), 0.0, 1.0);
+            vec4 c = texture2D(u_texture, v_tex_coord);
+            if (k > 0.02) {
+                vec2 d = vec2(abs(dfdx(v_tex_coord.x)), abs(dfdy(v_tex_coord.y))) * (\(reach) * k);
+                vec4 cross = texture2D(u_texture, v_tex_coord + vec2(d.x, 0.0)) + texture2D(u_texture, v_tex_coord - vec2(d.x, 0.0))
+                    + texture2D(u_texture, v_tex_coord + vec2(0.0, d.y)) + texture2D(u_texture, v_tex_coord - vec2(0.0, d.y));
+                vec4 corners = texture2D(u_texture, v_tex_coord + d) + texture2D(u_texture, v_tex_coord - d)
+                    + texture2D(u_texture, v_tex_coord + vec2(d.x, -d.y)) + texture2D(u_texture, v_tex_coord + vec2(-d.x, d.y));
+                c = c * 0.25 + cross * 0.125 + corners * 0.0625;
+            }
+            gl_FragColor = c;
+        }
+        """, uniforms: [SKUniform(name: "u_height", float: Float(MineScene.sceneSize.height * 2))])
     }
 }
 

@@ -154,6 +154,8 @@ final class AppModel {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick = Date()
     @ObservationIgnored private var lastSave = Date()
+    @ObservationIgnored private var lastRefresh = Date.distantPast
+    @ObservationIgnored private var lastBar = Date.distantPast
     @ObservationIgnored private var lastNotification = Date.distantPast
     @ObservationIgnored private var toastTask: Task<Void, Never>?
 
@@ -218,7 +220,15 @@ final class AppModel {
         }
         if now.timeIntervalSince(lastSave) >= 30 { save() }
         if isPopoverOpen { watchScene(now) }
-        onBarChange?()
+        // The screen needs the numbers twice a second, the menu bar once.
+        if isPopoverOpen, now.timeIntervalSince(lastRefresh) >= 0.45 {
+            lastRefresh = now
+            engine.refresh()
+        }
+        if now.timeIntervalSince(lastBar) >= 0.9 {
+            lastBar = now
+            onBarChange?()
+        }
     }
 
     private func popoverChanged() {
@@ -226,6 +236,8 @@ final class AppModel {
         skView?.isPaused = !isPopoverOpen
         card = nil
         engine.isWatched = isPopoverOpen
+        engine.refresh()
+        onBarChange?()
         if isPopoverOpen {
             engine.greetPip()
             scene?.snapCamera()

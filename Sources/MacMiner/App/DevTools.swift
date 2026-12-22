@@ -138,6 +138,11 @@ enum DevSnapshot {
             default: break
             }
             model.nextOath = word("--next-oath").flatMap(Oath.init(rawValue:))
+            if let seconds = word("--bench").flatMap(Double.init) {
+                benchWindow(model, tab: word("--tab").flatMap(PopoverTab.init) ?? .shop,
+                            page: word("--village").flatMap(VillageView.Page.init), seconds: seconds)
+                return
+            }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
             let size = view.fittingSize
@@ -163,6 +168,29 @@ enum DevSnapshot {
         }
         guard let last else { print("snapshot: no texture"); return }
         if count == 1 { AppIcon.writePNG(last, to: output) }
+    }
+
+    /// `--popover --bench SEC`: processor time of the whole window, live, off the screen.
+    private static func benchWindow(_ model: AppModel, tab: PopoverTab, page: VillageView.Page?, seconds: Double) {
+        model.isPopoverOpen = true
+        let view = NSHostingView(rootView: PopoverView(model: model, initialTab: tab, villagePage: page))
+        view.frame = NSRect(origin: .zero, size: view.fittingSize)
+        let win = NSWindow(contentRect: view.frame.offsetBy(dx: -2000, dy: -2000), styleMask: .borderless, backing: .buffered, defer: false)
+        win.contentView = view
+        win.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(3))
+        let from = processorTime(), start = Date(), frames = model.scene?.framesDrawn ?? 0
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+        let wall = Date().timeIntervalSince(start)
+        print(String(format: "window, %@: %.1f%% CPU, %.0f fps", page?.rawValue ?? tab.rawValue, (processorTime() - from) / wall * 100,
+                     Double((model.scene?.framesDrawn ?? 0) - frames) / wall))
+    }
+
+    /// Seconds of processor time used so far.
+    private static func processorTime() -> Double {
+        var r = rusage()
+        getrusage(RUSAGE_SELF, &r)
+        return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6
     }
 
     /// Sheet of the guardians (eyes open, shut, angry) and of the relics.
@@ -250,19 +278,14 @@ enum DevSnapshot {
         if let i = args.firstIndex(of: "--pip"), i + 1 < args.count { scene.pip.rehearse(args[i + 1]) }
         // --bench SEC: processor time of the scene and of one closed-popover second, no image.
         if let i = args.firstIndex(of: "--bench"), i + 1 < args.count, let seconds = Double(args[i + 1]) {
-            func cpu() -> Double {
-                var r = rusage()
-                getrusage(RUSAGE_SELF, &r)
-                return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6
-            }
             RunLoop.main.run(until: Date().addingTimeInterval(2))
-            let from = cpu(), frames = scene.framesDrawn, start = Date()
+            let from = processorTime(), frames = scene.framesDrawn, start = Date()
             RunLoop.main.run(until: Date().addingTimeInterval(seconds))
             let wall = Date().timeIntervalSince(start)
-            print(String(format: "scene %.1f%% CPU, %.0f fps", (cpu() - from) / wall * 100, Double(scene.framesDrawn - frames) / wall))
-            let t = cpu()
+            print(String(format: "scene %.1f%% CPU, %.0f fps", (processorTime() - from) / wall * 100, Double(scene.framesDrawn - frames) / wall))
+            let t = processorTime()
             for _ in 0..<1000 { engine.tick(1); _ = engine.needsAttention; _ = BarStat.title([.pixels, .gems, .depth], engine: engine) }
-            print(String(format: "closed: %.3f ms a second", (cpu() - t)))
+            print(String(format: "closed: %.3f ms a second", (processorTime() - t)))
             return nil
         }
         func play(_ seconds: Double) -> CGImage? {

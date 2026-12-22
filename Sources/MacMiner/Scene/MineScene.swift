@@ -203,13 +203,9 @@ final class MineScene: SKScene {
         case .saver: (useTilt, useDust, useFg) = (false, false, false)
         }
         if useTilt {
-            let f = TiltShiftFilter()
-            f.radius = 1.25
-            f.band = 0.16
-            tilt.filter = f
+            if tilt.shader == nil { tilt.shader = TiltShift.shader() }
             tilt.shouldEnableEffects = true
         } else {
-            tilt.filter = nil
             tilt.shouldEnableEffects = false
         }
         fgSprite.isHidden = !useFg
@@ -218,6 +214,8 @@ final class MineScene: SKScene {
     }
 
     override func didMove(to view: SKView) {
+        let scale = view.window?.backingScaleFactor ?? 2
+        tilt.shader?.uniformNamed("u_height")?.floatValue = Float(Self.sceneSize.height * scale)
         view.preferredFramesPerSecond = quality.framesPerSecond
         if engineListener == nil {
             engineListener = engine.addListener { [weak self] e in self?.handle(e) }

@@ -60,13 +60,32 @@ public struct OfflineReport: Sendable, Equatable {
 @MainActor
 @Observable
 public final class GameEngine {
-    public private(set) var state: GameState
+    /// The game. It changes at every tick, far more often than a screen needs: whoever observes it hears of the ticks
+    /// only at `refresh()`, and at once of everything else (purchases, choices, clicks).
+    public private(set) var state: GameState {
+        get {
+            _ = revision
+            return game
+        }
+        _modify {
+            yield &game
+            if !isTicking { revision &+= 1 }
+        }
+    }
+    @ObservationIgnored private var game: GameState
+    @ObservationIgnored private var isTicking = false
+    private var revision = 0
+    /// Goes up at every tick while the player is looking: for the few things that move all the time.
+    public private(set) var beat = 0
     public var isPaused = false
+
+    /// Tells the observers what the last ticks changed.
+    public func refresh() { revision &+= 1 }
 
     @ObservationIgnored private var listeners: [UUID: @MainActor (GameEvent) -> Void] = [:]
 
     public init(state: GameState) {
-        self.state = state
+        game = state
         refillContracts()
     }
 
@@ -195,6 +214,11 @@ public final class GameEngine {
 
     public func tick(_ dt: Double) {
         guard !isPaused, dt > 0 else { return }
+        isTicking = true
+        defer {
+            isTicking = false
+            if isWatched { beat &+= 1 }
+        }
         state.playTime += dt
         tickEvents(dt)
         applyDamage(baseDPS * dt)
