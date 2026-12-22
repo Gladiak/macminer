@@ -2,16 +2,16 @@ import CoreImage
 import CoreGraphics
 import SpriteKit
 
-/// Qualità grafica (Opzioni).
+/// Graphics quality (Settings).
 enum GraphicsQuality: String, CaseIterable, Identifiable {
     case high, balanced, saver
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .high: "Alta"
-        case .balanced: "Bilanciata"
-        case .saver: "Risparmio"
+        case .high: "High"
+        case .balanced: "Balanced"
+        case .saver: "Saver"
         }
     }
 
@@ -24,8 +24,8 @@ enum GraphicsQuality: String, CaseIterable, Identifiable {
     }
 }
 
-/// Filtro tilt-shift: sfoca le bande alta e bassa dell'immagine (effetto diorama).
-/// SpriteKit imposta `inputImage` via KVC; la maschera si adatta alla dimensione reale.
+/// Tilt-shift filter: blurs the top and bottom bands of the image (diorama effect).
+/// SpriteKit sets `inputImage` via KVC; the mask adapts to the actual size.
 final class TiltShiftFilter: CIFilter {
     @objc dynamic var inputImage: CIImage?
     var radius: Double = 3.2
@@ -53,7 +53,7 @@ final class TiltShiftFilter: CIFilter {
     }
 }
 
-/// Texture generate al volo (gradienti morbidi per luci, vignetta, color grading).
+/// Textures generated on the fly (soft gradients for lights, vignette, color grading).
 @MainActor
 enum EffectTextures {
     static let radial: SKTexture = {
@@ -90,7 +90,7 @@ enum EffectTextures {
         return SKTexture(cgImage: ctx.makeImage()!)
     }
 
-    /// Gradiente per blend `.multiplyX2`: grigio 50% = neutro; ombre fredde in alto, luci calde in basso.
+    /// Gradient for `.multiplyX2` blending: 50% gray = neutral; cool shadows on top, warm highlights at the bottom.
     static let grade: SKTexture = {
         let ctx = CGContext(data: nil, width: 4, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!

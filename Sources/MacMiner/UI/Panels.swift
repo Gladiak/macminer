@@ -1,14 +1,14 @@
 import SwiftUI
 import MacMinerCore
 
-// MARK: - Negozio
+// MARK: - Shop
 
 struct ShopView: View {
     @Bindable var model: AppModel
-    /// Il potenziamento di cui la barra in basso mostra i dettagli (sotto il mouse).
+    /// The upgrade whose details the bottom bar shows (under the mouse).
     @State private var hovered: UpgradeID?
 
-    /// Sbloccati, più il prossimo da sbloccare: niente righe inutili, niente scroll.
+    /// Unlocked ones plus the next to unlock: no useless rows, no scrolling.
     private var visible: [UpgradeSpec] {
         let e = model.engine
         let unlocked = UpgradeSpec.all.filter { e.isUnlocked($0.id) }
@@ -22,18 +22,17 @@ struct ShopView: View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 PixelIcon(image: Sprites.pixelIcon, scale: 1.2)
-                Text("scavo").foregroundStyle(Theme.muted)
+                Text("digging").foregroundStyle(Theme.muted)
                 PixelIcon(image: Sprites.gemIcon, scale: 1.2).padding(.leading, 4)
-                Text("speciali").foregroundStyle(Theme.muted)
+                Text("specials").foregroundStyle(Theme.muted)
                 Spacer()
-                Segmented(options: BuyMode.allCases, selection: $model.buyMode) { $0.label }
-                    .scaleEffect(0.85, anchor: .trailing)
+                Segmented(options: BuyMode.allCases, selection: $model.buyMode, compact: true) { $0.label }
             }
             .font(.system(size: 10))
             .frame(height: 22)
             .padding(.horizontal, 12).padding(.top, 3).padding(.bottom, 1)
-            // Le righe si dividono tutta l'altezza disponibile: niente vuoto sotto la lista.
-            // Con poche righe (inizio partita) diventano più alte e mostrano anche la conseguenza concreta.
+            // Rows share all the available height: no empty space under the list.
+            // With few rows (early game) they get taller and also show the concrete effect.
             let roomy = visible.count <= 6
             VStack(spacing: roomy ? 4 : 2) {
                 ForEach(visible, id: \.id) { spec in
@@ -51,12 +50,12 @@ struct ShopView: View {
     }
 }
 
-/// Una riga del negozio: tutto su una linea, i dettagli sono nella barra in basso.
+/// One shop row: everything on one line, details live in the bottom bar.
 struct UpgradeRow: View {
     let model: AppModel
     let spec: UpgradeSpec
     let focused: Bool
-    /// Righe alte: icona più grande e seconda riga con la conseguenza concreta.
+    /// Tall rows: bigger icon and a second line with the concrete effect.
     var roomy = false
 
     var body: some View {
@@ -79,11 +78,11 @@ struct UpgradeRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 0) {
                     HStack(spacing: 4) {
-                        Text(spec.name == "Squadra di nani" ? "Squadra" : spec.name)
+                        Text(spec.name == "Dwarf Crew" ? "Crew" : spec.name)
                             .font(.system(size: roomy ? 12 : 11, weight: .bold)).lineLimit(1)
                         if unlocked { Text("\(level)").font(.system(size: roomy ? 10 : 9, weight: .bold).monospacedDigit()).foregroundStyle(Theme.copper) }
                     }
-                    .frame(width: 92, alignment: .leading)
+                    .frame(width: 84, alignment: .leading)
                     if unlocked {
                         HStack(spacing: 3) {
                             Text(p.before).foregroundStyle(Theme.muted)
@@ -94,23 +93,33 @@ struct UpgradeRow: View {
                             }
                         }
                         .font(.system(size: roomy ? 11 : 10).monospacedDigit()).lineLimit(1)
+                        .layoutPriority(-1)
                     } else {
-                        Text("a \(spec.unlockDepth) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                        Text("at \(spec.unlockDepth) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
                     }
                 }
                 if roomy {
-                    Text(unlocked ? (p.note ?? p.stat) : "Si sblocca raggiungendo \(spec.unlockDepth) m")
+                    Text(unlocked ? (p.note ?? p.stat) : "Unlocks at \(spec.unlockDepth) m")
                         .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 2)
             Button { model.buy(spec.id) } label: {
+                // The label never shrinks: the button grows and the middle column gives up width.
                 HStack(spacing: 3) {
                     PixelIcon(image: coin, scale: 1.1)
-                    Text(NumberFormat.short(cost) + (n > 1 ? " ×\(n)" : ""))
+                    Text(NumberFormat.short(cost))
                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                    if n > 1 {
+                        Text("×\(n)")
+                            .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
+                            .opacity(0.7)
+                    }
                 }
-                .frame(minWidth: 64, minHeight: roomy ? 28 : 20)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .frame(minWidth: 72, minHeight: roomy ? 28 : 20)
                 .foregroundStyle(affordable ? Color(hex: 0x1A120A) : Theme.muted)
                 .background {
                     if affordable {
@@ -126,7 +135,7 @@ struct UpgradeRow: View {
             .buttonStyle(.plain)
             .disabled(!affordable)
             .opacity(unlocked ? 1 : 0.4)
-            .accessibilityLabel("Compra \(spec.name) per \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gemme" : "pixel")")
+            .accessibilityLabel("Buy \(spec.name) for \(NumberFormat.short(cost)) \(spec.currency == .gems ? "gems" : "pixels")")
         }
         .padding(.horizontal, 5).padding(.vertical, 1)
         .frame(maxHeight: .infinity)
@@ -135,8 +144,8 @@ struct UpgradeRow: View {
     }
 }
 
-/// Barra fissa in fondo alla bottega: cosa cambia davvero con l'acquisto sotto il mouse
-/// (o con quello consigliato).
+/// Fixed bar at the bottom of the shop: what the purchase under the mouse
+/// (or the recommended one) actually changes.
 struct UpgradeDetail: View {
     let model: AppModel
     let id: UpgradeID
@@ -151,7 +160,7 @@ struct UpgradeDetail: View {
                 Text(spec.name).font(.system(size: 11, weight: .bold))
                 if e.isUnlocked(id) { Text("· \(p.stat)").font(.system(size: 10)).foregroundStyle(Theme.muted) }
                 if best {
-                    Text("Conviene!").font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: 0x1A120A))
+                    Text("Best buy!").font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: 0x1A120A))
                         .padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
                 }
@@ -169,7 +178,7 @@ struct UpgradeDetail: View {
                 }
                 .font(.system(size: 10)).lineLimit(1)
             } else {
-                Text("Si sblocca raggiungendo \(spec.unlockDepth) m.").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                Text("Unlocks at \(spec.unlockDepth) m.").font(.system(size: 10)).foregroundStyle(Theme.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,9 +188,9 @@ struct UpgradeDetail: View {
     }
 }
 
-// MARK: - Contratti
+// MARK: - Contracts
 
-/// Contratti della gilda: tre obiettivi brevi, con premio da riscuotere.
+/// Guild contracts: three short goals, each with a reward to claim.
 struct ContractsView: View {
     let model: AppModel
 
@@ -190,11 +199,11 @@ struct ContractsView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "scroll.fill").foregroundStyle(Theme.bronze)
-                Text("Contratti della gilda").font(.system(size: 12, weight: .bold))
+                Text("Guild Contracts").font(.system(size: 12, weight: .bold))
                 Spacer()
-                Text("riscossi: \(e.state.contractsDone)").font(.system(size: 10)).foregroundStyle(Theme.muted)
+                Text("claimed: \(e.state.contractsDone)").font(.system(size: 10)).foregroundStyle(Theme.muted)
             }
-            Text("Obiettivi di pochi minuti. Completali e riscuoti gemme e pixel; ne arriva subito uno nuovo.")
+            Text("Goals that take a few minutes. Complete them to claim gems and pixels; a new one arrives right away.")
                 .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             ForEach(e.state.contracts) { c in
                 ContractRow(model: model, contract: c)
@@ -227,12 +236,12 @@ struct ContractRow: View {
                     }
                 }
                 .frame(height: 6)
-                Text(done ? "Completato!" : (c.kind == .reachDepth ? "\(e.state.maxDepth) / \(c.target) m" : "\(c.progress(e.state)) / \(c.target)"))
+                Text(done ? "Complete!" : (c.kind == .reachDepth ? "\(e.state.maxDepth) / \(c.target) m" : "\(c.progress(e.state)) / \(c.target)"))
                     .font(.system(size: 10).monospacedDigit()).foregroundStyle(done ? Theme.brass : Theme.muted)
             }
             Button { model.claim(c.id) } label: {
                 VStack(spacing: 1) {
-                    Text(done ? "Riscuoti" : "Premio").font(.system(size: 9, weight: .heavy))
+                    Text(done ? "Claim" : "Reward").font(.system(size: 9, weight: .heavy))
                     HStack(spacing: 2) {
                         PixelIcon(image: Sprites.gemIcon, scale: 1.1)
                         Text("+\(c.rewardGems)").font(.system(size: 11, weight: .bold, design: .rounded))
@@ -240,6 +249,8 @@ struct ContractRow: View {
                         Text("+" + NumberFormat.short(e.pixelReward(c))).font(.system(size: 10, weight: .semibold, design: .rounded))
                     }
                 }
+                .fixedSize()
+                .padding(.horizontal, 8)
                 .frame(minWidth: 96, minHeight: 36)
                 .foregroundStyle(done ? Color(hex: 0x1A120A) : Theme.muted)
                 .background(RoundedRectangle(cornerRadius: 7).fill(done ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised)))
@@ -255,7 +266,7 @@ struct ContractRow: View {
     }
 }
 
-// MARK: - Statistiche
+// MARK: - Stats
 
 struct StatsView: View {
     let model: AppModel
@@ -265,17 +276,17 @@ struct StatsView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
-                    row("Pixel totali", NumberFormat.short(s.totalPixels))
-                    row("Gemme trovate in tutto", NumberFormat.short(s.totalGems))
-                    row("Strati scavati", "\(s.layersBroken)")
-                    row("Profondità massima", "\(s.maxDepth) m")
-                    row("Colpi manuali", "\(s.manualHits)")
-                    row("Tempo di gioco", NumberFormat.duration(s.playTime))
-                    row("Gemme al secondo (stima)", NumberFormat.rate(model.engine.expectedGemsPerSecond))
+                    row("Total pixels", NumberFormat.short(s.totalPixels))
+                    row("Gems found overall", NumberFormat.short(s.totalGems))
+                    row("Layers dug", "\(s.layersBroken)")
+                    row("Max depth", "\(s.maxDepth) m")
+                    row("Manual hits", "\(s.manualHits)")
+                    row("Play time", NumberFormat.duration(s.playTime))
+                    row("Gems per second (est.)", NumberFormat.rate(model.engine.expectedGemsPerSecond))
                 }
                 .font(.system(size: 11))
 
-                Text("La squadra").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.gold)
+                Text("The crew").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.gold)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(Dwarf.crew) { d in
                         let on = model.engine.level(.squad) >= d.joinsAtSquadLevel
@@ -284,7 +295,7 @@ struct StatsView: View {
                                 .saturation(on ? 1 : 0).opacity(on ? 1 : 0.4)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(d.name).font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                                Text(on ? d.role : "Squadra Lv \(d.joinsAtSquadLevel)")
+                                Text(on ? d.role : "Crew Lv \(d.joinsAtSquadLevel)")
                                     .font(.system(size: 9)).foregroundStyle(Theme.muted)
                             }
                             Spacer(minLength: 0)
@@ -292,7 +303,7 @@ struct StatsView: View {
                     }
                 }
 
-                Text("Gemme").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.gold)
+                Text("Gems").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.gold)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
                     ForEach(GemType.allCases) { g in
                         HStack(spacing: 4) {
@@ -317,7 +328,7 @@ struct StatsView: View {
     }
 }
 
-// MARK: - Opzioni
+// MARK: - Settings
 
 struct OptionsView: View {
     @Bindable var model: AppModel
@@ -325,32 +336,32 @@ struct OptionsView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                option("Barra dei menu", "Cosa mostrare accanto al piccone") {
+                option("Menu bar", "What to show next to the pickaxe") {
                     Segmented(options: BarMode.allCases, selection: $model.barMode) {
                         switch $0 {
-                        case .icon: "Icona"
+                        case .icon: "Icon"
                         case .pixels: "px/s"
                         case .pixelsAndGems: "px/s + ◆"
                         }
                     }
                 }
-                option("Qualità grafica", "HD-2D completo o risparmio batteria") {
+                option("Graphics quality", "Full HD-2D or battery saver") {
                     Segmented(options: GraphicsQuality.allCases, selection: $model.quality) { $0.label }
                 }
-                option("Avvia al login", nil) {
+                option("Launch at login", nil) {
                     Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
                         .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
-                option("Notifiche gemme rare", "Smeraldo o superiore, senza suoni") {
+                option("Rare gem notifications", "Emerald or better, no sound") {
                     Toggle("", isOn: $model.notifyRareGems).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
-                option("Salvataggio", "File .json, per backup o per passare a un altro Mac") { EmptyView() }
+                option("Save file", "A .json file, for backups or moving to another Mac") { EmptyView() }
                 HStack(spacing: 6) {
-                    Button("Esporta…") { model.exportSave() }
-                    Button("Importa…") { model.importSave() }
-                    Button("Backup") { model.revealBackups() }
+                    Button("Export…") { model.exportSave() }
+                    Button("Import…") { model.importSave() }
+                    Button("Backups") { model.revealBackups() }
                     Spacer()
-                    Button("Ricomincia…", role: .destructive) { model.resetGame() }
+                    Button("Start over…", role: .destructive) { model.resetGame() }
                 }
                 .controlSize(.small)
                 .padding(.vertical, 6)
@@ -358,7 +369,7 @@ struct OptionsView: View {
                     Text("MacMiner \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                         .font(.system(size: 10)).foregroundStyle(Theme.muted)
                     Spacer()
-                    Button("Esci") { NSApp.terminate(nil) }.controlSize(.small)
+                    Button("Quit") { NSApp.terminate(nil) }.controlSize(.small)
                 }
                 .padding(.top, 6)
             }

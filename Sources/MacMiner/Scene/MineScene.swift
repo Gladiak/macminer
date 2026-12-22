@@ -2,24 +2,24 @@ import AppKit
 import SpriteKit
 import MacMinerCore
 
-/// La miniera HD-2D: pixel art a bassa risoluzione (184×122) disegnata in software su tre piani
-/// (sfondo, scena, primo piano), più luci morbide, bagliori, sfocature e polvere sopra.
+/// The HD-2D mine: low-res pixel art (184×122) drawn in software on three layers
+/// (background, scene, foreground), plus soft lights, glows, blur and dust on top.
 @MainActor
 final class MineScene: SKScene {
-    // Griglia della scena, in pixel dell'arte.
+    // Scene grid, in art pixels.
     static let T = 12, W = 184, H = 122
     static let OX = Int((Double(W) / 2 - Double(7 * T + 6)).rounded())
     static let shaft = [6, 7, 8]
     static let halfWidths = [0, 1, 1, 2, 3, 5]
     static let pixelScale: CGFloat = 2
     static let sceneSize = CGSize(width: CGFloat(W) * pixelScale, height: CGFloat(H) * pixelScale)
-    /// Risoluzione delle mappe di luce (metà dell'arte: vengono sfumate dal filtro lineare).
+    /// Light map resolution (half the art: the linear filter smooths them).
     static let LW = W / 2, LH = H / 2 + 1
 
     let engine: GameEngine
     var quality: GraphicsQuality = .high { didSet { applyQuality() } }
 
-    // Piani in software
+    // Software layers
     private var bg = PixelCanvas(width: W, height: H)
     private var mid = PixelCanvas(width: W, height: H)
     private var fg = PixelCanvas(width: W, height: H)
@@ -34,7 +34,7 @@ final class MineScene: SKScene {
     private let lightTex = SKMutableTexture(size: CGSize(width: LW, height: LH))
     private let glowTex = SKMutableTexture(size: CGSize(width: LW, height: LH))
 
-    // Nodi
+    // Nodes
     private let tilt = SKEffectNode()
     private let world = SKNode()
     private let bgBlur = SKEffectNode()
@@ -49,7 +49,7 @@ final class MineScene: SKScene {
     private let biomeTag = SKSpriteNode()
     private var dustNodes: [SKSpriteNode] = []
 
-    // Stato visivo
+    // Visual state
     private struct Particle { var x, y, vx, vy, life: Double; var col: RGBA; var g: Double }
     private struct Chunk { var img: PixelImage; var sx, sy: Int; var x, y, vx, vy, life: Double; var s: Int }
     private struct Light { var x, y, r: Double; var col: RGBA; var i: Double }
@@ -90,9 +90,9 @@ final class MineScene: SKScene {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) non supportato") }
+    required init?(coder: NSCoder) { fatalError("init(coder:) not supported") }
 
-    // MARK: Costruzione
+    // MARK: Setup
 
     private func sprite(_ tex: SKTexture, linear: Bool = false) -> SKSpriteNode {
         tex.filteringMode = linear ? .linear : .nearest
@@ -201,7 +201,7 @@ final class MineScene: SKScene {
         engineListener = nil
     }
 
-    /// Riallinea camera e nano allo strato corrente (dopo import, offline, riapertura).
+    /// Snaps camera and dwarf back to the current layer (after import, offline, reopening).
     func snapCamera() {
         let d = engine.state.depth
         camY = Double((d - 6) * Self.T + 2)
@@ -212,9 +212,9 @@ final class MineScene: SKScene {
         lastTime = 0
     }
 
-    // MARK: Coordinate
+    // MARK: Coordinates
 
-    /// Da pixel dell'arte (y in basso) a punti della scena (y in alto).
+    /// From art pixels (y down) to scene points (y up).
     private func scenePoint(_ x: Double, _ y: Double) -> CGPoint {
         CGPoint(x: x * Self.pixelScale, y: Self.sceneSize.height - y * Self.pixelScale)
     }
@@ -232,7 +232,7 @@ final class MineScene: SKScene {
 
     private func biome(_ r: Int) -> Biome { Biome.at(depth: max(0, r)) }
 
-    // MARK: Eventi del motore
+    // MARK: Engine events
 
     private func handle(_ e: GameEvent) {
         let T = Self.T, cx = Double(Self.OX + 7 * T + 6)
@@ -262,20 +262,20 @@ final class MineScene: SKScene {
             }
         case let .bulkLayers(count, _, _):
             burst(cx, Double(engine.state.depth * T), 40, [RGBA(0xFFD36B), RGBA(0xFFFFFF), RGBA(0xB9C2CF)], 2)
-            floatText("+\(count) strati", color: RGBA(0xFFD36B), at: cx, Double(engine.state.depth * T - 22))
+            floatText("+\(count) layers", color: RGBA(0xFFD36B), at: cx, Double(engine.state.depth * T - 22))
         case .explosion:
             flash = 1
             shake = 5
             burst(cx, Double(engine.state.depth * T + 6), 40, [RGBA(0xFFB347), RGBA(0xFF6A20), RGBA(0xFFF3C4), RGBA(0x4A2F22)], 2)
             floatText("BOOM!", color: RGBA(0xFF9A3A), at: cx, Double(engine.state.depth * T - 20))
         case let .dwarfJoined(d):
-            say(d, "Eccomi! Si scava!")
+            say(d, "Here I am! Let's dig!")
         default:
             break
         }
     }
 
-    // MARK: Clic
+    // MARK: Clicks
 
     override func mouseDown(with event: NSEvent) {
         engine.manualHit()
@@ -290,7 +290,7 @@ final class MineScene: SKScene {
         shake = max(shake, 0.8)
     }
 
-    // MARK: Effetti
+    // MARK: Effects
 
     private func burst(_ x: Double, _ y: Double, _ n: Int, _ cols: [RGBA], _ sp: Double = 1) {
         guard !cols.isEmpty else { return }
@@ -301,7 +301,7 @@ final class MineScene: SKScene {
         }
     }
 
-    /// Ogni blocco si spezza in 9 frammenti 4×4 che volano e ricadono.
+    /// Each block shatters into 9 4×4 chunks that fly off and fall back.
     private func shatter(_ r: Int, _ c: Int) {
         let img = Tiles.tile(biome(r), variant: Int(h(r, c, 1) * 4))
         let T = Self.T
@@ -314,7 +314,7 @@ final class MineScene: SKScene {
         }
     }
 
-    /// Crepe: rami deterministici per ogni blocco, rivelati man mano che il danno sale.
+    /// Cracks: deterministic branches per block, revealed as damage grows.
     private func crackPoints(_ r: Int, _ c: Int) -> [(Int, Int)] {
         let key = r &* 64 &+ c
         if let p = crackCache[key] { return p }
@@ -383,7 +383,7 @@ final class MineScene: SKScene {
         node.run(.sequence([.fadeIn(withDuration: 0.15), .moveBy(x: 0, y: 8, duration: 2.0), .fadeOut(withDuration: 0.3), .removeFromParent()]))
     }
 
-    // MARK: Aggiornamento
+    // MARK: Update
 
     override func update(_ currentTime: TimeInterval) {
         let dt = lastTime == 0 ? 1.0 / 60 : min(0.05, currentTime - lastTime)
@@ -420,7 +420,7 @@ final class MineScene: SKScene {
             burst(Double(Self.OX + 7 * T + 6), Double(d * T), 1, [RGBA(0xFFD36B), RGBA(0xFFFFFF)])
         }
 
-        // Il nano cade fino al nuovo strato; la camera lo segue.
+        // The dwarf drops to the new layer; the camera follows.
         let target = Double(d * T - 12)
         if target - minerY > Double(T * 8) { minerY = target - Double(T * 3) }
         if minerY < target {
@@ -465,7 +465,7 @@ final class MineScene: SKScene {
         if let s = spark { spark = s.t - dt * 6 > 0 ? (s.x, s.y, s.t - dt * 6) : nil }
     }
 
-    // MARK: Disegno: sfondo
+    // MARK: Drawing: background
 
     private func drawBackground() {
         let T = Self.T, W = Self.W, H = Self.H
@@ -495,7 +495,7 @@ final class MineScene: SKScene {
             bg.plot(lx, y + 10, RGBA(0xFFF6C2))
             if useBlur { lights.append(Light(x: Double(lx), y: Double(y + 10), r: 26, col: RGBA(0xFFB060), i: 0.55)) }
         }
-        // Lo sfondo è lontano: più scuro e meno saturo (come brightness .55 / saturate .9 nell'anteprima).
+        // The background is far away: darker and less saturated (like brightness .55 / saturate .9 in the mockup).
         let k = useBlur ? 0.55 : 0.45
         for i in bg.pixels.indices {
             let p = bg.pixels[i]
@@ -505,7 +505,7 @@ final class MineScene: SKScene {
         }
     }
 
-    // MARK: Disegno: miniera, nani, crepe
+    // MARK: Drawing: mine, dwarves, cracks
 
     private func plotF(_ x: Double, _ y: Double, _ c: RGBA) { mid.plot(Int(x.rounded()), Int(y.rounded()), c) }
 
@@ -588,7 +588,7 @@ final class MineScene: SKScene {
             }
         }
 
-        // Crepe sullo strato bersaglio
+        // Cracks on the target layer
         let dmg = engine.layerProgress
         let styleD = Tiles.style(for: biome(D))
         let hot = styleD.glow ?? RGBA(0xFFCF8A)
@@ -609,7 +609,7 @@ final class MineScene: SKScene {
             }
         }
 
-        // Torce sui gradoni
+        // Torches on the ledges
         for c in [3, 11] {
             var rt = D - 12
             while rt < D && isOpen(rt, c) { rt += 1 }
@@ -623,7 +623,7 @@ final class MineScene: SKScene {
             lights.append(Light(x: Double(x), y: Double(y + 1), r: 44 * (1 + 0.06 * sin(t * 13 + Double(c))), col: RGBA(0xFF9A40), i: 1))
         }
 
-        // La squadra di nani
+        // The dwarf crew
         let tier = PickaxeTier.at(level: engine.level(.pickaxe))
         let crew = engine.crew
         let spots: [(c: Int, row: Int, flip: Bool, ph: Double)] = [(7, 0, false, 0), (9, 2, false, 0.37), (5, 2, true, 0.71), (12, 4, false, 0.12)]
@@ -663,7 +663,7 @@ final class MineScene: SKScene {
         }
     }
 
-    // MARK: Disegno: primo piano
+    // MARK: Drawing: foreground
 
     private func drawForeground() {
         let W = Self.W, H = Self.H
@@ -688,7 +688,7 @@ final class MineScene: SKScene {
         }
     }
 
-    // MARK: Luci
+    // MARK: Lights
 
     private func computeLights() {
         let LW = Self.LW, LH = Self.LH
@@ -696,7 +696,7 @@ final class MineScene: SKScene {
         for i in 0..<(LW * LH * 3) { glowAcc[i] = 0 }
         for L in lights where L.i > 0.01 {
             let li = Float(min(1, L.i)), gi = Float(min(1.2, L.i))
-            // In texel: 1 texel = 2 pixel dell'arte.
+            // In texels: 1 texel = 2 art pixels.
             let cx = L.x / 2, cy = L.y / 2, R = L.r / 2, Rg = R * 0.8
             let x0 = max(0, Int(cx - R)), x1 = min(LW - 1, Int(cx + R) + 1)
             let y0 = max(0, Int(cy - R)), y1 = min(LH - 1, Int(cy + R) + 1)

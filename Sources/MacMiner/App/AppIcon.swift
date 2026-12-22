@@ -2,13 +2,13 @@ import AppKit
 import CoreImage
 import MacMinerCore
 
-/// Icona dell'app in HD-2D: pixel art 48×48 (nano col piccone alzato davanti a una gemma sospesa,
-/// in una caverna di cristallo) composta a 1024 px con luci morbide, sfondo sfocato, bokeh e vignetta.
+/// HD-2D app icon: 48×48 pixel art (a dwarf raising a pickaxe in front of a floating gem,
+/// in a crystal cavern) composed at 1024 px with soft lights, blurred background, bokeh and vignette.
 @MainActor
 enum AppIcon {
     static let N = 48
     static let S = 1024
-    /// Ogni pixel dell'arte vale 17 px: corpo dell'icona 816×816, centrato.
+    /// Each art pixel is 17 px: icon body 816×816, centered.
     static let px = 17.0
     static let margin = (1024.0 - 48 * 17) / 2
 
@@ -59,7 +59,7 @@ enum AppIcon {
         Pal.palette(dwarf: 0).merging(["Y": RGBA(0xF7C843), "w": RGBA(0xFFFFFF), "L": RGBA(0xFFF6C2)]) { _, n in n }
     }
 
-    // MARK: Piani in pixel
+    // MARK: Pixel layers
 
     static let dwarfX = 6, dwarfY = 15
     static let gemX = 29, gemY = 15
@@ -77,21 +77,21 @@ enum AppIcon {
                 c.blit(Tiles.tile(wall, variant: Int(Tiles.h(tx, ty, 3) * 4)), tx * 12 - 6, ty * 12 - 4)
             }
         }
-        // Puntelli di legno e una trave
+        // Wooden props and a beam
         for x in [3, 41] {
             c.fill(x, 0, 4, N, RGBA(0x3E2612))
             c.fill(x, 0, 1, N, RGBA(0x7A4C2B))
         }
         c.fill(3, 6, 42, 4, RGBA(0x3E2612))
         c.fill(3, 6, 42, 1, RGBA(0x7A4C2B))
-        // Cristalli nelle pareti
+        // Crystals in the walls
         for (x, y, h) in [(10, 20, 5), (13, 22, 3), (38, 17, 6), (35, 20, 3), (24, 12, 4), (45, 26, 4)] {
             for j in 0..<h {
                 let w = max(1, (h - j) / 2)
                 c.fill(x - w / 2, y - j, w, 1, j == h - 1 ? RGBA(0xF0D8FF) : RGBA(0xB07BFF))
             }
         }
-        // Lo sfondo è lontano: più scuro.
+        // The background is far away: darker.
         for i in c.pixels.indices { c.pixels[i] = c.pixels[i].scaled(0.55) }
         return c
     }
@@ -100,7 +100,7 @@ enum AppIcon {
         var c = PixelCanvas(width: N, height: N)
         let floor = Biome.at(depth: 250)
         let pal = Tiles.style(for: floor).palette
-        // Pavimento a rilievi, con bordo illuminato
+        // Bumpy floor with a lit edge
         for x in 0..<N {
             let top = floorTop(x)
             for y in top..<N {
@@ -110,11 +110,11 @@ enum AppIcon {
             c.plot(x, top, pal[4])
             c.plot(x, top + 1, pal[3])
         }
-        // Piedistallo di roccia sotto la gemma
+        // Rock pedestal under the gem
         for y in 0..<4 {
             c.fill(33 - y, floorTop(36) - 1 - (3 - y), 6 + 2 * y, 1, y == 0 ? pal[4] : pal[2 + y % 2])
         }
-        // Cristalli in primo piano
+        // Foreground crystals
         for (x, y, h, col) in [(2, floorTop(2), 6, RGBA(0xB07BFF)), (4, floorTop(4), 4, RGBA(0x9B6BFF)), (45, floorTop(45), 7, RGBA(0x5EE0FF)), (43, floorTop(43), 4, RGBA(0x2A8FC0))] {
             for j in 0..<h {
                 let w = max(1, (h - j + 1) / 2)
@@ -123,9 +123,9 @@ enum AppIcon {
                 c.plot(x - w / 2 + w, y - j, Pal.outline)
             }
         }
-        // Il nano
+        // The dwarf
         c.blit(PixelImage(rows: dwarfRows, palette: dwarfPalette), dwarfX, dwarfY)
-        // Piccone alzato (manico spesso 2 px, testa di diamante)
+        // Raised pickaxe (2 px thick handle, diamond head)
         let hand = (x: Double(dwarfX + 15), y: Double(dwarfY + 11))
         let tip = (x: 29.0, y: 4.0)
         let len = ((tip.x - hand.x) * (tip.x - hand.x) + (tip.y - hand.y) * (tip.y - hand.y)).squareRoot()
@@ -153,13 +153,13 @@ enum AppIcon {
                 }
             }
         }
-        // La gemma sospesa
+        // The floating gem
         c.blit(PixelImage(rows: gemRows, palette: gemPalette), gemX, gemY)
-        // Gemme incastonate nel pavimento
+        // Gems set in the floor
         for (x, y, g) in [(9, 40, GemType.ruby), (22, 44, .emerald), (37, 41, .amethyst), (14, 46, .sapphire)] {
             c.blit(Sprites.embeddedGem(g), x, y)
         }
-        // Scintille e schegge
+        // Sparks and chips
         for (x, y, col) in [(31, 2, RGBA(0xFFFFFF)), (33, 5, RGBA(0xFFF3C4)), (27, 1, RGBA(0xFFD36B)), (35, 3, RGBA(0x7FF4FF)),
                             (44, 12, RGBA(0xFFFFFF)), (28, 13, RGBA(0xC8FBFF)), (42, 30, RGBA(0x5EE0FF)), (21, 31, RGBA(0xFFD36B)),
                             (46, 16, RGBA(0xC8FBFF)), (40, 10, RGBA(0xFFFFFF)), (27, 20, RGBA(0x7FF4FF)), (45, 22, RGBA(0x5EE0FF)),
@@ -173,7 +173,7 @@ enum AppIcon {
         var c = PixelCanvas(width: N, height: N)
         let dark = RGBA(0x07050C), rim = RGBA(0x5A3A6A)
         for y in 0..<N {
-            // Masso in basso a sinistra e stalattite in alto a destra
+            // Boulder bottom left and stalactite top right
             let wl = y > 36 ? Int(Double(y - 36) * 1.1 + 2 + 2 * sin(Double(y) * 0.9)) : 0
             if wl > 0 { c.fill(0, y, wl, 1, dark); c.plot(wl, y, rim) }
             let wr = y < 13 ? Int(Double(13 - y) * 0.8 + 1 + 1.5 * sin(Double(y) * 1.3)) : 0
@@ -182,18 +182,18 @@ enum AppIcon {
         return c
     }
 
-    // MARK: Composizione
+    // MARK: Composition
 
     struct Light { let x, y, r: Double; let col: RGBA; let i: Double }
 
     static let lights: [Light] = [
-        Light(x: Double(dwarfX + 11), y: Double(dwarfY + 3), r: 25, col: RGBA(0xFFB060), i: 1.25), // lanterna
+        Light(x: Double(dwarfX + 11), y: Double(dwarfY + 3), r: 25, col: RGBA(0xFFB060), i: 1.25), // lantern
         Light(x: Double(dwarfX + 11), y: Double(dwarfY + 3), r: 4, col: RGBA(0xFFF6C2), i: 1.2),
         Light(x: 10.5, y: 41.5, r: 4, col: RGBA(0xFF4D6D), i: 0.7),
         Light(x: 23.5, y: 45.5, r: 4, col: RGBA(0x3DDC84), i: 0.7),
         Light(x: 38.5, y: 42.5, r: 4, col: RGBA(0xB06BFF), i: 0.7),
-        Light(x: Double(gemX) + 7.5, y: Double(gemY) + 5, r: 24, col: RGBA(0x5EE0FF), i: 1),      // gemma
-        Light(x: 29, y: 4, r: 8, col: RGBA(0xFFF3C4), i: 0.8),                                     // testa del piccone
+        Light(x: Double(gemX) + 7.5, y: Double(gemY) + 5, r: 24, col: RGBA(0x5EE0FF), i: 1),      // gem
+        Light(x: 29, y: 4, r: 8, col: RGBA(0xFFF3C4), i: 0.8),                                     // pickaxe head
         Light(x: 10, y: 19, r: 7, col: RGBA(0xB07BFF), i: 0.6),
         Light(x: 38, y: 15, r: 8, col: RGBA(0xB07BFF), i: 0.6),
         Light(x: 45, y: 29, r: 7, col: RGBA(0x5EE0FF), i: 0.7),
@@ -223,7 +223,7 @@ enum AppIcon {
         let shape = CGPath(roundedRect: body, cornerWidth: body.width * 0.225, cornerHeight: body.width * 0.225, transform: nil)
         let ctx = makeContext()
 
-        // Ombra dell'icona
+        // Icon shadow
         ctx.saveGState()
         ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: CGColor(gray: 0, alpha: 0.5))
         ctx.addPath(shape)
@@ -236,20 +236,20 @@ enum AppIcon {
         ctx.clip()
         ctx.interpolationQuality = .none
 
-        // Sfondo sfocato
+        // Blurred background
         let bg = background().image.cgImage(scale: 17)
         let ci = CIImage(cgImage: bg).clampedToExtent().applyingGaussianBlur(sigma: 9).cropped(to: CGRect(x: 0, y: 0, width: bg.width, height: bg.height))
         let blurred = CIContext().createCGImage(ci, from: ci.extent)!
         ctx.draw(blurred, in: body)
-        // Scena nitida
+        // Sharp scene
         ctx.draw(midground().image.cgImage(scale: 17), in: body)
 
-        // Rocce in primo piano, scure e fuori fuoco (profondità HD-2D)
+        // Foreground rocks, dark and out of focus (HD-2D depth)
         let fgImg = foreground().image.cgImage(scale: 17)
         let fci = CIImage(cgImage: fgImg).clampedToExtent().applyingGaussianBlur(sigma: 14).cropped(to: CGRect(x: 0, y: 0, width: fgImg.width, height: fgImg.height))
         let fgBlurred = CIContext().createCGImage(fci, from: fci.extent)!
 
-        // Buio con i buchi delle luci
+        // Darkness with holes for the lights
         let dark = makeContext()
         dark.setFillColor(CGColor(srgbRed: 0.03, green: 0.02, blue: 0.07, alpha: 0.84))
         dark.fill(CGRect(x: 0, y: 0, width: S, height: S))
@@ -261,12 +261,12 @@ enum AppIcon {
 
         ctx.draw(fgBlurred, in: body)
 
-        // Bagliori additivi
+        // Additive glows
         ctx.setBlendMode(.plusLighter)
         for L in lights {
             radial(ctx, at: pt(L.x, L.y), radius: L.r * px * 0.85, [(0, cg(L.col, 0.42 * L.i)), (0.35, cg(L.col, 0.16 * L.i)), (1, cg(L.col, 0))])
         }
-        // Raggi dalla gemma
+        // Rays from the gem
         let gc = pt(Double(gemX) + 7.5, Double(gemY) + 5)
         for (k, ang) in [-1.25, -0.75, -0.25, 0.3, 0.85, 1.4, 2.3, 2.9].enumerated() {
             ctx.saveGState()
@@ -287,7 +287,7 @@ enum AppIcon {
             ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: len, y: 0), options: [])
             ctx.restoreGState()
         }
-        // Bokeh in primo piano, fuori fuoco
+        // Foreground bokeh, out of focus
         let bokeh: [(Double, Double, Double, RGBA, Double)] = [
             (5, 5, 2.6, RGBA(0xFFD36B), 0.22), (43, 4, 3.2, RGBA(0x5EE0FF), 0.2), (40, 42, 3.8, RGBA(0xB07BFF), 0.18),
             (8, 41, 2.4, RGBA(0x5EE0FF), 0.16), (22, 8, 1.4, RGBA(0xFFF3C4), 0.3), (46, 20, 1.8, RGBA(0xC8FBFF), 0.25),
@@ -298,7 +298,7 @@ enum AppIcon {
         }
         ctx.setBlendMode(.normal)
 
-        // Vignetta e color grading (ombre fredde in alto, calde in basso)
+        // Vignette and color grading (cool shadows on top, warm at the bottom)
         let vg = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
                             colors: [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 0.65)] as CFArray,
                             locations: [0, 0.55, 1])!
@@ -311,7 +311,7 @@ enum AppIcon {
         ctx.setBlendMode(.normal)
         ctx.restoreGState()
 
-        // Bordo sottile, luce dall'alto
+        // Thin rim, light from above
         ctx.saveGState()
         ctx.addPath(shape)
         ctx.setLineWidth(5)

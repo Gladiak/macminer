@@ -2,18 +2,18 @@ import AppKit
 import SwiftUI
 import MacMinerCore
 
-/// Palette "nanica": fondi in nero tenue e grigio canna di fucile, metalli da forgia per gli accenti.
+/// "Dwarven" palette: soft black and gunmetal backgrounds, forge metals for accents.
 enum Theme {
-    // Fondi e linee: nero tenue, canna di fucile, ferro
+    // Backgrounds and lines: soft black, gunmetal, iron
     static let bg = Color(hex: 0x111213)
     static let panel = Color(hex: 0x1A1C1E)
     static let raised = Color(hex: 0x25282B)
     static let line = Color(hex: 0x383C40)
     static let iron = Color(hex: 0x50555B)
-    // Testi: pergamena e pietra calda
+    // Text: parchment and warm stone
     static let text = Color(hex: 0xECE4D4)
     static let muted = Color(hex: 0x9C968A)
-    // Metalli e fuoco
+    // Metals and fire
     static let brass = Color(hex: 0xD9AE55)
     static let bronze = Color(hex: 0xA86F35)
     static let copper = Color(hex: 0xC8643A)
@@ -23,7 +23,7 @@ enum Theme {
     static let red = Color(hex: 0xD9573F)
     static let green = Color(hex: 0x7BD88F)
 
-    /// Placca d'ottone battuto per bottoni e selezioni.
+    /// Hammered brass plate for buttons and selections.
     static let brassPlate = LinearGradient(colors: [Color(hex: 0xEDC873), Color(hex: 0xC8923F), Color(hex: 0x9A6A2E)],
                                            startPoint: .top, endPoint: .bottom)
     static let ironPlate = LinearGradient(colors: [Color(hex: 0x2E3236), Color(hex: 0x222528)], startPoint: .top, endPoint: .bottom)
@@ -43,7 +43,7 @@ extension Color {
     }
 }
 
-/// Immagine in pixel nitida (niente sfumature quando si ingrandisce).
+/// Crisp pixel image (no smoothing when scaled up).
 struct PixelIcon: View {
     let image: PixelImage
     var scale: CGFloat = 2
@@ -74,10 +74,12 @@ extension RGBA: Hashable {
     func hash(into h: inout Hasher) { h.combine(r); h.combine(g); h.combine(b); h.combine(a) }
 }
 
-/// Bottone segmentato in stile gioco.
+/// Game-style segmented control.
 struct Segmented<T: Hashable & Identifiable>: View {
     let options: [T]
     @Binding var selection: T
+    /// Smaller font and padding, for tight headers (keeps >= 5 pt around the text).
+    var compact = false
     let label: (T) -> String
 
     var body: some View {
@@ -85,11 +87,11 @@ struct Segmented<T: Hashable & Identifiable>: View {
             ForEach(options) { o in
                 Button { selection = o } label: {
                     Text(label(o))
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: compact ? 9.5 : 11, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .frame(minWidth: 34)
+                        .padding(.horizontal, compact ? 6 : 8).padding(.vertical, compact ? 2 : 3)
+                        .frame(minWidth: compact ? 30 : 34)
                         .foregroundStyle(selection == o ? Color(hex: 0x1A120A) : Theme.text)
                         .background {
                             if selection == o {

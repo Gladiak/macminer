@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/screenshots/icona.png" width="160" alt="Icona di MacMiner: un nano col piccone alzato davanti a una gemma">
+  <img src="docs/screenshots/icon.png" width="160" alt="MacMiner icon: a dwarf with a raised pickaxe in front of a gem">
 </p>
 
 <h1 align="center">MacMiner</h1>
 
 <p align="center">
-  <b>Una miniera di nani nella menu bar del tuo Mac.</b><br>
-  Idle game nativo per macOS, in pixel art HD-2D.
+  <b>A dwarven mine in your Mac's menu bar.</b><br>
+  A native macOS idle game in HD-2D pixel art.
 </p>
 
 <p align="center">
@@ -17,91 +17,91 @@
 
 ---
 
-Accanto all'orologio compare un piccone con i **pixel al secondo** che la tua squadra sta producendo. Un clic apre la miniera: quattro nani scavano strato dopo strato, sempre più in profondità, anche quando non guardi e anche ad app chiusa.
+Next to the clock sits a pickaxe showing the **pixels per second** your crew is producing. One click opens the mine: four dwarves dig layer after layer, ever deeper, even when you're not looking and even when the app is closed.
 
-Apri, compri un potenziamento, riscuoti un contratto, chiudi. Una partita si gioca a sessioni di trenta secondi.
+Open it, buy an upgrade, claim a contract, close it. A play session lasts thirty seconds.
 
 <p align="center">
-  <img src="docs/screenshots/popover-bottega.png" width="368" alt="Il popover di MacMiner: la scena della miniera nelle Caverne di cristallo e la bottega dei potenziamenti">
+  <img src="docs/screenshots/popover-shop.png" width="368" alt="The MacMiner popover: the mine scene in the Crystal Caverns and the upgrade Shop">
 </p>
 
-## Come si gioca
+## How to play
 
-- **Scava.** La squadra rompe uno strato alla volta. Ogni strato rende **pixel**; più scendi, più gli strati sono duri e più rendono. Un clic sulla scena dà un colpo extra.
-- **Trova gemme.** Ogni blocco può nascondere una gemma, dal Quarzo al Diamante. Le gemme si vedono incastonate nella roccia prima che la squadra ci arrivi. Ogni tanto si apre una **vena**, che per qualche secondo triplica le probabilità.
-- **Potenzia.** I pixel pagano gli attrezzi di scavo (Piccone, Squadra, Carrello, Trivella). Le gemme pagano gli speciali (Lanterna, Dinamite, Geologo, Ascensore). Ogni riga della bottega mostra cosa cambia, prima → dopo, e quanto rende in più. L'etichetta **Conviene!** indica l'acquisto migliore.
-- **Supera i traguardi.** Ogni 25 livelli l'effetto di un potenziamento raddoppia e il piccone passa a un materiale nuovo: Legno, Pietra, Ferro, Oro, Diamante, Ossidiana.
-- **Completa i contratti.** La gilda propone sempre tre obiettivi da pochi minuti, come "Raggiungi 150 m", "Trova 6 gemme" o "Dai 20 colpi di piccone". Il premio è in gemme e pixel.
-- **Torna quando vuoi.** Il progresso offline viene calcolato al rientro, fino a 8 ore più 2 per ogni livello dell'Ascensore.
+- **Dig.** The crew breaks one layer at a time. Every layer yields **pixels**; the deeper you go, the harder the layers and the more they yield. A click on the scene lands an extra hit.
+- **Find gems.** Any block can hide a gem, from Quartz to Diamond. Gems show up embedded in the rock before the crew gets there. Every now and then a **gem vein** opens up and triples the odds for a few seconds.
+- **Upgrade.** Pixels pay for the digging tools (Pickaxe, Crew, Minecart, Drill). Gems pay for the specials (Lantern, Dynamite, Geologist, Elevator). Every Shop row shows what changes, before → after, and how much more it yields. The **Best buy!** tag marks the best purchase.
+- **Hit milestones.** Every 25 levels an upgrade's effect doubles and the pickaxe moves to a new material: Wood, Stone, Iron, Gold, Diamond, Obsidian.
+- **Complete contracts.** The Guild always offers three goals that take a few minutes, such as "Reach 150 m", "Find 6 gems" or "Land 20 pickaxe hits". The reward is gems and pixels.
+- **Come back whenever.** Offline progress is calculated when you return, up to 8 hours plus 2 for every Elevator level.
 
 <p align="center">
-  <img src="docs/screenshots/popover-contratti.png" width="300" alt="Scheda Contratti: tre obiettivi della gilda con barra di avanzamento e premio">
+  <img src="docs/screenshots/popover-contracts.png" width="300" alt="Contracts tab: three Guild goals with progress bars and rewards">
   &nbsp;
-  <img src="docs/screenshots/popover-squadra.png" width="300" alt="Scheda Squadra: statistiche della partita, i quattro nani e le gemme trovate">
+  <img src="docs/screenshots/popover-crew.png" width="300" alt="Crew tab: game stats, the four dwarves and the gems found">
 </p>
 
-## La miniera
+## The mine
 
-La scena è pixel art disegnata via codice e illuminata in stile HD-2D. Ci sono luci dinamiche, torce, profondità di campo, pulviscolo e color grading. Scendendo si attraversano biomi diversi: Terriccio, Roccia, Caverne di cristallo, Falde di magma e Nucleo antico. Oltre i 2000 metri i biomi tornano in cicli sempre più profondi: la miniera non finisce mai.
+The scene is pixel art drawn in code and lit in HD-2D style, with dynamic lights, torches, depth of field, floating dust and color grading. On the way down you pass through different biomes: Topsoil, Bedrock, Crystal Caverns, Magma Seams and Ancient Core. Past 2,000 meters the biomes come back in ever deeper cycles: the mine never ends.
 
 <p align="center">
-  <img src="docs/screenshots/scena-superficie.png" width="32%" alt="Terriccio, a 13 metri">
-  <img src="docs/screenshots/scena-caverne.png" width="32%" alt="Caverne di cristallo, a 230 metri">
-  <img src="docs/screenshots/scena-magma.png" width="32%" alt="Falde di magma, a 520 metri">
+  <img src="docs/screenshots/scene-topsoil.png" width="32%" alt="Topsoil, at 13 meters">
+  <img src="docs/screenshots/scene-crystal-caverns.png" width="32%" alt="Crystal Caverns, at 230 meters">
+  <img src="docs/screenshots/scene-magma-seams.png" width="32%" alt="Magma Seams, at 520 meters">
 </p>
 
-La squadra:
+The crew:
 
-| Nano                | Ruolo        | Si unisce     |
-| ------------------- | ------------ | ------------- |
-| Brunilda Barbaferro | Capo scavo   | subito        |
-| Durgo Martelloscuro | Spaccaroccia | Squadra Lv 1  |
-| Ilsa Occhiodoro     | Cercagemme   | Squadra Lv 4  |
-| Bofrik Pietrabianca | Veterano     | Squadra Lv 10 |
+| Dwarf              | Role        | Joins        |
+| ------------------ | ----------- | ------------ |
+| Brunilda Ironbeard | Dig Boss    | right away   |
+| Durgo Darkhammer   | Rockbreaker | Crew Lv 1    |
+| Ilsa Goldeye       | Gem Seeker  | Crew Lv 4    |
+| Bofrik Whitestone  | Veteran     | Crew Lv 10   |
 
-## Caratteristiche
+## Features
 
-- **Nativa e leggera.** Swift 6, AppKit, SwiftUI e SpriteKit. A popover chiuso la scena è ferma e la menu bar si aggiorna una volta al secondo.
-- **Barra dei menu a scelta:** solo l'icona, i pixel al secondo, oppure pixel e gemme al secondo.
-- **Tre livelli di qualità grafica:** Alta, Bilanciata e Risparmio, per la batteria.
-- **Salvataggi portabili.** Puoi esportare e importare la partita come file `.json`, per esempio per passarla a un altro Mac. Ogni file ha un checksum e l'import crea prima un backup della partita in corso.
-- **Notifiche facoltative** per le gemme rare, senza suoni.
-- **Avvio al login** facoltativo.
-- **Numeri senza limite.** Un tipo numerico dedicato regge valori ben oltre i limiti di `Double`, per una partita che può durare all'infinito.
+- **Native and lightweight.** Swift 6, AppKit, SwiftUI and SpriteKit. With the popover closed the scene is paused and the menu bar updates once per second.
+- **Your choice of menu bar:** icon only, pixels per second, or pixels and gems per second.
+- **Three graphics quality levels:** High, Balanced and Saver, for your battery.
+- **Portable saves.** You can export and import your game as a `.json` file, for example to move it to another Mac. Every file has a checksum, and importing first backs up the game in progress.
+- **Optional notifications** for rare gems, without sounds.
+- **Optional launch at login.**
+- **Limitless numbers.** A dedicated numeric type holds values far beyond the limits of `Double`, for a game that can go on forever.
 
-## Installazione
+## Installation
 
-Serve macOS 15 o successivo e Xcode 16 o successivo, per Swift 6.
+You need macOS 15 or later and Xcode 16 or later, for Swift 6.
 
 ```bash
-git clone <url-del-repository> MacMiner
+git clone <repository-url> MacMiner
 cd MacMiner
 scripts/build-app.sh
 open build/MacMiner.app
 ```
 
-Per tenerla, copia `build/MacMiner.app` in `/Applicazioni`. La build è firmata ad-hoc: se macOS la blocca al primo avvio, fai clic destro sull'app e scegli **Apri**.
+To keep it, copy `build/MacMiner.app` to `/Applications`. The build is ad-hoc signed: if macOS blocks it on first launch, right-click the app and choose **Open**.
 
-Il salvataggio si trova in `~/Library/Application Support/MacMiner/`.
+The save file lives in `~/Library/Application Support/MacMiner/`.
 
-## Sviluppo
-
-```bash
-swift build      # build di debug
-swift test       # test del motore: bilanciamento, ritmo di gioco, salvataggi
-```
-
-- `Sources/MacMinerCore` contiene il motore di gioco, in Swift puro e testato.
-- `Sources/MacMiner` contiene l'app: menu bar, popover e scena.
-- Versione, bundle id e firma si impostano in [`config/app.env`](config/app.env).
-- Le convenzioni del progetto sono in [`AGENTS.md`](AGENTS.md). Le decisioni di design, con il loro perché, sono in [`workbook.md`](workbook.md).
-
-Gli screenshot di questa pagina li genera l'app stessa:
+## Development
 
 ```bash
-.build/debug/MacMiner --snapshot docs/screenshots/popover-bottega.png --popover --with-scene --tab shop --depth 230 --pickaxe 12 --squad 10 --gems 9 --pixels 40000
+swift build      # debug build
+swift test       # engine tests: balance, game pacing, saves
 ```
 
-## Ispirazione
+- `Sources/MacMinerCore` contains the game engine, in pure, tested Swift.
+- `Sources/MacMiner` contains the app: menu bar, popover and scene.
+- Version, bundle id and signing are set in [`config/app.env`](config/app.env).
+- Project conventions are in [`AGENTS.md`](AGENTS.md). Design decisions, with their reasons, are in [`workbook.md`](workbook.md).
 
-MacMiner prende l'idea della profondità come progressione da *Pixel Miner* (Pebble, 2015). Grafica, personaggi, meccaniche e codice sono originali.
+The screenshots on this page are generated by the app itself:
+
+```bash
+.build/debug/MacMiner --snapshot docs/screenshots/popover-shop.png --popover --with-scene --tab shop --depth 230 --pickaxe 12 --squad 10 --gems 9 --pixels 40000
+```
+
+## Inspiration
+
+MacMiner borrows the idea of depth as progression from *Pixel Miner* (Pebble, 2015). Graphics, characters, mechanics and code are original.

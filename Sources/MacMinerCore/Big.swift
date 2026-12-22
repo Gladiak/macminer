@@ -1,10 +1,10 @@
 import Foundation
 
-/// Numero non negativo arbitrariamente grande: `mantissa × 10^exponent`, con mantissa in [1, 10).
+/// Arbitrarily large non-negative number: `mantissa × 10^exponent`, with mantissa in [1, 10).
 ///
-/// Il gioco è endless: DPS, HP e gemme crescono in modo esponenziale e supererebbero
-/// il limite di `Double` (~1e308) dopo qualche mese di gioco. `Big` non ha questo limite.
-/// La sottrazione è saturante (non scende sotto zero).
+/// The game is endless: DPS, HP and gems grow exponentially and would exceed
+/// the `Double` limit (~1e308) after a few months of play. `Big` has no such limit.
+/// Subtraction saturates (never goes below zero).
 public struct Big: Sendable, Hashable {
     public private(set) var mantissa: Double
     public private(set) var exponent: Int
@@ -25,7 +25,7 @@ public struct Big: Sendable, Hashable {
         let shift = Int(Foundation.floor(Foundation.log10(m)))
         var mm = m / Foundation.pow(10, Double(shift))
         var ee = e + shift
-        // Correzione di errori di arrotondamento ai bordi dell'intervallo.
+        // Correct rounding errors at the edges of the range.
         if mm >= 10 { mm /= 10; ee += 1 }
         if mm < 1 { mm *= 10; ee -= 1 }
         mantissa = mm
@@ -42,7 +42,7 @@ public struct Big: Sendable, Hashable {
 
     public init(_ value: Int) { self.init(Double(value)) }
 
-    /// Crea il numero `10^l`.
+    /// Creates the number `10^l`.
     public init(log10 l: Double) {
         guard l.isFinite else {
             self = .zero
@@ -58,7 +58,7 @@ public struct Big: Sendable, Hashable {
         isZero ? -.infinity : Foundation.log10(mantissa) + Double(exponent)
     }
 
-    /// Valore come `Double` (diventa `infinity` oltre ~1e308).
+    /// Value as a `Double` (becomes `infinity` beyond ~1e308).
     public var doubleValue: Double {
         if isZero { return 0 }
         if exponent > 308 { return .infinity }
@@ -66,13 +66,13 @@ public struct Big: Sendable, Hashable {
         return mantissa * Foundation.pow(10, Double(exponent))
     }
 
-    /// `base^exp` per base positiva.
+    /// `base^exp` for a positive base.
     public static func pow(_ base: Double, _ exp: Double) -> Big {
-        precondition(base > 0, "base deve essere positiva")
+        precondition(base > 0, "base must be positive")
         return Big(log10: exp * Foundation.log10(base))
     }
 
-    /// Arrotonda per difetto all'intero (solo per numeri < 1e15; oltre è già intero a tutti gli effetti).
+    /// Rounds down to an integer (only for numbers < 1e15; beyond that it is effectively an integer already).
     public var floored: Big {
         guard !isZero, exponent < 15 else { return self }
         return Big(Foundation.floor(doubleValue))
@@ -80,13 +80,13 @@ public struct Big: Sendable, Hashable {
 
     public var ceiled: Big {
         guard !isZero, exponent < 15 else { return self }
-        // Tolleranza relativa: 3,0000000000004 (errore di calcolo) resta 3, non diventa 4.
+        // Relative tolerance: 3.0000000000004 (a calculation error) stays 3, not 4.
         let v = doubleValue
         return Big(Foundation.ceil(v - v * 1e-12))
     }
 }
 
-// MARK: - Aritmetica
+// MARK: - Arithmetic
 
 extension Big {
     public static func + (a: Big, b: Big) -> Big {
@@ -98,7 +98,7 @@ extension Big {
         return Big(mantissa: hi.mantissa + lo.mantissa / Foundation.pow(10, Double(diff)), exponent: hi.exponent)
     }
 
-    /// Sottrazione saturante: se `b >= a` il risultato è zero.
+    /// Saturating subtraction: if `b >= a` the result is zero.
     public static func - (a: Big, b: Big) -> Big {
         if b.isZero { return a }
         if b >= a { return .zero }
@@ -113,7 +113,7 @@ extension Big {
     }
 
     public static func / (a: Big, b: Big) -> Big {
-        precondition(!b.isZero, "divisione per zero")
+        precondition(!b.isZero, "division by zero")
         if a.isZero { return .zero }
         return Big(mantissa: a.mantissa / b.mantissa, exponent: a.exponent - b.exponent)
     }
@@ -136,7 +136,7 @@ extension Big: Comparable {
         return a.mantissa < b.mantissa
     }
 
-    /// Uguaglianza con tolleranza relativa (evita falsi negativi da arrotondamento).
+    /// Equality with relative tolerance (avoids false negatives from rounding).
     public func isApproximately(_ other: Big, tolerance: Double = 1e-9) -> Bool {
         if isZero || other.isZero { return isZero == other.isZero }
         return abs(log10 - other.log10) < tolerance
@@ -148,7 +148,7 @@ extension Big: ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral {
     public init(floatLiteral value: Double) { self.init(value) }
 }
 
-// MARK: - Codable: stringa "1.2345e678" (leggibile e senza limiti di Double)
+// MARK: - Codable: string "1.2345e678" (readable and free of Double's limits)
 
 extension Big: Codable, CustomStringConvertible {
     public var description: String { isZero ? "0" : "\(mantissa)e\(exponent)" }
@@ -173,7 +173,7 @@ extension Big: Codable, CustomStringConvertible {
         } else if let d = try? c.decode(Double.self), d >= 0, d.isFinite {
             self = Big(d)
         } else {
-            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Numero non valido")
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Invalid number")
         }
     }
 

@@ -15,10 +15,10 @@ struct BigTests {
     @Test func arithmetic() {
         #expect((Big(1500) + Big(500)).doubleValue == 2000)
         #expect((Big(1500) - Big(500)).doubleValue == 1000)
-        #expect((Big(5) - Big(9)).isZero, "la sottrazione satura a zero")
+        #expect((Big(5) - Big(9)).isZero, "subtraction saturates at zero")
         #expect((Big(3) * Big(4)).doubleValue == 12)
         #expect((Big(1) / Big(4)).doubleValue == 0.25)
-        #expect((Big(log10: 400) + Big(1)) == Big(log10: 400), "differenze enormi: vince il maggiore")
+        #expect((Big(log10: 400) + Big(1)) == Big(log10: 400), "huge differences: the larger one wins")
     }
 
     @Test func beyondDouble() {
@@ -37,35 +37,39 @@ struct BigTests {
     }
 }
 
-@Suite("Formattazione")
+@Suite("Formatting")
 struct FormatTests {
     @Test func shortNumbers() {
         #expect(NumberFormat.short(Big(0)) == "0")
         #expect(NumberFormat.short(Big(999)) == "999")
-        #expect(NumberFormat.short(Big(1234)) == "1,23K")
-        #expect(NumberFormat.short(Big(12_345_678)) == "12,3M")
-        #expect(NumberFormat.short(Big(999_999)) == "999K", "si tronca, mai 1000K")
-        #expect(NumberFormat.short(Big(log10: 15)) == "1,00aa")
-        #expect(NumberFormat.short(Big(log10: 18.5)) == "3,16ab")
+        #expect(NumberFormat.short(Big(1234)) == "1.23K")
+        #expect(NumberFormat.short(Big(12_345_678)) == "12.3M")
+        #expect(NumberFormat.short(Big(999_999)) == "999K", "truncates, never 1000K")
+        #expect(NumberFormat.short(Big(log10: 15)) == "1.00aa")
+        #expect(NumberFormat.short(Big(log10: 18.5)) == "3.16ab")
         #expect(NumberFormat.short(Big(log10: 5000)).contains("e5000"))
     }
 
     @Test func rates() {
         #expect(NumberFormat.rate(Big(105)) == "105")
-        #expect(NumberFormat.rate(Big(1234)) == "1,23K")
-        #expect(NumberFormat.rate(Big(12.34)) == "12,3")
-        #expect(NumberFormat.rate(Big(1.234)) == "1,23")
-        #expect(NumberFormat.rate(Big(0.01234)) == "0,0123")
+        #expect(NumberFormat.rate(Big(1234)) == "1.23K")
+        #expect(NumberFormat.rate(Big(12.34)) == "12.3")
+        #expect(NumberFormat.rate(Big(1.234)) == "1.23")
+        #expect(NumberFormat.rate(Big(0.01234)) == "0.0123")
         #expect(NumberFormat.rate(Big(0)) == "0")
     }
 
     @Test func durations() {
         #expect(NumberFormat.duration(42) == "42 s")
         #expect(NumberFormat.duration(3 * 3600 + 5 * 60) == "3 h 05 min")
+        #expect(NumberFormat.duration(2 * 86400 + 4 * 3600) == "2 d 4 h")
+        #expect(NumberFormat.multiplier(Big(1.05)) == "×1.05")
+        #expect(NumberFormat.percent(0.0745) == "7.4%")
+        #expect(NumberFormat.percent(8) == "800%")
     }
 }
 
-@Suite("Bilanciamento")
+@Suite("Balance")
 struct BalanceTests {
     @Test func layersBreakableMatchesSum() {
         for depth in [0, 10, 500, 5000] {
@@ -81,20 +85,20 @@ struct BalanceTests {
         let pick = UpgradeSpec.spec(.pickaxe)
         #expect(pick.cost(level: 1) > pick.cost(level: 0))
         #expect(pick.cost(level: 3, count: 2) == pick.cost(level: 3) + pick.cost(level: 4))
-        // Dopo i livelli ripidi la crescita si addolcisce.
+        // After the steep levels, growth softens.
         let k = Balance.steepLevels
         let early = (pick.cost(level: k) / pick.cost(level: k - 1)).doubleValue
         let late = (pick.cost(level: k + 2) / pick.cost(level: k + 1)).doubleValue
         #expect(late < early)
     }
 
-    /// Bug segnalato: con 4,3 gemme il saldo mostrava "4" e il prezzo "4", ma non si poteva comprare.
+    /// Reported bug: with 4.3 gems the balance showed "4" and the price "4", but you couldn't buy.
     @Test func displayedPriceMatchesAffordability() {
         for id in UpgradeID.allCases {
             let spec = UpgradeSpec.spec(id)
             for level in 0..<30 {
                 let c = spec.cost(level: level)
-                #expect(abs(c.doubleValue - c.doubleValue.rounded()) <= c.doubleValue * 1e-12, "costo intero")
+                #expect(abs(c.doubleValue - c.doubleValue.rounded()) <= c.doubleValue * 1e-12, "whole-number cost")
                 let almost = c - Big(0.3)
                 #expect(NumberFormat.short(almost) != NumberFormat.short(c) || c.exponent >= 3)
             }
@@ -117,16 +121,16 @@ struct BalanceTests {
     }
 
     @Test func biomesAreEndless() {
-        #expect(Biome.at(depth: 0).name == "Terriccio")
-        #expect(Biome.at(depth: 199).name == "Roccia")
-        #expect(Biome.at(depth: 200).name == "Caverne di cristallo")
-        #expect(Biome.at(depth: 1500).name == "Nucleo antico")
-        #expect(Biome.at(depth: 2000).name == "Roccia II")
-        #expect(Biome.at(depth: 3260).name == "Caverne di cristallo III")
+        #expect(Biome.at(depth: 0).name == "Topsoil")
+        #expect(Biome.at(depth: 199).name == "Bedrock")
+        #expect(Biome.at(depth: 200).name == "Crystal Caverns")
+        #expect(Biome.at(depth: 1500).name == "Ancient Core")
+        #expect(Biome.at(depth: 2000).name == "Bedrock II")
+        #expect(Biome.at(depth: 3260).name == "Crystal Caverns III")
     }
 }
 
-@Suite("Motore")
+@Suite("Engine")
 @MainActor
 struct EngineTests {
     @Test func digsAndEarns() {
@@ -154,14 +158,14 @@ struct EngineTests {
         #expect(e.buy(.pickaxe))
         #expect(e.level(.pickaxe) == 1)
         #expect(e.state.pixels.isApproximately(Big(1000) - price))
-        #expect(e.state.gems == Big(10), "il piccone si paga in pixel")
+        #expect(e.state.gems == Big(10), "the pickaxe is paid in pixels")
         #expect(e.buy(.lantern))
         #expect(e.state.gems == Big(10) - e.cost(.lantern, count: 0) - UpgradeSpec.spec(.lantern).cost(level: 0))
-        #expect(!e.buy(.drill), "la trivella si sblocca a 100 m")
+        #expect(!e.buy(.drill), "the drill unlocks at 100 m")
         let n = e.maxAffordable(.squad)
         #expect(n > 0)
         #expect(e.buy(.squad, count: n))
-        #expect(!e.buy(.squad), "dopo MAX non resta abbastanza")
+        #expect(!e.buy(.squad), "after MAX there isn't enough left")
     }
 
     @Test func gemValuesAreWholeNumbers() {
@@ -180,17 +184,17 @@ struct EngineTests {
         let e = GameEngine(state: s)
         for id in UpgradeID.allCases {
             let p = e.preview(id)
-            #expect(p.before != p.after, "\(id): prima e dopo uguali")
-            if id != .elevator { #expect((p.gain ?? 0) > 0, "\(id): nessun guadagno") }
+            #expect(p.before != p.after, "\(id): before and after are equal")
+            if id != .elevator { #expect((p.gain ?? 0) > 0, "\(id): no gain") }
         }
-        #expect(e.preview(.squad).note?.contains("Durgo") == true, "al livello 1 arriva Durgo")
+        #expect(e.preview(.squad).note == "Durgo joins!", "Durgo arrives at level 1")
         #expect(e.bestBuy(in: .pixels) != nil)
     }
 
     @Test func contractsAreAlwaysAvailableAndPay() {
         let e = GameEngine(state: GameState(seed: 9))
         #expect(e.state.contracts.count == Balance.activeContracts)
-        #expect(Set(e.state.contracts.map(\.kind)).count == Balance.activeContracts, "tipi diversi")
+        #expect(Set(e.state.contracts.map(\.kind)).count == Balance.activeContracts, "distinct kinds")
         var claimed = 0
         for _ in 0..<1800 {
             e.tick(1)
@@ -204,7 +208,7 @@ struct EngineTests {
             if e.canAfford(.pickaxe) { e.buy(.pickaxe) }
             if e.canAfford(.squad) { e.buy(.squad) }
         }
-        #expect(claimed >= 3, "contratti riscossi in 30 min: \(claimed)")
+        #expect(claimed >= 3, "contracts claimed in 30 min: \(claimed)")
         #expect(e.state.contracts.count == Balance.activeContracts)
     }
 
@@ -219,7 +223,7 @@ struct EngineTests {
         #expect(e.state.depth == r?.layers)
     }
 
-    /// Ogni livello di un potenziamento di reddito deve cambiare i valori al secondo mostrati.
+    /// Every level of an income upgrade must change the per-second values shown.
     @Test func everyPurchaseIsVisible() {
         var s = GameState(seed: 8)
         s.maxDepth = 1000
@@ -230,13 +234,13 @@ struct EngineTests {
             for _ in 0..<5 {
                 let px = NumberFormat.rate(e.pixelsPerSecond)
                 #expect(e.buy(id))
-                #expect(NumberFormat.rate(e.pixelsPerSecond) != px, "px/s invariati dopo \(id)")
+                #expect(NumberFormat.rate(e.pixelsPerSecond) != px, "px/s unchanged after \(id)")
             }
         }
         for id: UpgradeID in [.lantern, .geologist] {
             let gems = NumberFormat.rate(e.expectedGemsPerSecond)
             #expect(e.buy(id))
-            #expect(NumberFormat.rate(e.expectedGemsPerSecond) != gems, "gemme/s invariate dopo \(id)")
+            #expect(NumberFormat.rate(e.expectedGemsPerSecond) != gems, "gems/s unchanged after \(id)")
         }
     }
 
@@ -249,8 +253,8 @@ struct EngineTests {
         #expect(e.state.layerDamage < e.currentHP)
     }
 
-    /// Ritmo: un giocatore che compra sempre il consiglio "Conviene!" (in pixel e in gemme)
-    /// e riscuote i contratti, ma non clicca mai. Obiettivi in `workbook.md` §5.
+    /// Pacing: a player who always buys the "Best buy!" pick (in pixels and in gems)
+    /// and claims contracts, but never clicks. Targets in `workbook.md` §5.
     @Test func pacing() {
         let e = GameEngine(state: GameState(seed: 11))
         var t = 0.0
@@ -277,20 +281,20 @@ struct EngineTests {
         }
         for k in checkpoints {
             let m = marks[k]!
-            print("RITMO \(NumberFormat.duration(Double(k))): \(m.depth) m, \(m.buys) acquisti, uno ogni ~\(Int(m.gap)) s")
+            print("PACING \(NumberFormat.duration(Double(k))): \(m.depth) m, \(m.buys) purchases, one every ~\(Int(m.gap)) s")
         }
-        print("RITMO primo acquisto a \(Int(buys.first ?? -1)) s · livelli \(e.state.levels.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: " ")) · contratti \(e.state.contractsDone)")
-        #expect((buys.first ?? 999) <= 20, "primo acquisto")
-        #expect((8...50).contains(marks[300]!.buys), "acquisti a 5 min")
-        #expect((35...140).contains(marks[3600]!.buys), "acquisti a 1 h")
-        #expect((100...400).contains(marks[3600]!.depth), "profondità a 1 h")
-        #expect((350...1300).contains(marks[86400]!.depth), "profondità a 1 g")
-        #expect(marks[86400]!.gap <= 3600, "a 1 g almeno un acquisto l'ora")
-        #expect((600...3500).contains(marks[7 * 86400]!.depth), "profondità a 7 g")
+        print("PACING first purchase at \(Int(buys.first ?? -1)) s · levels \(e.state.levels.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: " ")) · contracts \(e.state.contractsDone)")
+        #expect((buys.first ?? 999) <= 20, "first purchase")
+        #expect((8...50).contains(marks[300]!.buys), "purchases at 5 min")
+        #expect((35...140).contains(marks[3600]!.buys), "purchases at 1 h")
+        #expect((100...400).contains(marks[3600]!.depth), "depth at 1 h")
+        #expect((350...1300).contains(marks[86400]!.depth), "depth at 1 d")
+        #expect(marks[86400]!.gap <= 3600, "at 1 d at least one purchase per hour")
+        #expect((600...3500).contains(marks[7 * 86400]!.depth), "depth at 7 d")
     }
 }
 
-@Suite("Salvataggi")
+@Suite("Saves")
 struct SaveTests {
     @Test func roundTripAndValidation() throws {
         var s = GameState(seed: 99)
@@ -307,7 +311,7 @@ struct SaveTests {
         #expect(file.state.gemsFound[.diamond] == 3)
     }
 
-    /// v1 → v2: pixel totali ×100. v2 → v3: economia a due monete, livelli e gemme restano.
+    /// v1 → v2: total pixels ×100. v2 → v3: two-currency economy, levels and gems are kept.
     @Test func migratesOldSaves() throws {
         var s = GameState(seed: 5)
         s.depth = 40; s.maxDepth = 40
@@ -324,18 +328,18 @@ struct SaveTests {
         #expect(file.state.level(.pickaxe) == 3)
         #expect(file.state.layerDamage.isZero)
         #expect(file.state.maxDepth == 40)
-        #expect(try SaveCodec.decode(Data(v3.utf8)).get().state.layerDamage.isApproximately(Big(12)), "v3 non si migra")
+        #expect(try SaveCodec.decode(Data(v3.utf8)).get().state.layerDamage.isApproximately(Big(12)), "v3 is not migrated")
     }
 
-    /// Bug: un salvataggio v1/v2 (senza i campi di v3) risultava "manomesso", perché lo stato
-    /// riletto si ricodificava con i campi nuovi e il checksum non tornava più.
+    /// Bug: a v1/v2 save (without the v3 fields) was reported as "tampered", because the state
+    /// read back re-encoded with the new fields and the checksum no longer matched.
     @Test func oldSavesWithoutNewFieldsPassChecksum() throws {
         var s = GameState(seed: 12)
         s.depth = 30; s.maxDepth = 30
         s.levels[.pickaxe] = 4
         let json = try #require(String(data: try SaveCodec.encode(s), encoding: .utf8))
         for key in ["\"pixels\"", "\"contracts\"", "\"contractSerial\"", "\"contractsDone\""] {
-            #expect(!json.contains(key), "\(key) con valore iniziale non va scritto")
+            #expect(!json.contains(key), "\(key) with its initial value must not be written")
         }
         let old = json.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 2")
         let file = try SaveCodec.decode(Data(old.utf8)).get()
@@ -343,7 +347,7 @@ struct SaveTests {
         #expect(file.state.maxDepth == 30)
     }
 
-    /// v2 → v3: se con i livelli attuali lo strato è troppo duro con i nuovi HP, si risale.
+    /// v2 → v3: if the layer is too hard for the current levels with the new HP, climb back up.
     @MainActor @Test func migrationAvoidsStuckDepth() throws {
         var s = GameState(seed: 6)
         s.depth = 900; s.maxDepth = 900
@@ -351,7 +355,7 @@ struct SaveTests {
         let v2 = v3.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 2")
         let st = try SaveCodec.decode(Data(v2.utf8)).get().state
         #expect(st.depth < 900)
-        #expect(st.maxDepth == 900, "il record resta")
+        #expect(st.maxDepth == 900, "the record is kept")
         let e = GameEngine(state: st)
         #expect((e.currentHP / e.dps).doubleValue <= 10.5)
     }
@@ -361,8 +365,8 @@ struct SaveTests {
         var json = try #require(String(data: good, encoding: .utf8))
         json = json.replacingOccurrences(of: "\"depth\" : 0", with: "\"depth\" : 5")
         #expect(throws: SaveError.tampered) { try SaveCodec.decode(Data(json.utf8)).get() }
-        #expect(throws: SaveError.notJSON) { try SaveCodec.decode(Data("ciao".utf8)).get() }
-        #expect(throws: SaveError.notMacMiner) { try SaveCodec.decode(Data("{\"app\":\"Altro\"}".utf8)).get() }
+        #expect(throws: SaveError.notJSON) { try SaveCodec.decode(Data("hello".utf8)).get() }
+        #expect(throws: SaveError.notMacMiner) { try SaveCodec.decode(Data("{\"app\":\"Other\"}".utf8)).get() }
         let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 9")
         #expect(throws: SaveError.newerVersion(9)) { try SaveCodec.decode(Data(future.utf8)).get() }
     }

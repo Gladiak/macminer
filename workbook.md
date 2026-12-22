@@ -1,247 +1,248 @@
-# MacMiner — Workbook di progetto
+# MacMiner — Project workbook
 
-> Diario del progetto: decisioni, appunti, domande aperte. Le nuove decisioni si aggiungono in fondo al **Log decisioni** (§10).
+> Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Stato:** 🟢 v1.0.0, prima versione giocabile. Presentazione in `README.md`, convenzioni in `AGENTS.md`.
-**Anteprima UI interattiva:** [`docs/mockups/ui-preview.html`](docs/mockups/ui-preview.html) (aprire nel browser)
-**Nome:** _macMiner_ (provvisorio)
+**Status:** 🟢 v1.0.0, first playable version, fully in English. Overview in `README.md`, conventions in `AGENTS.md`.
+**Name:** _macMiner_ (working title)
 
 ---
 
-## 1. Visione
+## 1. Vision
 
-Un idle game per macOS che vive **solo nella menu bar**. Un'icona a forma di piccone mostra i **pixel minati al secondo**; al clic si apre un popover con la **miniera in stile HD-2D** e il negozio dei **potenziamenti**, pagati in **gemme** trovate a caso scavando. Il gioco avanza anche a popover chiuso e ad app spenta (progresso offline).
+An idle game for macOS that lives **only in the menu bar**. A pickaxe-shaped icon shows the **pixels mined per second**; clicking it opens a popover with the **HD-2D style mine** and the **upgrade** shop, paid for in **gems** found at random while digging. The game keeps going with the popover closed and with the app quit (offline progress).
 
-**Ispirazione:** _Pixel Miner_ (Pebble, WearGa, 2015). La pagina dello store riporta solo il pitch: _"Become the greatest miner in the Pixelverse. How deep can you go?"_. Non elenca le meccaniche, quindi quelle descritte qui sono una nostra interpretazione. Dal riferimento prendiamo l'idea centrale: **la profondità come progressione**.
+**Inspiration:** _Pixel Miner_ (Pebble, WearGa, 2015). The store page only gives the pitch: _"Become the greatest miner in the Pixelverse. How deep can you go?"_. It doesn't list the mechanics, so the ones described here are our own interpretation. From the reference we take the core idea: **depth as progression**.
 
-Principi:
+Principles:
 
-- **Peso zero:** a popover chiuso l'app non deve consumare CPU (niente render, titolo aggiornato 1 volta al secondo).
-- **Colpo d'occhio:** la menu bar dice subito quanto stai producendo.
-- **Sessioni da 30 secondi:** apri, compri un potenziamento, chiudi.
+- **Zero weight:** with the popover closed the app must not use CPU (no rendering, title updated once per second).
+- **At a glance:** the menu bar tells you right away how much you're producing.
+- **30-second sessions:** open, buy an upgrade, close.
 
 ## 2. Core loop
 
-1. Una **squadra di nani** scava da sola **uno strato alla volta** (uno strato è largo 3 blocchi, sotto i piedi della capo scavo).
-2. Ogni strato ha **HP** che crescono con la profondità e rende **pixel**, che crescono anch'essi. A ogni colpo i blocchi si **crepano**; quando gli HP finiscono si **frantumano** in schegge.
-3. Ogni blocco rotto può contenere una **gemma**. Le gemme si **vedono in anticipo**, incastonate nei blocchi sotto il minatore: creano attesa.
-4. Gemme → **potenziamenti** → si scava più veloce → si va più in profondità → **nuovi strati (biomi)** e nuovi potenziamenti.
-5. Un clic sulla scena dà un **colpo manuale** extra, per chi vuole giocare attivamente.
+1. A **dwarf crew** digs on its own, **one layer at a time** (a layer is 3 blocks wide, under the Dig Boss's feet).
+2. Every layer has **HP** that grows with depth and yields **pixels**, which grow too. With every hit the blocks **crack**; when the HP runs out they **shatter** into shards.
+3. Every broken block may contain a **gem**. Gems are **visible in advance**, embedded in the blocks below the miner: they build anticipation.
+4. Gems → **upgrades** → faster digging → greater depth → **new layers (biomes)** and new upgrades.
+5. A click on the scene lands an extra **manual hit**, for those who want to play actively.
 
-## 3. Valute
+## 3. Currencies
 
-Due monete (decisione dell'utente del 2026-12-22, rivede la scelta iniziale "pixel non spendibili"):
+Two currencies (user decision of 2026-12-22, revising the initial "pixels can't be spent" choice):
 
-| Valuta         | Come si ottiene                                    | A cosa serve                                                    |
+| Currency       | How you get it                                     | What it pays for                                                |
 | -------------- | -------------------------------------------------- | --------------------------------------------------------------- |
-| **Pixel** (px) | Ogni strato rotto (HP dello strato × Carrello)     | Potenziamenti di scavo: Piccone, Squadra, Carrello, Trivella    |
-| **Gemme** 💎   | Ritrovamenti casuali nei blocchi, Contratti        | Potenziamenti speciali: Lanterna, Dinamite, Geologo, Ascensore  |
+| **Pixels** (px) | Every broken layer (layer HP × Minecart)          | Digging upgrades: Pickaxe, Dwarf Crew, Minecart, Drill          |
+| **Gems** 💎    | Random finds in blocks, Contracts                  | Special upgrades: Lantern, Dynamite, Geologist, Elevator        |
 
-Una gemma vale sempre un numero intero: `valore del tipo × (1 + 1% per metro) × Geologo`, arrotondato.
+A gem find is always worth a whole number: `type value × (1 + 1% per meter) × Geologist`, rounded.
 
-Tipi di gemma (bozza): il valore indica quante gemme vale un ritrovamento.
+Gem types (draft): the value is how many gems a find is worth.
 
-| Gemma    | Valore | Rarità | Da    |
-| -------- | ------ | ------ | ----- |
-| Quarzo   | 1      | 50%    | 0 m   |
-| Rubino   | 2      | 25%    | 0 m   |
-| Zaffiro  | 3      | 13%    | 50 m  |
-| Smeraldo | 5      | 8%     | 200 m |
-| Ametista | 8      | 3%     | 200 m |
-| Diamante | 25     | 1%     | 500 m |
+| Gem      | Value | Rarity | From  |
+| -------- | ----- | ------ | ----- |
+| Quartz   | 1     | 50%    | 0 m   |
+| Ruby     | 2     | 25%    | 0 m   |
+| Sapphire | 3     | 13%    | 50 m  |
+| Emerald  | 5     | 8%     | 200 m |
+| Amethyst | 8     | 3%     | 200 m |
+| Diamond  | 25    | 1%     | 500 m |
 
-## 4. Funzionalità da integrare
+## 4. Features to build
 
 ### MVP (v0.1)
 
-- [ ] App solo menu bar (`LSUIElement`, nessuna icona nel Dock)
-- [ ] Status item: piccone pixel-art (template image, si adatta a tema chiaro/scuro) + px/s, aggiornato 1 volta al secondo
-- [ ] Visualizzazione configurabile: solo icona / icona + px/s / icona + px/s + gemme
-- [ ] Animazione dell'icona quando si trova una gemma (flash di circa 1 s)
-- [ ] Clic sinistro: popover di gioco. Clic destro: menu (Apri, Pausa, Avvia al login, Impostazioni…, Esci)
-- [ ] Popover: HUD (pixel, px/s, gemme, profondità), scena HD-2D, schede Potenziamenti / Statistiche / Opzioni
-- [ ] Scena: squadra di nani animata, strati a gradoni, gemme visibili nei blocchi, particelle, testi fluttuanti, barra HP dello strato
-- [ ] Rottura dei blocchi in più fasi: vibrazione al colpo, crepe che si allargano col danno, crepe incandescenti e polvere quando il blocco sta per cedere, frantumazione in 9 schegge
-- [ ] Nani con nome, ruolo, colori e battute proprie (fumetti quando trovano una gemma), elencati in Statistiche
-- [ ] Simulazione idle: colpi/s, danno, HP strato, resa in pixel, probabilità di gemma
-- [ ] Negozio: 8 potenziamenti a **costo esponenziale**, acquisto ×1 / ×10 / MAX, sblocco in base alla profondità
-- [ ] Salvataggio automatico e **progresso offline** (limite base 8 h) con schermata "Bentornato"
-- [ ] **Esporta / Importa salvataggio** (file `.json`): controlli su formato, versione e checksum; confronto "attuale / dal file" e conferma prima di sostituire; backup automatico della partita corrente
-- [ ] Statistiche: pixel totali, blocchi, gemme per tipo, profondità massima, tempo di gioco
-- [ ] Opzioni: qualità grafica (Alta / Bilanciata / Risparmio), contenuto della menu bar, avvio al login, notifiche, reset
+- [ ] Menu-bar-only app (`LSUIElement`, no Dock icon)
+- [ ] Status item: pixel-art pickaxe (template image, adapts to light/dark theme) + px/s, updated once per second
+- [ ] Configurable display: icon only / icon + px/s / icon + px/s + gems
+- [ ] Icon animation when a gem is found (flash of about 1 s)
+- [ ] Left click: game popover. Right click: menu (Open, Pause, Launch at login, Settings…, Quit)
+- [ ] Popover: HUD (pixels, px/s, gems, depth), HD-2D scene, Upgrades / Stats / Settings tabs
+- [ ] Scene: animated dwarf crew, stepped layers, gems visible in blocks, particles, floating text, layer HP bar
+- [ ] Multi-stage block breaking: shake on hit, cracks that widen with damage, glowing cracks and dust when the block is about to give way, shattering into 9 shards
+- [ ] Dwarves with their own name, role, colors and one-liners (speech bubbles when they find a gem), listed in Stats
+- [ ] Idle simulation: swings/s, damage, layer HP, pixel yield, gem odds
+- [ ] Shop: 8 upgrades with **exponential cost**, buy ×1 / ×10 / MAX, unlocked by depth
+- [ ] Autosave and **offline progress** (base cap 8 h) with a "Welcome back" screen
+- [ ] **Export / Import save** (`.json` file): format, version and checksum checks; "current / from file" comparison and confirmation before replacing; automatic backup of the current game
+- [ ] Stats: total pixels, blocks, gems by type, max depth, play time
+- [ ] Settings: graphics quality (High / Balanced / Saver), menu bar content, launch at login, notifications, reset
 
 ### v0.2
 
-- [ ] 5 biomi completi con palette, luci e gemme proprie
-- [ ] Eventi: _Vena di gemme_ (probabilità ×3 per un tempo limitato), _Forziere_ da cliccare, _Dinamite_
-- [ ] Notifiche di sistema per le gemme rare (attivabili)
-- [ ] Achievement
-- [ ] Suoni opzionali (colpo, gemma, acquisto)
+- [ ] 5 complete biomes with their own palette, lights and gems
+- [ ] Events: _Gem vein_ (odds ×3 for a limited time), clickable _Chest_, _Dynamite_
+- [ ] System notifications for rare gems (opt-in)
+- [ ] Achievements
+- [ ] Optional sounds (hit, gem, purchase)
 
 ### v0.3+
 
-- [ ] **Prestigio, "Rinascita dal Nucleo":** a 1000 m si azzera la run in cambio di _Frammenti di Nucleo_, che danno un moltiplicatore permanente
-- [ ] Skin del piccone e del minatore
-- [ ] Widget (WidgetKit) per il Centro Notifiche / la scrivania
-- [ ] Sincronizzazione del salvataggio via iCloud
+- [ ] **Prestige, "Rebirth from the Core":** at 1000 m the run resets in exchange for _Core Shards_, which give a permanent multiplier
+- [ ] Pickaxe and miner skins
+- [ ] Widget (WidgetKit) for Notification Center / the desktop
+- [ ] Save sync via iCloud
 
-## 5. Potenziamenti e bilanciamento endless
+## 5. Upgrades and endless balance
 
-Modello rifatto il 2026-12-22 perché il gioco era lentissimo: la simulazione dava **3 acquisti nella prima ora** e una gemma ogni ~3 minuti. Inoltre ogni livello valeva +5%, impercettibile. Numeri in `Sources/MacMinerCore/Balance.swift` e `Upgrades.swift`; il test `pacing` controlla il ritmo a ogni modifica.
+Model reworked on 2026-12-22 because the game was painfully slow: the simulation gave **3 purchases in the first hour** and one gem every ~3 minutes. On top of that every level was worth +5%, which was imperceptible. Numbers in `Sources/MacMinerCore/Balance.swift` and `Upgrades.swift`; the `pacing` test checks the pacing on every change.
 
-**Regole**
-- **Effetti a scalini:** `effetto = (1 + passo × livello) × 2^traguardi`. I traguardi cadono ogni 25 livelli (25, 50, 75…): lì l'effetto raddoppia e il piccone cambia materiale (Legno → Pietra → Ferro → Oro → Diamante → Ossidiana).
-- **Costi per singolo potenziamento**, senza inflazione globale: `costo = base × g^min(liv, 20) × g_tardo^max(0, liv − 20)`. La crescita è ripida nei primi 20 livelli (~×1,75), così gli acquisti arrivano subito e poi si diradano, e più dolce dopo (~×1,25), così nel lungo periodo non c'è un muro.
-- `HP(d) = 10 × 1,045^d`; il piccone di legno fa 5 danni (2 colpi per strato).
-- Pixel per strato = HP × Carrello, quindi px/s = DPS × Carrello e il reddito non dipende dalla profondità.
-- `P(gemma per blocco) = 2% + 18% × (1 − 0,9^Lanterna)`, ×3 durante una vena di gemme.
-- Dinamite: ogni 30 s un'esplosione che vale `6 s × (1 + liv − 1) × 2^traguardi` di scavo.
+**Rules**
+- **Stepped effects:** `effect = (1 + step × level) × 2^milestones`. Milestones fall every 25 levels (25, 50, 75…): there the effect doubles and the pickaxe changes material (Wood → Stone → Iron → Gold → Diamond → Obsidian).
+- **Per-upgrade costs**, with no global inflation: `cost = base × g^min(lv, 20) × g_late^max(0, lv − 20)`. Growth is steep in the first 20 levels (~×1.75), so purchases come right away and then thin out, and gentler afterwards (~×1.25), so there is no wall in the long run.
+- `HP(d) = 10 × 1.045^d`; the wooden pickaxe deals 5 damage (2 hits per layer).
+- Pixels per layer = HP × Minecart, so px/s = DPS × Minecart and income doesn't depend on depth.
+- `P(gem per block) = 2% + 18% × (1 − 0.9^Lantern)`, ×3 during a gem vein.
+- Dynamite: every 30 s an explosion worth `6 s × (1 + lv − 1) × 2^milestones` of digging.
 
-| Potenziamento   | Moneta | Effetto (passo per livello)             | Base   | g / g tardo | Sblocco |
-| --------------- | ------ | --------------------------------------- | ------ | ----------- | ------- |
-| Piccone         | px     | danno a colpo, +0,75 (×5 danni)         | 50     | 1,75 / 1,25 | —       |
-| Squadra di nani | px     | colpi/s, +0,3; nani a Lv 1, 4, 10       | 140    | 1,77 / 1,26 | —       |
-| Carrello        | px     | pixel per strato, +0,5                  | 350    | 1,79 / 1,27 | —       |
-| Lanterna        | 💎     | probabilità di gemma (tetto 20%)        | 3      | 1,6 / 1,35  | —       |
-| Trivella        | px     | danno, +0,1                             | 15.000 | 1,81 / 1,28 | 100 m   |
-| Dinamite        | 💎     | secondi di scavo per esplosione         | 8      | 1,6 / 1,35  | 200 m   |
-| Geologo         | 💎     | valore delle gemme, +0,25; più rare    | 15     | 1,7 / 1,4   | 350 m   |
-| Ascensore       | 💎     | limite offline: 8 h + 2 h a livello     | 20     | 2 / 2       | 500 m   |
+| Upgrade         | Currency | Effect (step per level)                 | Base   | g / g late  | Unlock  |
+| --------------- | -------- | --------------------------------------- | ------ | ----------- | ------- |
+| Pickaxe         | px       | damage per hit, +0.75 (×5 damage)       | 50     | 1.75 / 1.25 | —       |
+| Dwarf Crew      | px       | swings/s, +0.3; dwarves at Lv 1, 4, 10  | 140    | 1.77 / 1.26 | —       |
+| Minecart        | px       | pixels per layer, +0.5                  | 350    | 1.79 / 1.27 | —       |
+| Lantern         | 💎       | gem odds (capped at 20%)                | 3      | 1.6 / 1.35  | —       |
+| Drill           | px       | damage, +0.1                            | 15,000 | 1.81 / 1.28 | 100 m   |
+| Dynamite        | 💎       | seconds of digging per explosion        | 8      | 1.6 / 1.35  | 200 m   |
+| Geologist       | 💎       | gem value, +0.25; rarer gems            | 15     | 1.7 / 1.4   | 350 m   |
+| Elevator        | 💎       | offline cap: 8 h + 2 h per level        | 20     | 2 / 2       | 500 m   |
 
-**Chiarezza degli effetti.** Ogni riga della Bottega mostra prima → dopo e il guadagno in % di pixel/s o gemme/s. Sotto c'è una barra di dettaglio con la conseguenza concreta: "Colpi per strato: 3 → 2", "Si unisce Ilsa!", "Una gemma ogni ~40 blocchi → ~30". Mostra anche il prossimo traguardo. Il consiglio **Conviene!** indica il miglior aumento di reddito per costo, separatamente per pixel e per gemme.
+**Clear effects.** Every Shop row shows before → after and the % gain in pixels/s or gems/s. Below it there is a detail bar with the concrete consequence: "Hits per layer: 3 → 2", "Ilsa joins!", "One gem every ~40 blocks → ~30". It also shows the next milestone. The **Best buy!** tip marks the best income increase per cost, separately for pixels and for gems.
 
-**Contratti della gilda.** Ce ne sono sempre 3 attivi, di tipo diverso: rompi N strati, raggiungi X m, trova N gemme, compra N livelli, dai N colpi col mouse. I bersagli sono calcolati sulla velocità attuale, per circa 2–4 minuti di gioco (la profondità tiene conto degli strati che si induriscono). Il premio è di `2 + contratti/3` gemme e `30 + 6 × contratti` secondi di produzione in pixel (cresce fino a 40 contratti). Hanno una scheda tutta loro, con un pallino quando ce n'è uno da riscuotere.
+**Guild Contracts.** There are always 3 active, each of a different type: break N layers, reach X m, find N gems, buy N levels, land N hits with the mouse. Targets are computed from the current speed, for about 2–4 minutes of play (depth accounts for layers getting harder). The reward is `2 + contracts/3` gems and `30 + 6 × contracts` seconds of pixel production (it grows up to 40 contracts). They have a tab of their own, with a dot when one is ready to claim.
 
-**Ritmo simulato** (giocatore che compra sempre "Conviene!" e riscuote i contratti, senza mai cliccare):
+**Simulated pacing** (a player who always buys "Best buy!" and claims contracts, without ever clicking):
 
-| Tempo  | Profondità | Acquisti | Attesa tra acquisti |
-| ------ | ---------- | -------- | ------------------- |
-| 11 s   | —          | primo    | —                   |
-| 5 min  | 120 m      | 43       | ~16 s               |
-| 1 h    | 229 m      | 89       | ~2,5 min            |
-| 4 h    | 335 m      | 165      | ~6,5 min            |
-| 1 g    | 474 m      | 294      | ~30 min             |
-| 7 g    | 615 m      | 422      | ~2 h                |
+| Time   | Depth      | Purchases | Wait between purchases |
+| ------ | ---------- | --------- | ---------------------- |
+| 11 s   | —          | first     | —                      |
+| 5 min  | 120 m      | 43        | ~16 s                  |
+| 1 h    | 229 m      | 89        | ~2.5 min               |
+| 4 h    | 335 m      | 165       | ~6.5 min               |
+| 1 d    | 474 m      | 294       | ~30 min                |
+| 7 d    | 615 m      | 422       | ~2 h                   |
 
-Prima del rifacimento, dopo 1 h si era a 87 m con 3 acquisti. Nel lungo periodo il ritmo rallenta molto: il prestigio (fase 2) servirà a ripartire.
+Before the rework, after 1 h you were at 87 m with 3 purchases. In the long run the pacing slows down a lot: prestige (phase 2) will be the way to start over.
 
-Salvataggi **v3**: i livelli, le gemme e i record restano. I pixel spendibili partono da zero. Se con i nuovi HP lo strato attuale fosse troppo duro, si risale fino a uno strato che si rompe in ~10 s. I campi nuovi si scrivono solo se diversi dal valore iniziale, così il checksum dei file v1/v2 resta valido.
+**v3** saves: levels, gems and records are kept. Spendable pixels start from zero. If with the new HP the current layer would be too hard, the game climbs back up to a layer that breaks in ~10 s. New fields are only written if they differ from their initial value, so the checksum of v1/v2 files stays valid.
 
-## 6. Biomi
+## 6. Biomes
 
-| Bioma                | Profondità | Atmosfera (luci HD-2D)                   |
+| Biome                | Depth      | Mood (HD-2D lighting)                    |
 | -------------------- | ---------- | ---------------------------------------- |
-| Terriccio            | 0–50 m     | Radici, argilla, torce calde             |
-| Roccia               | 50–200 m   | Travi di legno, lanterne appese          |
-| Caverne di cristallo | 200–500 m  | Cristalli viola luminescenti, bokeh      |
-| Falde di magma       | 500–1000 m | Crepe di lava, bagliore arancio, foschia |
-| Nucleo antico        | 1000 m+    | Rovine dorate, accesso al prestigio      |
+| Topsoil              | 0–50 m     | Roots, clay, warm torches                |
+| Bedrock              | 50–200 m   | Wooden beams, hanging lanterns           |
+| Crystal Caverns      | 200–500 m  | Glowing purple crystals, bokeh           |
+| Magma Seams          | 500–1000 m | Lava cracks, orange glow, haze           |
+| Ancient Core         | 1000 m+    | Golden ruins, access to prestige         |
 
-## 6b. La squadra di nani
+## 6b. The dwarf crew
 
-I minatori sono **nani in stile fantasy**: elmo con corna e lampada, barba folta, corporatura tozza. Ognuno ha nome, ruolo, colori (barba, tunica, elmo) e battute proprie. Nomi originali, non presi da opere esistenti.
+The miners are **fantasy-style dwarves**: horned helmet with a lamp, bushy beard, stocky build. Each one has their own name, role, colors (beard, tunic, helmet) and one-liners. Original names, not taken from existing works.
 
-| Nano                | Ruolo                               | Arriva con    | Aspetto                                   |
-| ------------------- | ----------------------------------- | ------------- | ----------------------------------------- |
-| Brunilda Barbaferro | Capo scavo (personaggio principale) | inizio        | Barba rossa, tunica verde                 |
-| Durgo Martelloscuro | Spaccaroccia                        | Squadra Lv 1  | Barba nera, tunica blu, elmo scuro        |
-| Ilsa Occhiodoro     | Cercagemme                          | Squadra Lv 4  | Barba bionda, tunica viola                |
-| Bofrik Pietrabianca | Veterano                            | Squadra Lv 10 | Barba bianca, tunica rossa, elmo d'ottone |
+| Dwarf              | Role                               | Arrives with  | Look                                      |
+| ------------------ | ---------------------------------- | ------------- | ----------------------------------------- |
+| Brunilda Ironbeard | Dig Boss (main character)          | start         | Red beard, green tunic                    |
+| Durgo Darkhammer   | Rockbreaker                        | Crew Lv 1     | Black beard, blue tunic, dark helmet      |
+| Ilsa Goldeye       | Gem Seeker                         | Crew Lv 4     | Blond beard, purple tunic                 |
+| Bofrik Whitestone  | Veteran                            | Crew Lv 10    | White beard, red tunic, brass helmet      |
 
-Idee per dopo: abilità passive per nano (per esempio Ilsa +gemme), skin, nuovi nani a livelli più alti.
+Ideas for later: passive abilities per dwarf (for example Ilsa +gems), skins, new dwarves at higher levels.
 
-## 7. Direzione artistica HD-2D
+## 7. HD-2D art direction
 
-Pixel art nitida (tile da 12–16 px, sprite da 10×12) dentro una scena con profondità e luce "da diorama". Strati di rendering, dal fondo:
+Crisp pixel art (12–16 px tiles, 10×12 sprites) inside a scene with "diorama" depth and light. Render layers, from the back:
 
-1. **Sfondo** in parallasse (0,55×), sfocato e scurito
-2. **Blocchi e personaggi** in pixel art nitida, filtro _nearest_; crepe procedurali e schegge in pixel art
-3. **Illuminazione dinamica:** oscurità ambientale, scavata dalle luci (lampada del casco, torce, gemme)
-4. **Bloom e bagliori** additivi
-5. **Pulviscolo** che brilla vicino alle luci
-6. **Primo piano** in parallasse (1,35×) molto sfocato, per la profondità di campo
-7. **Tilt-shift:** bande alta e bassa sfocate (effetto miniatura)
-8. **Vignettatura e color grading** (ombre fredde, luci calde)
+1. **Background** in parallax (0.55×), blurred and darkened
+2. **Blocks and characters** in crisp pixel art, _nearest_ filter; procedural cracks and pixel-art shards
+3. **Dynamic lighting:** ambient darkness, carved out by lights (helmet lamp, torches, gems)
+4. Additive **bloom and glows**
+5. **Floating dust** that sparkles near the lights
+6. **Foreground** in parallax (1.35×), heavily blurred, for depth of field
+7. **Tilt-shift:** blurred top and bottom bands (miniature effect)
+8. **Vignette and color grading** (cool shadows, warm highlights)
 
-UI "nanica": fondi in nero tenue e grigio canna di fucile, bordi in ferro, bottoni in ottone battuto, livelli in rame, accenti arancio brace. Niente viola (richiesta dell'utente). Font pixel nella scena, SF Pro nel popover.
-Icona dell'app: nano col piccone alzato davanti a una gemma sospesa, in pixel art 48×48 composta a 1024 px con luci, sfondo sfocato, raggi e bokeh (`App/AppIcon.swift`, anteprima in `docs/mockups/app-icon.png`).
-Qualità: **Alta** (tutti gli strati), **Bilanciata** (senza tilt-shift e pulviscolo), **Risparmio** (pixel piatti, 15 fps).
+"Dwarven" UI: soft black and gunmetal gray backgrounds, iron borders, hammered brass buttons, copper levels, ember orange accents. No purple (user request). Pixel font in the scene, SF Pro in the popover.
+App icon: a dwarf with a raised pickaxe in front of a floating gem, in 48×48 pixel art composited at 1024 px with lights, blurred background, rays and bokeh (`App/AppIcon.swift`).
+Quality: **High** (all layers), **Balanced** (no tilt-shift or floating dust), **Saver** (flat pixels, 15 fps).
 
-## 8. Architettura tecnica
+## 8. Technical architecture
 
-- ✅ **App nativa macOS in Swift** (decisione dell'utente, 2026-12-22). Niente web view né artifacts: l'anteprima HTML in `docs/mockups/` serve solo a valutare il look.
-- **Linguaggio e UI:** Swift 6 + SwiftUI per i contenuti del popover. AppKit (`NSStatusItem` + `NSPopover`) per la menu bar, perché dà più controllo di `MenuBarExtra`: clic destro, titolo con cifre a larghezza fissa, icona animata.
-- **Rendering della scena:** **SpriteKit** in un `SKView` dentro il popover. I tre piani (sfondo, scena, primo piano) sono pixel art 184×122 disegnata in software e caricata in `SKMutableTexture` con filtro _nearest_. Le luci sono due mappe a metà risoluzione con filtro lineare: buio in `.multiply`, bagliori in `.add`. Sfocature con `CIGaussianBlur`, tilt-shift con un `CIFilter` personalizzato (`CIMaskedVariableBlur`).
-  - _Scartato:_ SceneKit, che Apple ha deprecato (WWDC25).
-  - _Alternativa:_ RealityKit con sprite su piani 3D (HD-2D "vero"). Più fedele, ma più pesante e complesso per un'app da menu bar. Da rivalutare se SpriteKit non basta.
-- **Motore separato dal rendering:** `GameEngine` in Swift puro, testabile, con tick logico a 10 Hz; le formule stanno tutte in `Balance.swift`.
-- **Persistenza:** JSON `Codable` in `~/Library/Application Support/MacMiner/save.json`, con versione dello schema e checksum FNV-1a. Salvataggio ogni 30 s, alla chiusura del popover, all'uscita e prima dello stop.
-- **Export / import:** `NSSavePanel` / `NSOpenPanel` su file `.json` con `app`, `version`, `savedAt`, `state`, `checksum`. L'import rifiuta file non validi, alterati o di una versione più recente; mostra il confronto e chiede conferma; salva un backup della partita corrente in `Application Support/MacMiner/backups/`. I salvataggi di versioni vecchie passano per le migrazioni dello schema.
-- **Offline:** al rientro, e dopo lo stop del Mac, si calcola il tempo trascorso e si simula in forma analitica (non tick per tick), entro il limite dell'Ascensore. Il riepilogo "Bentornato" compare se si è stati via più di 60 s.
-- **Notifiche:** solo per gemme rare (Smeraldo o superiore), opzionali, senza suono, al massimo una ogni 10 minuti.
-- **Avvio al login:** `SMAppService.mainApp`.
-- **Numeri grandi:** tipo `Big` (mantissa × 10^esponente), formattato come K / M / B / T / aa…zz, poi in notazione scientifica. I valori al secondo (`NumberFormat.rate`) mostrano sempre almeno tre cifre significative (es. gemme/s "0,0123"), così ogni acquisto si nota.
-- **Risparmio energetico:** `SKView.isPaused = true` a popover chiuso; titolo della menu bar aggiornato a 1 Hz.
-- **Target:** macOS 15 o successivo.
-- **Progetto:** pacchetto SwiftPM, senza progetto Xcode.
-  - `Sources/MacMinerCore`: motore, bilanciamento, numeri, salvataggi; testabile.
+- ✅ **Native macOS app in Swift** (user decision, 2026-12-22). No web views or artifacts.
+- **Language and UI:** Swift 6 + SwiftUI for the popover content. AppKit (`NSStatusItem` + `NSPopover`) for the menu bar, because it gives more control than `MenuBarExtra`: right click, title with fixed-width digits, animated icon.
+- **Scene rendering:** **SpriteKit** in an `SKView` inside the popover. The three planes (background, scene, foreground) are 184×122 pixel art drawn in software and loaded into `SKMutableTexture` with a _nearest_ filter. Lights are two half-resolution maps with a linear filter: darkness in `.multiply`, glows in `.add`. Blurs with `CIGaussianBlur`, tilt-shift with a custom `CIFilter` (`CIMaskedVariableBlur`).
+  - _Rejected:_ SceneKit, which Apple deprecated (WWDC25).
+  - _Alternative:_ RealityKit with sprites on 3D planes ("true" HD-2D). More faithful, but heavier and more complex for a menu bar app. To be reconsidered if SpriteKit isn't enough.
+- **Engine separate from rendering:** `GameEngine` in pure, testable Swift, with a 10 Hz logic tick; all formulas live in `Balance.swift`.
+- **Persistence:** `Codable` JSON in `~/Library/Application Support/MacMiner/save.json`, with schema version and FNV-1a checksum. Saved every 30 s, when the popover closes, on quit and before sleep.
+- **Export / import:** `NSSavePanel` / `NSOpenPanel` on a `.json` file with `app`, `version`, `savedAt`, `state`, `checksum`. Import rejects invalid, altered or newer-version files; it shows the comparison and asks for confirmation; it saves a backup of the current game to `Application Support/MacMiner/backups/`. Saves from old versions go through the schema migrations.
+- **Offline:** on return, and after the Mac wakes from sleep, the elapsed time is computed and simulated analytically (not tick by tick), within the Elevator cap. The "Welcome back" summary appears if you were away for more than 60 s.
+- **Notifications:** only for rare gems (Emerald or better), optional, silent, at most one every 10 minutes.
+- **Launch at login:** `SMAppService.mainApp`.
+- **Big numbers:** `Big` type (mantissa × 10^exponent), formatted as K / M / B / T / aa…zz, then in scientific notation. Per-second values (`NumberFormat.rate`) always show at least three significant digits (e.g. gems/s "0.0123"), so every purchase is noticeable.
+- **Power saving:** `SKView.isPaused = true` with the popover closed; menu bar title updated at 1 Hz.
+- **Target:** macOS 15 or later.
+- **Project:** SwiftPM package, with no Xcode project.
+  - `Sources/MacMinerCore`: engine, balance, numbers, saves; testable.
   - `Sources/MacMiner`: `App/`, `UI/`, `Scene/`, `Pixel/`.
   - `Tests/MacMinerCoreTests`: Swift Testing.
-- **Build:** `scripts/build-app.sh` crea `build/MacMiner.app` con `Info.plist` (LSUIElement), icona generata dall'app (`--render-icon` + `iconutil`) e firma ad-hoc. Con `SIGN_IDENTITY="Developer ID Application: …"` firma con hardened runtime. Per distribuirla poi: `ditto -c -k --keepParent build/MacMiner.app MacMiner.zip`, `xcrun notarytool submit MacMiner.zip --keychain-profile <profilo> --wait`, `xcrun stapler staple build/MacMiner.app`.
-- **Configurazione:** versione, bundle id, macOS minimo, copyright e identità di firma stanno in `config/app.env`, letto da `scripts/build-app.sh` (le variabili d'ambiente omonime hanno la precedenza). Il bilanciamento resta in Swift (`Balance.swift`, `Upgrades.swift`), perché è tipizzato e verificato dal test `pacing`. Le preferenze dell'utente stanno in `UserDefaults`.
-- **Toolchain:** se `xcode-select` punta ai Command Line Tools, esportare `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (lo script lo fa da solo). Test: `swift test`.
-- **Strumenti di sviluppo:** `MacMiner --snapshot out.png [--popover [--with-scene] [--tab shop|contracts|stats|options]] [--depth N] …` rende la scena o il popover in un PNG (elenco completo dei flag in `AGENTS.md`); `--open` apre il popover all'avvio.
+- **Build:** `scripts/build-app.sh` creates `build/MacMiner.app` with `Info.plist` (LSUIElement), an icon generated by the app (`--render-icon` + `iconutil`) and ad-hoc signing. With `SIGN_IDENTITY="Developer ID Application: …"` it signs with hardened runtime. To distribute it afterwards: `ditto -c -k --keepParent build/MacMiner.app MacMiner.zip`, `xcrun notarytool submit MacMiner.zip --keychain-profile <profile> --wait`, `xcrun stapler staple build/MacMiner.app`.
+- **Configuration:** version, bundle id, minimum macOS, copyright and signing identity live in `config/app.env`, read by `scripts/build-app.sh` (environment variables of the same name take precedence). Balance stays in Swift (`Balance.swift`, `Upgrades.swift`), because it is typed and verified by the `pacing` test. User preferences live in `UserDefaults`.
+- **Toolchain:** if `xcode-select` points to the Command Line Tools, export `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (the script does this on its own). Tests: `swift test`.
+- **Dev tools:** `MacMiner --snapshot out.png [--popover [--with-scene] [--tab shop|contracts|stats|options]] [--depth N] …` renders the scene or the popover to a PNG (full list of flags in `AGENTS.md`); `--open` opens the popover at launch.
 
-## 9. Domande aperte
+## 9. Open questions
 
-1. **Pixel spendibili?** no, solo punteggio, traguardi e prestigio; i potenziamenti si pagano solo in gemme. Alternativa: piccoli acquisti in pixel (per esempio cosmetici).
-2. **Versione minima di macOS:** 15
-3. **Asset grafici:** pixel art generata dal codice, come nell'anteprima.
-4. **Nome definitivo** MacMiner.
-5. **Distribuzione:** solo uso personale o app notarizzata scaricabile
-6. **Suoni:** no, per ora deve essere muta.
-7. **Tasso di drop reale delle gemme** è un idle game endless, parti lentamente per garantire poi progressione infinita
+1. **Spendable pixels?** no, only score, milestones and prestige; upgrades are paid only in gems. Alternative: small purchases in pixels (for example cosmetics).
+2. **Minimum macOS version:** 15
+3. **Graphic assets:** pixel art generated in code, as in the preview.
+4. **Final name** MacMiner.
+5. **Distribution:** personal use only or a downloadable notarized app
+6. **Sounds:** no, for now it must be silent.
+7. **Actual gem drop rate** it's an endless idle game, start slowly to then ensure infinite progression
 8. **Rendering in Swift:** SpriteKit
 
-## 10. Log decisioni
+## 10. Decision log
 
-| Data       | Decisione                                                                          | Stato               |
-| ---------- | ---------------------------------------------------------------------------------- | ------------------- |
-| 2026-12-22 | Inizializzati il repo git e questo workbook                                        | ✅                  |
-| 2026-12-22 | Gioco solo in menu bar: icona piccone + px/s, popover al clic                      | ✅ richiesta utente |
-| 2026-12-22 | Potenziamenti pagati in gemme (drop casuale), costi esponenziali                   | ✅ richiesta utente |
-| 2026-12-22 | Stile grafico HD-2D                                                                | ✅ richiesta utente |
-| 2026-12-22 | Anteprima UI come pagina HTML interattiva in `docs/mockups/`                       | ✅                  |
-| 2026-12-22 | App nativa macOS in Swift; anteprime come file locali nel repo, non come artifacts | ✅ richiesta utente |
-| 2026-12-22 | Dettaglio dello stack: SwiftUI + AppKit + SpriteKit                                | ✅ risposta utente  |
-| 2026-12-22 | Pixel come punteggio, non spendibili                                               | ✅ risposta utente  |
-| 2026-12-22 | Minatori = squadra di nani fantasy con nomi e personalità                          | ✅ richiesta utente |
-| 2026-12-22 | Import del salvataggio, oltre all'export                                           | ✅ richiesta utente |
-| 2026-12-22 | Rottura dei blocchi in più fasi (crepe, poi frantumazione)                         | ✅ richiesta utente |
-| 2026-12-22 | macOS 15 minimo; nome MacMiner; pixel art generata dal codice; app muta            | ✅ risposta utente  |
-| 2026-12-22 | Distribuzione: uso personale (firma ad-hoc) o Developer ID + notarizzazione        | ✅ risposta utente  |
-| 2026-12-22 | Bilanciamento endless con inflazione globale ρ = 1,05 e numeri `Big`               | ✅                  |
-| 2026-12-22 | Progetto SwiftPM + script di build al posto di un progetto Xcode                   | ✅                  |
-| 2026-12-22 | Conferme di import e reset con `NSAlert` nativi invece di un modale nel popover    | ✅                  |
-| 2026-12-22 | Icona dell'app HD-2D "epica": nano, piccone alzato, gemma sospesa                  | ✅ richiesta utente |
-| 2026-12-22 | UI in nero tenue / canna di fucile con metalli nanici (ottone, bronzo, rame)       | ✅ richiesta utente |
-| 2026-12-22 | Ogni acquisto visibile: danno/HP ×100 (px/s interi da 100), valori/s a 3 cifre     | ✅ richiesta utente |
-| 2026-12-22 | Economia a due monete: pixel per lo scavo, gemme per gli speciali                  | ✅ richiesta utente |
-| 2026-12-22 | Effetti a scalini con raddoppio ogni 25 livelli; costi per singolo potenziamento   | ✅ richiesta utente |
-| 2026-12-22 | Bottega con prima → dopo, conseguenza concreta, traguardo e consiglio "Conviene!"  | ✅ richiesta utente |
-| 2026-12-22 | Contratti della gilda (3 obiettivi brevi) in una scheda propria                     | ✅ richiesta utente |
-| 2026-12-22 | Popover senza scroll: pannello fisso, una riga per potenziamento, dettaglio in basso | ✅ richiesta utente |
-| 2026-12-22 | Fix: i salvataggi v1/v2 risultavano "manomessi" dopo l'aggiunta di campi nuovi     | ✅                  |
-| 2026-12-22 | Versione 1.0.0: prima versione giocabile                                             | ✅ richiesta utente |
-| 2026-12-22 | `README.md` con screenshot generati da `--snapshot`, `AGENTS.md` con le convenzioni   | ✅ richiesta utente |
-| 2026-12-22 | `config/app.env` per i dati di packaging; il bilanciamento resta in Swift             | ✅                  |
+| Date       | Decision                                                                            | Status             |
+| ---------- | ----------------------------------------------------------------------------------- | ------------------ |
+| 2026-12-22 | Initialized the git repo and this workbook                                          | ✅                 |
+| 2026-12-22 | Menu-bar-only game: pickaxe icon + px/s, popover on click                           | ✅ user request    |
+| 2026-12-22 | Upgrades paid in gems (random drops), exponential costs                             | ✅ user request    |
+| 2026-12-22 | HD-2D art style                                                                     | ✅ user request    |
+| 2026-12-22 | UI preview as an interactive HTML page in `docs/mockups/`                           | ✅                 |
+| 2026-12-22 | Native macOS app in Swift; previews as local files in the repo, not as artifacts    | ✅ user request    |
+| 2026-12-22 | Stack details: SwiftUI + AppKit + SpriteKit                                         | ✅ user answer     |
+| 2026-12-22 | Pixels as score, not spendable                                                      | ✅ user answer     |
+| 2026-12-22 | Miners = a crew of fantasy dwarves with names and personalities                     | ✅ user request    |
+| 2026-12-22 | Save import, in addition to export                                                  | ✅ user request    |
+| 2026-12-22 | Multi-stage block breaking (cracks, then shattering)                                | ✅ user request    |
+| 2026-12-22 | macOS 15 minimum; name MacMiner; pixel art generated in code; silent app            | ✅ user answer     |
+| 2026-12-22 | Distribution: personal use (ad-hoc signing) or Developer ID + notarization          | ✅ user answer     |
+| 2026-12-22 | Endless balance with global inflation ρ = 1.05 and `Big` numbers                    | ✅                 |
+| 2026-12-22 | SwiftPM package + build script instead of an Xcode project                          | ✅                 |
+| 2026-12-22 | Import and reset confirmations with native `NSAlert`s instead of a popover modal    | ✅                 |
+| 2026-12-22 | "Epic" HD-2D app icon: dwarf, raised pickaxe, floating gem                          | ✅ user request    |
+| 2026-12-22 | UI in soft black / gunmetal with dwarven metals (brass, bronze, copper)             | ✅ user request    |
+| 2026-12-22 | Every purchase visible: damage/HP ×100 (whole px/s from 100), per-second values with 3 digits | ✅ user request |
+| 2026-12-22 | Removed all HTML mockups (`docs/mockups/`)                                          | ✅ user request    |
+| 2026-12-22 | Two-currency economy: pixels for digging, gems for specials                         | ✅ user request    |
+| 2026-12-22 | Stepped effects doubling every 25 levels; per-upgrade costs                         | ✅ user request    |
+| 2026-12-22 | Shop with before → after, concrete consequence, milestone and "Best buy!" tip       | ✅ user request    |
+| 2026-12-22 | Guild Contracts (3 short goals) in a tab of their own                               | ✅ user request    |
+| 2026-12-22 | Popover without scrolling: fixed panel, one row per upgrade, details at the bottom  | ✅ user request    |
+| 2026-12-22 | Fix: v1/v2 saves were flagged as "tampered" after new fields were added             | ✅                 |
+| 2026-12-22 | Version 1.0.0: first playable version                                               | ✅ user request    |
+| 2026-12-22 | `README.md` with screenshots generated by `--snapshot`, `AGENTS.md` with the conventions | ✅ user request |
+| 2026-12-22 | `config/app.env` for packaging data; balance stays in Swift                         | ✅                 |
+| 2026-12-22 | Whole project translated to English: app UI, code comments, tests, docs             | ✅ user request    |
 
-## 11. Appunti
+## 11. Notes
 
-- Un'app da menu bar resta sempre in esecuzione: ogni timer va giustificato. Niente render a popover chiuso.
-- Le gemme visibili in anticipo nei blocchi sotto il minatore sono la principale fonte di "ancora un minuto". Da tenere.
-- La Lanterna collega bilanciamento e grafica (più livelli, più luce): cercare altri potenziamenti con un effetto visivo (Piccone → materiale, Minatori → aiutanti).
-- Nell'anteprima i numeri sono accelerati per mostrare in pochi secondi gemme, sblocchi e cambio di bioma. Nell'app vera il primo strato richiede ~10 s: l'inizio è lento per scelta.
-- L'animazione dei colpi è separata dal danno, che è continuo, e va al massimo a 3 colpi/s, anche con DPS altissimi.
-- Le gemme nei blocchi sono deterministiche (hash del seme), quindi la scena le mostra prima che il blocco si rompa.
-- Prossimi passi possibili: prestigio "Rinascita dal Nucleo" a 1000 m, traguardi, notarizzazione.
+- A menu bar app is always running: every timer must be justified. No rendering with the popover closed.
+- Gems visible in advance in the blocks below the miner are the main source of "just one more minute". Keep them.
+- The Lantern ties balance and graphics together (more levels, more light): look for other upgrades with a visual effect (Pickaxe → material, Miners → helpers).
+- In the preview the numbers are sped up to show gems, unlocks and biome changes within a few seconds. In the real app the first layer takes ~10 s: the slow start is deliberate.
+- The hit animation is separate from the damage, which is continuous, and runs at most at 3 swings/s, even with very high DPS.
+- Gems in blocks are deterministic (hash of the seed), so the scene shows them before the block breaks.
+- Possible next steps: "Rebirth from the Core" prestige at 1000 m, milestones, notarization.

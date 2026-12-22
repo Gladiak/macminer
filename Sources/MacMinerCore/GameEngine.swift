@@ -3,7 +3,7 @@ import Observation
 
 public enum GameEvent: Sendable {
     case layerBroken(depth: Int, finds: [GemFind], pixels: Big)
-    /// Molti strati rotti in un colpo solo (dinamite potente, DPS altissimo): gemme stimate.
+    /// Many layers broken at once (strong dynamite, very high DPS): gems are estimated.
     case bulkLayers(count: Int, pixels: Big, gems: Big)
     case manualHit(damage: Big)
     case explosion
@@ -26,7 +26,7 @@ public struct OfflineReport: Sendable, Equatable {
     public let layers: Int
 }
 
-/// Il motore di gioco: simulazione pura, nessuna dipendenza dalla UI.
+/// The game engine: pure simulation, no UI dependencies.
 @MainActor
 @Observable
 public final class GameEngine {
@@ -40,7 +40,7 @@ public final class GameEngine {
         refillContracts()
     }
 
-    // MARK: Eventi
+    // MARK: Events
 
     @discardableResult
     public func addListener(_ handler: @escaping @MainActor (GameEvent) -> Void) -> UUID {
@@ -55,20 +55,20 @@ public final class GameEngine {
         for l in listeners.values { l(e) }
     }
 
-    // MARK: Valori derivati
+    // MARK: Derived values
 
     public func level(_ id: UpgradeID) -> Int { state.level(id) }
 
     public var damagePerSwing: Big { Effects.damagePerSwing(pickaxe: level(.pickaxe)) * Effects.drillMultiplier(level(.drill)) }
     public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) }
-    /// DPS senza dinamite.
+    /// DPS without dynamite.
     public var baseDPS: Big { damagePerSwing * swingsPerSecond }
-    /// DPS medio, dinamite compresa.
+    /// Average DPS, dynamite included.
     public var dps: Big { baseDPS * Effects.dynamiteMultiplier(level(.dynamite)) }
-    /// Pixel al secondo: (DPS / HP) strati/s × (HP × carrello) pixel per strato.
+    /// Pixels per second: (DPS / HP) layers/s × (HP × minecart) pixels per layer.
     public var pixelsPerSecond: Big { dps * Effects.cartMultiplier(level(.cart)) }
 
-    /// Strati rotti al secondo alla profondità attuale.
+    /// Layers broken per second at the current depth.
     public var layersPerSecond: Double { (dps / currentHP).doubleValue }
 
     public var isVeinActive: Bool { state.veinRemaining > 0 }
@@ -77,12 +77,12 @@ public final class GameEngine {
         min(0.9, Balance.gemChance(lanternLevel: level(.lantern)) * (isVeinActive ? Balance.veinChanceMultiplier : 1))
     }
 
-    /// Ritrovamenti di gemme attesi al secondo.
+    /// Expected gem finds per second.
     public var expectedFindsPerSecond: Double {
         layersPerSecond * Double(Balance.blocksPerLayer) * gemChance
     }
 
-    /// Gemme attese al secondo (statistica).
+    /// Expected gems per second (stat).
     public var expectedGemsPerSecond: Big {
         Big(expectedFindsPerSecond) * averageGemValue(depth: state.depth, geologist: level(.geologist))
     }
@@ -102,9 +102,9 @@ public final class GameEngine {
 
     public var crew: [Dwarf] { Dwarf.members(squadLevel: level(.squad)) }
 
-    // MARK: Gemme nel mondo
+    // MARK: Gems in the world
 
-    /// La gemma (se c'è) nel blocco `column` (0…2) dello strato `depth`. Deterministica.
+    /// The gem (if any) in block `column` (0…2) of layer `depth`. Deterministic.
     public func gem(atDepth depth: Int, column: Int) -> GemType? {
         guard (0..<Balance.blocksPerLayer).contains(column) else { return nil }
         let u = WorldHash.unit(depth, column, 99, seed: state.seed)
@@ -112,13 +112,13 @@ public final class GameEngine {
         return GemType.pick(WorldHash.unit(depth, column, 77, seed: state.seed), depth: depth, geologist: level(.geologist))
     }
 
-    /// Valore di un ritrovamento: sempre un numero intero di gemme (almeno 1).
+    /// Value of a find: always a whole number of gems (at least 1).
     public func gemValue(_ type: GemType, depth: Int) -> Big {
         let v = Big(type.value * Balance.gemDepthFactor(depth)) * Effects.geologistMultiplier(level(.geologist))
         return Big.max(.one, (v - Big(0.5)).ceiled)
     }
 
-    // MARK: Simulazione
+    // MARK: Simulation
 
     public func tick(_ dt: Double) {
         guard !isPaused, dt > 0 else { return }
@@ -130,7 +130,7 @@ public final class GameEngine {
             state.dynamiteTimer += dt
             if state.dynamiteTimer >= Balance.dynamiteInterval {
                 state.dynamiteTimer = 0
-                // L'esplosione vale in media (moltiplicatore − 1) × base DPS per tutto l'intervallo.
+                // On average the explosion is worth (multiplier − 1) × base DPS over the whole interval.
                 let extra = Effects.dynamiteMultiplier(level(.dynamite)) - .one
                 emit(.explosion)
                 applyDamage(baseDPS * extra * Balance.dynamiteInterval)
@@ -155,7 +155,7 @@ public final class GameEngine {
         }
     }
 
-    /// Colpo manuale (clic sulla scena).
+    /// Manual hit (click on the scene).
     public func manualHit() {
         guard !isPaused else { return }
         let damage = Big.max(damagePerSwing, dps * Balance.manualHitDPSFraction)
@@ -201,7 +201,7 @@ public final class GameEngine {
         emit(.layerBroken(depth: d, finds: finds, pixels: pixels))
     }
 
-    /// Rompe in blocco gli strati coperti da `damage` (che include il danno sullo strato corrente).
+    /// Breaks in bulk the layers covered by `damage` (which includes the damage on the current layer).
     @discardableResult
     private func breakInBulk(damage: Big) -> (layers: Int, pixels: Big, gems: Big) {
         let d = state.depth
@@ -234,7 +234,7 @@ public final class GameEngine {
         if b.startDepth > old { emit(.biomeEntered(b)) }
     }
 
-    // MARK: Negozio
+    // MARK: Shop
 
     public func isUnlocked(_ id: UpgradeID) -> Bool {
         state.maxDepth >= UpgradeSpec.spec(id).unlockDepth
@@ -276,9 +276,9 @@ public final class GameEngine {
         return true
     }
 
-    // MARK: Offline, salvataggi
+    // MARK: Offline, saves
 
-    /// Accredita il tempo passato dall'ultimo salvataggio (entro il limite dell'Ascensore).
+    /// Credits the time elapsed since the last save (up to the Elevator cap).
     @discardableResult
     public func applyOffline(now: Date = Date()) -> OfflineReport? {
         let elapsed = now.timeIntervalSince(state.lastSaved)
@@ -297,15 +297,15 @@ public final class GameEngine {
 
     public func markSaved(_ now: Date = Date()) { state.lastSaved = now }
 
-    /// Sostituisce la partita (import o reset).
+    /// Replaces the game (import or reset).
     public func replaceState(_ new: GameState) {
         state = new
         refillContracts()
     }
 
-    // MARK: Contratti della gilda
+    // MARK: Guild Contracts
 
-    /// Completa la lista dei contratti attivi.
+    /// Tops up the list of active contracts.
     func refillContracts() {
         while state.contracts.count < Balance.activeContracts {
             state.contractSerial += 1
@@ -322,7 +322,7 @@ public final class GameEngine {
         }
     }
 
-    /// Riscuote un contratto completato e ne propone uno nuovo.
+    /// Claims a completed contract and offers a new one.
     @discardableResult
     public func claimContract(_ id: Int) -> Bool {
         guard let i = state.contracts.firstIndex(where: { $0.id == id }), state.contracts[i].isComplete(state) else { return false }
@@ -340,6 +340,6 @@ public final class GameEngine {
         return true
     }
 
-    /// Premio in pixel che darebbe ora il contratto.
+    /// Pixel reward the contract would give right now.
     public func pixelReward(_ c: Contract) -> Big { (pixelsPerSecond * c.rewardPixelSeconds).ceiled }
 }

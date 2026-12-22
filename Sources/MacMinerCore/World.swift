@@ -1,9 +1,9 @@
 import Foundation
 
-// MARK: - Hash deterministico
+// MARK: - Deterministic hash
 
-/// Hash deterministico (SplitMix64) → [0, 1). Serve a decidere in anticipo, e sempre allo stesso modo,
-/// dove sono le gemme: la scena le mostra nei blocchi prima che vengano rotti.
+/// Deterministic hash (SplitMix64) → [0, 1). Decides in advance, and always the same way,
+/// where the gems are: the scene shows them in blocks before they are broken.
 public enum WorldHash {
     public static func unit(_ a: Int, _ b: Int, _ salt: UInt64, seed: UInt64) -> Double {
         var z = seed &+ salt &* 0x9E37_79B9_7F4A_7C15
@@ -16,7 +16,7 @@ public enum WorldHash {
     }
 }
 
-// MARK: - Gemme
+// MARK: - Gems
 
 public enum GemType: Int, CaseIterable, Codable, Sendable, Identifiable {
     case quartz, ruby, sapphire, emerald, amethyst, diamond
@@ -25,16 +25,16 @@ public enum GemType: Int, CaseIterable, Codable, Sendable, Identifiable {
 
     public var name: String {
         switch self {
-        case .quartz: "Quarzo"
-        case .ruby: "Rubino"
-        case .sapphire: "Zaffiro"
-        case .emerald: "Smeraldo"
-        case .amethyst: "Ametista"
-        case .diamond: "Diamante"
+        case .quartz: "Quartz"
+        case .ruby: "Ruby"
+        case .sapphire: "Sapphire"
+        case .emerald: "Emerald"
+        case .amethyst: "Amethyst"
+        case .diamond: "Diamond"
         }
     }
 
-    /// Valore relativo di un ritrovamento.
+    /// Relative value of a find.
     public var value: Double {
         switch self {
         case .quartz: 1
@@ -57,7 +57,7 @@ public enum GemType: Int, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// Profondità da cui la gemma può comparire.
+    /// Depth from which the gem can appear.
     public var minDepth: Int {
         switch self {
         case .quartz, .ruby: 0
@@ -67,10 +67,10 @@ public enum GemType: Int, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// Gemme che meritano una notifica.
+    /// Gems worth a notification.
     public var isRare: Bool { rawValue >= GemType.emerald.rawValue }
 
-    /// Pesi alla profondità data; il Geologo sposta la distribuzione verso le gemme rare.
+    /// Weights at the given depth; the Geologist shifts the distribution toward rare gems.
     static func weights(depth: Int, geologist: Int) -> [Double] {
         allCases.map { g in
             guard depth >= g.minDepth else { return 0 }
@@ -78,7 +78,7 @@ public enum GemType: Int, CaseIterable, Codable, Sendable, Identifiable {
         }
     }
 
-    /// Valore medio di un ritrovamento (per le stime offline).
+    /// Average value of a find (for offline estimates).
     static func averageValue(depth: Int, geologist: Int) -> Double {
         let w = weights(depth: depth, geologist: geologist)
         let total = w.reduce(0, +)
@@ -96,26 +96,26 @@ public enum GemType: Int, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
-/// Una gemma trovata rompendo uno strato.
+/// A gem found by breaking a layer.
 public struct GemFind: Sendable, Equatable {
     public let column: Int
     public let type: GemType
     public let value: Big
 }
 
-// MARK: - Biomi (infiniti: dopo il Nucleo i biomi si ripetono in cicli più profondi)
+// MARK: - Biomes (endless: after the Core, biomes repeat in deeper cycles)
 
 public struct Biome: Sendable, Equatable {
-    /// Aspetto base: 0 terriccio, 1 roccia, 2 cristalli, 3 magma, 4 nucleo.
+    /// Base look: 0 topsoil, 1 bedrock, 2 crystals, 3 magma, 4 core.
     public let style: Int
-    /// 0 per il primo giro, poi 1, 2… (la scena ruota la tinta).
+    /// 0 for the first pass, then 1, 2… (the scene rotates the hue).
     public let cycle: Int
     public let startDepth: Int
     public let endDepth: Int?
 
-    private static let baseNames = ["Terriccio", "Roccia", "Caverne di cristallo", "Falde di magma", "Nucleo antico"]
+    private static let baseNames = ["Topsoil", "Bedrock", "Crystal Caverns", "Magma Seams", "Ancient Core"]
     private static let starts = [0, 50, 200, 500, 1000]
-    /// Dopo i 2000 m: cicli di 1000 m su roccia → cristalli → magma → nucleo (250 m ciascuno).
+    /// After 2000 m: 1000 m cycles of bedrock → crystals → magma → core (250 m each).
     static let cycleLength = 1000
     static let cycleStart = 2000
 
@@ -151,25 +151,25 @@ public struct Biome: Sendable, Equatable {
     }
 }
 
-// MARK: - La squadra di nani
+// MARK: - The dwarf crew
 
 public struct Dwarf: Sendable, Identifiable {
     public let id: Int
     public let name: String
     public let role: String
-    /// Livello di "Squadra di nani" a cui si unisce (0 = c'è da subito).
+    /// "Dwarf Crew" level at which they join (0 = there from the start).
     public let joinsAtSquadLevel: Int
     public let lines: [String]
 
     public static let crew: [Dwarf] = [
-        Dwarf(id: 0, name: "Brunilda Barbaferro", role: "Capo scavo", joinsAtSquadLevel: 0,
-              lines: ["Per la barba di mia nonna!", "Questa la teniamo!", "Scaviamo, ragazzi!", "Più giù c'è di meglio."]),
-        Dwarf(id: 1, name: "Durgo Martelloscuro", role: "Spaccaroccia", joinsAtSquadLevel: 1,
-              lines: ["Luccica!", "Hah! Facile.", "Più birra, più gemme.", "Un altro colpo e via."]),
-        Dwarf(id: 2, name: "Ilsa Occhiodoro", role: "Cercagemme", joinsAtSquadLevel: 4,
-              lines: ["L'avevo vista io!", "Che taglio perfetto…", "Al carrello!", "Sento odore di zaffiri."]),
-        Dwarf(id: 3, name: "Bofrik Pietrabianca", role: "Veterano", joinsAtSquadLevel: 10,
-              lines: ["Ai miei tempi erano più grandi.", "Mmh, niente male.", "Ancora un colpo!", "Piano, piano…"]),
+        Dwarf(id: 0, name: "Brunilda Ironbeard", role: "Dig Boss", joinsAtSquadLevel: 0,
+              lines: ["By my granny's beard!", "That one's a keeper!", "Dig, lads, dig!", "Better stuff further down."]),
+        Dwarf(id: 1, name: "Durgo Darkhammer", role: "Rockbreaker", joinsAtSquadLevel: 1,
+              lines: ["Shiny!", "Hah! Easy.", "More ale, more gems.", "One more swing and done."]),
+        Dwarf(id: 2, name: "Ilsa Goldeye", role: "Gem Seeker", joinsAtSquadLevel: 4,
+              lines: ["I saw it first!", "What a perfect cut...", "Into the cart!", "I smell sapphires."]),
+        Dwarf(id: 3, name: "Bofrik Whitestone", role: "Veteran", joinsAtSquadLevel: 10,
+              lines: ["In my day they were bigger.", "Hmm, not bad.", "One more swing!", "Easy, easy..."]),
     ]
 
     public static func members(squadLevel: Int) -> [Dwarf] {

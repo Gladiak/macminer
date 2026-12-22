@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import MacMinerCore
 
-/// La voce nella menu bar (piccone + pixel/s) e il popover con il gioco.
+/// The menu bar item (pickaxe + pixels/s) and the popover with the game.
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
     private let model: AppModel
@@ -63,13 +63,13 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     private func showMenu() {
         let m = NSMenu()
-        m.addItem(withTitle: "Apri la miniera", action: #selector(openFromMenu), keyEquivalent: "").target = self
-        m.addItem(withTitle: model.engine.isPaused ? "Riprendi lo scavo" : "Metti in pausa", action: #selector(pauseFromMenu), keyEquivalent: "").target = self
+        m.addItem(withTitle: "Open the mine", action: #selector(openFromMenu), keyEquivalent: "").target = self
+        m.addItem(withTitle: model.engine.isPaused ? "Resume digging" : "Pause", action: #selector(pauseFromMenu), keyEquivalent: "").target = self
         m.addItem(.separator())
-        m.addItem(withTitle: "Esporta salvataggio…", action: #selector(exportFromMenu), keyEquivalent: "").target = self
-        m.addItem(withTitle: "Importa salvataggio…", action: #selector(importFromMenu), keyEquivalent: "").target = self
+        m.addItem(withTitle: "Export save…", action: #selector(exportFromMenu), keyEquivalent: "").target = self
+        m.addItem(withTitle: "Import save…", action: #selector(importFromMenu), keyEquivalent: "").target = self
         m.addItem(.separator())
-        m.addItem(withTitle: "Esci da MacMiner", action: #selector(quit), keyEquivalent: "q").target = self
+        m.addItem(withTitle: "Quit MacMiner", action: #selector(quit), keyEquivalent: "q").target = self
         item.menu = m
         item.button?.performClick(nil)
         item.menu = nil
@@ -86,15 +86,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         var text: String
         switch model.barMode {
         case .icon: text = ""
-        case .pixels: text = e.isPaused ? "pausa" : NumberFormat.rate(e.pixelsPerSecond) + "/s"
+        case .pixels: text = e.isPaused ? "paused" : NumberFormat.rate(e.pixelsPerSecond) + "/s"
         case .pixelsAndGems:
-            text = (e.isPaused ? "pausa" : NumberFormat.rate(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
+            text = (e.isPaused ? "paused" : NumberFormat.rate(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
         }
         guard text != lastTitle, let button = item.button else { return }
         lastTitle = text
         button.attributedTitle = NSAttributedString(string: text.isEmpty ? "" : " " + text, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium),
         ])
-        button.setAccessibilityValue(text.isEmpty ? nil : "\(text) pixel al secondo")
+        button.setAccessibilityValue(text.isEmpty ? nil : "\(text) pixels per second")
     }
 }

@@ -7,10 +7,10 @@ enum PopoverTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .shop: "Bottega"
-        case .contracts: "Contratti"
-        case .stats: "Squadra"
-        case .options: "Opzioni"
+        case .shop: "Shop"
+        case .contracts: "Contracts"
+        case .stats: "Crew"
+        case .options: "Settings"
         }
     }
 }
@@ -18,7 +18,7 @@ enum PopoverTab: String, CaseIterable, Identifiable {
 struct PopoverView: View {
     let model: AppModel
     var staticScene = false
-    /// Solo per gli snapshot: un fotogramma della scena al posto dello sfondo statico.
+    /// Snapshots only: a scene frame in place of the static background.
     var sceneImage: CGImage?
     @State private var tab: PopoverTab
 
@@ -29,7 +29,7 @@ struct PopoverView: View {
         _tab = State(initialValue: initialTab)
     }
 
-    /// Altezza fissa del pannello sotto la scena: ogni scheda deve starci senza scorrere.
+    /// Fixed height of the panel below the scene: every tab must fit without scrolling.
     static let panelHeight: CGFloat = 300
 
     var body: some View {
@@ -64,7 +64,7 @@ struct PopoverView: View {
         .environment(\.colorScheme, .dark)
     }
 
-    /// Contratti completati da riscuotere.
+    /// Completed contracts waiting to be claimed.
     private var ready: Int {
         model.engine.state.contracts.filter { $0.isComplete(model.engine.state) }.count
     }
@@ -106,12 +106,12 @@ struct HUDView: View {
     var body: some View {
         let e = model.engine
         HStack(alignment: .top, spacing: 0) {
-            stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixel", NumberFormat.short(e.state.pixels))
-            stat(icon: PixelIcon(image: Sprites.menuPick(RGBA(0xC9BFD8)), scale: 0.75), "Al secondo",
+            stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixels", NumberFormat.short(e.state.pixels))
+            stat(icon: PixelIcon(image: Sprites.menuPick(RGBA(0xC9BFD8)), scale: 0.75), "Per second",
                  e.isPaused ? "—" : NumberFormat.rate(e.pixelsPerSecond) + "/s")
-            stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.5), "Gemme", NumberFormat.short(e.state.gems), color: Theme.gem)
+            stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.5), "Gems", NumberFormat.short(e.state.gems), color: Theme.gem)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Profondità").font(Theme.label).foregroundStyle(Theme.muted)
+                Text("Depth").font(Theme.label).foregroundStyle(Theme.muted)
                 Text("\(e.state.depth) m").font(Theme.numberFont)
                 Text(e.biome.name).font(.system(size: 9)).foregroundStyle(Theme.muted).lineLimit(1)
             }
@@ -124,8 +124,8 @@ struct HUDView: View {
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
             }
             .buttonStyle(.plain)
-            .help(e.isPaused ? "Riprendi lo scavo" : "Metti in pausa")
-            .accessibilityLabel(e.isPaused ? "Riprendi" : "Pausa")
+            .help(e.isPaused ? "Resume digging" : "Pause")
+            .accessibilityLabel(e.isPaused ? "Resume" : "Pause")
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Theme.bg)
@@ -144,7 +144,7 @@ struct HUDView: View {
     }
 }
 
-// MARK: - Scena
+// MARK: - Scene
 
 struct SceneContainer: NSViewRepresentable {
     let model: AppModel
@@ -153,7 +153,7 @@ struct SceneContainer: NSViewRepresentable {
     func updateNSView(_ nsView: SKView, context: Context) {}
 }
 
-/// Elementi della UI sopra la scena: barra della vita dello strato, evento, avvisi, bentornato.
+/// UI drawn over the scene: layer health bar, event, toasts, welcome back.
 struct SceneOverlay: View {
     let model: AppModel
 
@@ -163,7 +163,7 @@ struct SceneOverlay: View {
             VStack {
                 HStack {
                     if e.isVeinActive {
-                        Label("Vena di gemme ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", systemImage: "bolt.fill")
+                        Label("Gem vein ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", systemImage: "bolt.fill")
                             .font(.system(size: 10, weight: .bold))
                             .padding(.horizontal, 7).padding(.vertical, 3)
                             .foregroundStyle(Color(hex: 0x1A120A))
@@ -186,7 +186,7 @@ struct SceneOverlay: View {
             .animation(.easeOut(duration: 0.2), value: model.toast)
 
             if e.isPaused && model.offlineReport == nil {
-                Text("In pausa")
+                Text("Paused")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .padding(.horizontal, 14).padding(.vertical, 6)
                     .background(.black.opacity(0.6), in: Capsule())
@@ -212,7 +212,7 @@ struct HPBar: View {
         }
         .frame(height: 5)
         .overlay(Rectangle().stroke(.black.opacity(0.7), lineWidth: 1))
-        .accessibilityLabel("Resistenza dello strato")
+        .accessibilityLabel("Layer toughness")
         .accessibilityValue("\(Int((1 - progress) * 100))%")
     }
 }
@@ -248,8 +248,8 @@ struct WelcomeBackView: View {
             Color.black.opacity(0.55)
             VStack(spacing: 8) {
                 PixelIcon(image: Sprites.dwarfFaces[0], scale: 3)
-                Text("Bentornato!").font(.system(size: 16, weight: .bold, design: .rounded))
-                Text("Sei stato via \(NumberFormat.duration(report.elapsed)). La squadra ha scavato \(report.layers) strati.")
+                Text("Welcome back!").font(.system(size: 16, weight: .bold, design: .rounded))
+                Text("You were away for \(NumberFormat.duration(report.elapsed)). The crew dug through \(report.layers) layers.")
                     .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
                 HStack(spacing: 14) {
                     HStack(spacing: 4) { PixelIcon(image: Sprites.pixelIcon, scale: 1.5); Text("+" + NumberFormat.short(report.pixels)) }
@@ -257,10 +257,10 @@ struct WelcomeBackView: View {
                 }
                 .font(Theme.numberFont)
                 if report.capped {
-                    Text("Conteggiate solo \(NumberFormat.duration(report.credited)): l'Ascensore allunga il limite offline.")
+                    Text("Only \(NumberFormat.duration(report.credited)) counted: the Elevator raises the offline limit.")
                         .font(.system(size: 10)).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
                 }
-                Button("Riprendi a scavare", action: dismiss)
+                Button("Back to digging", action: dismiss)
                     .buttonStyle(.borderedProminent).tint(Theme.bronze)
                     .keyboardShortcut(.defaultAction)
             }

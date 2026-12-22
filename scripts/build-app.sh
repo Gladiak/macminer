@@ -1,16 +1,16 @@
 #!/bin/bash
-# Compila MacMiner e assembla MacMiner.app in build/.
+# Builds MacMiner and assembles MacMiner.app in build/.
 #
-# I valori (versione, bundle id, firma…) stanno in config/app.env; le variabili
-# d'ambiente omonime hanno la precedenza:
+# The values (version, bundle id, signing…) live in config/app.env; environment
+# variables of the same name take precedence:
 #
-#   scripts/build-app.sh                 # firma ad-hoc (uso personale)
-#   SIGN_IDENTITY="Developer ID Application: Nome (TEAMID)" scripts/build-app.sh
-#                                        # firma Developer ID + hardened runtime (per la notarizzazione)
+#   scripts/build-app.sh                 # ad-hoc signing (personal use)
+#   SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" scripts/build-app.sh
+#                                        # Developer ID signing + hardened runtime (for notarization)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Carica config/app.env senza sovrascrivere ciò che arriva dall'ambiente.
+# Load config/app.env without overriding what comes from the environment.
 while IFS='=' read -r key value; do
   [[ "$key" =~ ^[A-Z_][A-Z0-9_]*$ ]] || continue
   if [ -z "${!key+x}" ]; then
@@ -30,7 +30,7 @@ echo "› swift build (release)"
 swift build -c release --product MacMiner
 BIN="$(swift build -c release --show-bin-path)/MacMiner"
 
-echo "› assemblo $APP"
+echo "› assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/MacMiner"
@@ -57,18 +57,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-echo "› icona"
+echo "› icon"
 ICONSET="build/AppIcon.iconset"
 rm -rf "$ICONSET"
 "$APP/Contents/MacOS/MacMiner" --render-icon "$ICONSET"
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 if [ -n "${SIGN_IDENTITY:-}" ]; then
-  echo "› firma: $SIGN_IDENTITY"
+  echo "› signing: $SIGN_IDENTITY"
   codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
 else
-  echo "› firma ad-hoc"
+  echo "› ad-hoc signing"
   codesign --force --sign - "$APP"
 fi
 codesign --verify --strict "$APP"
-echo "✓ $APP pronto (v$VERSION, build $BUILD_NUMBER)"
+echo "✓ $APP ready (v$VERSION, build $BUILD_NUMBER)"

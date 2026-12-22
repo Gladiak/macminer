@@ -1,7 +1,7 @@
 import Foundation
 
-/// Contratti della gilda: obiettivi brevi (pochi minuti) con premio in gemme e pixel.
-/// Ce ne sono sempre `Balance.activeContracts` attivi; i bersagli si adattano alla velocità attuale.
+/// Guild Contracts: short goals (a few minutes) with a reward in gems and pixels.
+/// There are always `Balance.activeContracts` active; targets adapt to the current speed.
 public enum ContractKind: String, Codable, Sendable, CaseIterable {
     case breakLayers, reachDepth, findGems, buyLevels, manualHits
 }
@@ -10,36 +10,36 @@ public struct Contract: Codable, Sendable, Equatable, Identifiable {
     public let id: Int
     public let kind: ContractKind
     public let target: Int
-    /// Valore della statistica quando il contratto è stato preso (per i contatori relativi).
+    /// Value of the stat when the contract was taken (for relative counters).
     public let baseline: Int
     public let rewardGems: Int
-    /// Premio in pixel, espresso in secondi di produzione al momento della riscossione.
+    /// Pixel reward, expressed in seconds of production at the time it is claimed.
     public let rewardPixelSeconds: Double
-    /// Già segnalato come completato (per non ripetere l'avviso).
+    /// Already announced as complete (so the notice isn't repeated).
     public var announced: Bool = false
 
     public var title: String {
         switch kind {
-        case .breakLayers: "Rompi \(target) strati"
-        case .reachDepth: "Raggiungi \(target) m"
-        case .findGems: "Trova \(target) gemm\(target == 1 ? "a" : "e")"
-        case .buyLevels: "Compra \(target) livelli"
-        case .manualHits: "Dai \(target) colpi di piccone"
+        case .breakLayers: "Break \(target) \(target == 1 ? "layer" : "layers")"
+        case .reachDepth: "Reach \(target) m"
+        case .findGems: "Find \(target) \(target == 1 ? "gem" : "gems")"
+        case .buyLevels: "Buy \(target) \(target == 1 ? "level" : "levels")"
+        case .manualHits: "Land \(target) pickaxe \(target == 1 ? "hit" : "hits")"
         }
     }
 
-    /// Chi della gilda lo propone (sapore).
+    /// Who in the Guild offers it (flavor).
     public var giver: String {
         switch kind {
         case .breakLayers: "Brunilda"
-        case .reachDepth: "La gilda"
+        case .reachDepth: "The Guild"
         case .findGems: "Ilsa"
         case .buyLevels: "Bofrik"
         case .manualHits: "Durgo"
         }
     }
 
-    /// Avanzamento attuale (fermo al bersaglio).
+    /// Current progress (capped at the target).
     public func progress(_ s: GameState) -> Int {
         let v: Int
         switch kind {
@@ -60,11 +60,11 @@ public struct Contract: Codable, Sendable, Equatable, Identifiable {
             : Double(progress(s)) / Double(max(1, target))
     }
 
-    /// Nuovo contratto, dimensionato su pochi minuti di gioco alla velocità attuale
-    /// (`dps`: danno al secondo; `gemChance`: probabilità per blocco senza eventi).
+    /// New contract, sized to a few minutes of play at the current speed
+    /// (`dps`: damage per second; `gemChance`: chance per block without events).
     static func make(serial: Int, excluding: Set<ContractKind>, state s: GameState,
                      dps: Big, gemChance: Double) -> Contract {
-        /// Strati che si rompono in `seconds` secondi da qui (gli strati diventano più duri scendendo).
+        /// Layers broken in `seconds` seconds from here (layers get harder further down).
         func layers(in seconds: Double) -> Int {
             Balance.layersBreakable(damage: dps * seconds, from: s.depth)
         }

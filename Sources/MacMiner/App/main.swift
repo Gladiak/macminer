@@ -29,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-// Strumenti per lo sviluppo, senza avviare il gioco.
+// Developer tools that run without starting the game.
 let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--render-icon"), i + 1 < args.count {
     MainActor.assumeIsolated { AppIcon.writeIconset(to: URL(fileURLWithPath: args[i + 1])) }

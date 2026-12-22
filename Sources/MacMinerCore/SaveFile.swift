@@ -1,6 +1,6 @@
 import Foundation
 
-/// Il file di salvataggio (anche per export/import).
+/// The save file (also used for export/import).
 public struct SaveFile: Codable, Sendable {
     public static let appName = "MacMiner"
     public static let currentVersion = 3
@@ -22,12 +22,12 @@ public enum SaveError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .notJSON: "Il file non è un JSON leggibile."
-        case .notMacMiner: "Il file non è un salvataggio di MacMiner."
-        case .newerVersion(let v): "Il file viene da una versione più recente (v\(v)). Aggiorna l'app per importarlo."
-        case .missingData(let what): "Il file è incompleto (manca \(what))."
-        case .tampered: "Il file è stato modificato o è danneggiato (checksum non valido)."
-        case .invalidValues: "Il file contiene valori non validi."
+        case .notJSON: "The file is not readable JSON."
+        case .notMacMiner: "The file is not a MacMiner save."
+        case .newerVersion(let v): "The file comes from a newer version (v\(v)). Update the app to import it."
+        case .missingData(let what): "The file is incomplete (missing \(what))."
+        case .tampered: "The file has been modified or is corrupted (invalid checksum)."
+        case .invalidValues: "The file contains invalid values."
         }
     }
 }
@@ -46,7 +46,7 @@ public enum SaveCodec {
         return d
     }
 
-    /// Checksum FNV-1a 64 bit della forma canonica dello stato.
+    /// 64-bit FNV-1a checksum of the state's canonical form.
     public static func checksum(of state: GameState) -> String {
         let data = (try? makeEncoder(pretty: false).encode(state)) ?? Data()
         var h: UInt64 = 0xCBF2_9CE4_8422_2325
@@ -58,7 +58,7 @@ public enum SaveCodec {
     }
 
     public static func encode(_ state: GameState, savedAt: Date = Date()) throws -> Data {
-        // Le date nel file sono al secondo: normalizziamo prima del checksum.
+        // Dates in the file have one-second precision: normalize before the checksum.
         var s = state
         s.lastSaved = Date(timeIntervalSince1970: s.lastSaved.timeIntervalSince1970.rounded(.down))
         s.createdAt = Date(timeIntervalSince1970: s.createdAt.timeIntervalSince1970.rounded(.down))
@@ -68,7 +68,7 @@ public enum SaveCodec {
         return try makeEncoder(pretty: true).encode(file)
     }
 
-    /// Legge e valida un file. Non modifica nulla.
+    /// Reads and validates a file. Changes nothing.
     public static func decode(_ data: Data) -> Result<SaveFile, SaveError> {
         guard let any = try? JSONSerialization.jsonObject(with: data), let obj = any as? [String: Any] else {
             return .failure(.notJSON)
@@ -76,14 +76,14 @@ public enum SaveCodec {
         guard let app = obj["app"] as? String, app.lowercased() == SaveFile.appName.lowercased() else {
             return .failure(.notMacMiner)
         }
-        guard let version = obj["version"] as? Int else { return .failure(.missingData("la versione")) }
+        guard let version = obj["version"] as? Int else { return .failure(.missingData("the version")) }
         if version > SaveFile.currentVersion { return .failure(.newerVersion(version)) }
-        guard obj["state"] is [String: Any] else { return .failure(.missingData("lo stato di gioco")) }
+        guard obj["state"] is [String: Any] else { return .failure(.missingData("the game state")) }
         var file: SaveFile
         do {
             file = try makeDecoder().decode(SaveFile.self, from: data)
         } catch DecodingError.keyNotFound(let key, _) {
-            return .failure(.missingData("il campo \"\(key.stringValue)\""))
+            return .failure(.missingData("the field \"\(key.stringValue)\""))
         } catch {
             return .failure(.invalidValues)
         }
@@ -99,9 +99,9 @@ public enum SaveCodec {
         return .success(file)
     }
 
-    /// Migrazioni dei salvataggi di versioni precedenti, applicate dopo il controllo del checksum.
-    /// - v1 → v2: danno e HP scalati ×100, quindi anche il danno sullo strato corrente e i pixel totali.
-    /// - v2 → v3: economia a due monete (vedi sotto).
+    /// Migrations for saves from older versions, applied after the checksum check.
+    /// - v1 → v2: damage and HP scaled ×100, so the damage on the current layer and total pixels too.
+    /// - v2 → v3: two-currency economy (see below).
     static func migrate(_ state: GameState, from version: Int) -> GameState {
         var s = state
         if version < 2 {
@@ -109,9 +109,9 @@ public enum SaveCodec {
             s.totalPixels = s.totalPixels * 100
         }
         if version < 3 {
-            // Nuova economia a due monete: livelli, gemme e record restano; i pixel spendibili
-            // partono da zero. Se con i livelli attuali lo strato corrente fosse troppo duro
-            // (HP ricalcolati), si risale finché uno strato si rompe in circa 10 s.
+            // New two-currency economy: levels, gems and records are kept; spendable pixels
+            // start from zero. If the current layer is too hard for the current levels
+            // (recomputed HP), climb back up until a layer breaks in about 10 s.
             s.layerDamage = .zero
             s.contracts = []
             let dps = Effects.damagePerSwing(pickaxe: s.level(.pickaxe)) * Effects.drillMultiplier(s.level(.drill))
@@ -122,7 +122,7 @@ public enum SaveCodec {
     }
 }
 
-/// Lettura/scrittura su disco: salvataggio principale e backup.
+/// Disk read/write: main save and backups.
 public struct SaveStore: Sendable {
     public let directory: URL
 
@@ -146,7 +146,7 @@ public struct SaveStore: Sendable {
         try SaveCodec.encode(state).write(to: saveURL, options: .atomic)
     }
 
-    /// Copia di sicurezza (prima di import e reset). Tiene gli ultimi 10.
+    /// Safety copy (before import and reset). Keeps the latest 10.
     @discardableResult
     public func backup(_ state: GameState, reason: String, now: Date = Date()) throws -> URL {
         let fm = FileManager.default

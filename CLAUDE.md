@@ -1,5 +1,5 @@
-# Istruzioni per Claude Code
+# Instructions for Claude Code
 
-Le convenzioni del progetto sono in AGENTS.md:
+The project conventions are in AGENTS.md:
 
 @AGENTS.md

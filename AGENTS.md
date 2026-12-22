@@ -1,34 +1,34 @@
-# AGENTS.md — Convenzioni di MacMiner
+# AGENTS.md — MacMiner conventions
 
-Istruzioni per chi lavora sul codice, persone o agenti AI. Il diario delle decisioni, con il perché di ogni scelta, è in [`workbook.md`](workbook.md).
+Instructions for anyone working on the code, people or AI agents. The decision journal, with the reason behind every choice, is in [`workbook.md`](workbook.md).
 
-## Il progetto in breve
+## The project in brief
 
-MacMiner è un idle game che vive nella menu bar di macOS. Una squadra di nani scava una miniera in pixel art HD-2D e il popover ospita la scena, la bottega dei potenziamenti, i contratti della gilda e le opzioni.
+MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves digs a mine in HD-2D pixel art, and the popover hosts the scene, the upgrade Shop, the Guild Contracts and the Settings.
 
-- **Solo app nativa macOS in Swift.** Niente web view, Electron, pagine HTML di anteprima o artifacts. Le anteprime si fanno con lo strumento `--snapshot` dell'app.
-- **Lingua:** testi dell'interfaccia, commenti, documentazione, nomi dei test e messaggi di commit sono in **italiano**. Gli identificatori Swift sono in inglese.
-- **Target:** macOS 15 o successivo, Swift 6 (concorrenza stretta), pacchetto SwiftPM senza progetto Xcode.
+- **Native macOS app in Swift only.** No web views, Electron, HTML preview pages or artifacts. Previews are made with the app's `--snapshot` tool.
+- **Language:** everything is in **English**: UI text, code comments, documentation, test names and commit messages, as well as Swift identifiers. (Until v1.0.0 the UI, comments and docs were in Italian; the whole project was translated to English on 2026-12-22.)
+- **Target:** macOS 15 or later, Swift 6 (strict concurrency), SwiftPM package with no Xcode project.
 
-## Struttura
+## Layout
 
-| Percorso                       | Contenuto                                                                    |
+| Path                           | Contents                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| `Sources/MacMinerCore/`        | Motore puro: stato, bilanciamento, potenziamenti, contratti, salvataggi, `Big` |
-| `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `AppModel`, icona, strumenti dev |
-| `Sources/MacMiner/UI/`         | SwiftUI del popover: `PopoverView`, `Panels` (schede), `Theme`               |
-| `Sources/MacMiner/Scene/`      | Scena SpriteKit HD-2D ed effetti                                             |
-| `Sources/MacMiner/Pixel/`      | Pixel art disegnata via codice e font pixel                                  |
-| `Tests/MacMinerCoreTests/`     | Test con Swift Testing (suite: Big, Formattazione, Bilanciamento, Motore, Salvataggi) |
-| `scripts/build-app.sh`         | Compila e assembla `build/MacMiner.app`                                      |
-| `config/app.env`               | Identità e packaging dell'app: nome, versione, bundle id, firma              |
-| `docs/screenshots/`            | Immagini del README, generate con `--snapshot`                               |
+| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`               |
+| `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `AppModel`, icon, dev tools  |
+| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Theme`                     |
+| `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects                                            |
+| `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font                                       |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves)        |
+| `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
+| `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
+| `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `scene-*.png`), made with `--snapshot` |
 
-`MacMinerCore` non importa AppKit, SwiftUI né SpriteKit: tutta la logica di gioco sta lì ed è testabile senza interfaccia.
+`MacMinerCore` does not import AppKit, SwiftUI or SpriteKit: all game logic lives there and can be tested without a UI.
 
-## Comandi
+## Commands
 
-Se `xcode-select` punta ai Command Line Tools, prima esporta:
+If `xcode-select` points to the Command Line Tools, export this first:
 
 ```bash
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -36,71 +36,71 @@ export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 
 ```bash
 swift build                 # debug
-swift test                  # tutti i test devono passare prima di ogni commit
-scripts/build-app.sh        # build/MacMiner.app, firma ad-hoc
+swift test                  # all tests must pass before every commit
+scripts/build-app.sh        # build/MacMiner.app, ad-hoc signed
 open build/MacMiner.app
 ```
 
-Strumenti di sviluppo dell'eseguibile (`.build/debug/MacMiner …`):
+Executable dev tools (`.build/debug/MacMiner …`):
 
-| Flag                                   | Effetto                                                                  |
+| Flag                                   | Effect                                                                   |
 | -------------------------------------- | ------------------------------------------------------------------------ |
-| `--snapshot out.png`                   | Rende la scena in un PNG ed esce                                         |
-| `--popover`                            | …rende invece l'intero popover                                           |
-| `--with-scene`                         | …con un fotogramma vero della scena (senza, lo sfondo è neutro)          |
-| `--tab shop\|contracts\|stats\|options` | Scheda del popover da mostrare                                          |
-| `--depth N --squad N --pickaxe N`      | Stato di partenza dello snapshot                                         |
-| `--gems X --pixels X --purchases N`    | Monete e acquisti dello snapshot                                         |
-| `--quality high\|balanced\|saver`      | Qualità grafica della scena                                              |
-| `--render-icon cartella.iconset`       | Genera l'icona dell'app (usato dallo script di build)                    |
-| `--open`                               | Apre il popover all'avvio                                                |
+| `--snapshot out.png`                   | Renders the scene to a PNG and quits                                     |
+| `--popover`                            | …renders the whole popover instead                                       |
+| `--with-scene`                         | …with a real frame of the scene (without it, the background is neutral)  |
+| `--tab shop\|contracts\|stats\|options` | Popover tab to show                                                     |
+| `--depth N --squad N --pickaxe N`      | Starting state of the snapshot                                           |
+| `--gems X --pixels X --purchases N`    | Currencies and purchases of the snapshot                                 |
+| `--quality high\|balanced\|saver`      | Scene graphics quality                                                   |
+| `--render-icon folder.iconset`         | Generates the app icon (used by the build script)                        |
+| `--open`                               | Opens the popover at launch                                              |
 
-Per controllare l'interfaccia usa `--snapshot`, **mai catture dell'intero schermo**: possono includere contenuti privati di altre app.
+To check the UI use `--snapshot`, **never full-screen captures**: they can include private content from other apps.
 
-## Configurazione
+## Configuration
 
-- **Packaging** (nome, versione, bundle id, macOS minimo, copyright, identità di firma): `config/app.env`. Ogni valore si può sovrascrivere con la variabile d'ambiente omonima (`VERSION=1.0.1 scripts/build-app.sh`).
-- **Bilanciamento** (costi, effetti, HP, probabilità, contratti): resta in `Balance.swift` e `Upgrades.swift`. È codice tipizzato, verificato dal test `pacing`, e non va spostato in file di testo.
-- **Preferenze dell'utente** (barra dei menu, qualità grafica, notifiche): `UserDefaults`, gestite da `AppModel`.
+- **Packaging** (name, version, bundle id, minimum macOS, copyright, signing identity): `config/app.env`. Every value can be overridden by the environment variable of the same name (`VERSION=1.0.1 scripts/build-app.sh`).
+- **Balance** (costs, effects, HP, odds, contracts): stays in `Balance.swift` and `Upgrades.swift`. It is typed code, verified by the `pacing` test, and must not be moved to text files.
+- **User preferences** (menu bar, graphics quality, notifications): `UserDefaults`, managed by `AppModel`.
 
-## Regole di gioco e bilanciamento
+## Game rules and balance
 
-- Ogni formula del gioco sta in `Balance.swift`, `Upgrades.swift` o `Contracts.swift`, non nelle viste.
-- Dopo una modifica al bilanciamento lancia `swift test`. Il test `pacing` simula un giocatore senza clic e controlla il ritmo (primo acquisto, acquisti a 5 min e a 1 h, profondità a 1 h, 1 giorno, 7 giorni).
-  - Se i limiti del test vanno cambiati, è una decisione di design: aggiorna la tabella del ritmo in `workbook.md` §5 e scrivila nel log §10.
-- I numeri che possono crescere senza limite usano `Big` (mantissa × 10^esponente), non `Double`. Per mostrarli usa `NumberFormat` (`short`, `rate`, `multiplier`, `percent`, `duration`), con la virgola decimale italiana.
-- Nel motore il caso è deterministico: usa `WorldHash` con il seed della partita, non `random()`. Gli effetti puramente visivi della scena possono essere casuali.
+- Every game formula lives in `Balance.swift`, `Upgrades.swift` or `Contracts.swift`, never in views.
+- After a balance change run `swift test`. The `pacing` test simulates a player who never clicks and checks the pacing (first purchase, purchases at 5 min and 1 h, depth at 1 h, 1 day, 7 days).
+  - If the test's bounds need to change, that is a design decision: update the pacing table in `workbook.md` §5 and record it in the §10 log.
+- Numbers that can grow without limit use `Big` (mantissa × 10^exponent), not `Double`. To display them use `NumberFormat` (`short`, `rate`, `multiplier`, `percent`, `duration`), which uses English formatting with a decimal point ("1.23K", "×1.50", "7.4%").
+- Randomness in the engine is deterministic: use `WorldHash` with the game's seed, not `random()`. Purely visual scene effects may be random.
 
-## Salvataggi
+## Saves
 
-Si trovano in `~/Library/Application Support/MacMiner/save.json`, con i backup in `backups/`. Il file contiene la versione dello schema e un checksum FNV-1a dello stato ricodificato.
+They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
 
-Quando aggiungi un campo a `GameState`:
+When you add a field to `GameState`:
 
-1. Decodificalo con `decodeIfPresent` e un valore iniziale.
-2. **Scrivilo solo se è diverso dal valore iniziale.** Altrimenti i file vecchi, ricodificati, non tornano col loro checksum e vengono scartati come manomessi.
-3. Se cambia il significato dei dati, incrementa `SaveFile.currentVersion` e aggiungi una migrazione: le migrazioni girano dopo il controllo del checksum.
-4. Aggiungi un test nella suite `Salvataggi` che carichi un file della versione precedente.
+1. Decode it with `decodeIfPresent` and an initial value.
+2. **Write it only if it differs from the initial value.** Otherwise old files, once re-encoded, no longer match their checksum and are rejected as tampered.
+3. If the meaning of the data changes, bump `SaveFile.currentVersion` and add a migration: migrations run after the checksum check.
+4. Add a test to the `Saves` suite that loads a file from the previous version.
 
-Prima di provare una build che tocca i salvataggi, copia `save.json` in `backups/`.
+Before trying a build that touches saves, copy `save.json` into `backups/`.
 
-## Interfaccia
+## Interface
 
-- Il popover ha **larghezza e altezza fisse** e **nessuna scheda scorre**. Se un contenuto non ci sta, compattalo o spostalo in un'altra scheda; non aggiungere `ScrollView`.
-- Schede: Bottega, Contratti, Squadra, Opzioni. Le righe della Bottega si dividono l'altezza disponibile: con 6 potenziamenti o meno sono alte e su due righe, con 7–8 su una riga sola.
-- Ogni potenziamento deve far capire il suo effetto: valore prima → dopo, guadagno in % e conseguenza concreta (`UpgradePreview`).
-- Colori solo da `Theme`: nero tenue e grigio canna di fucile, metalli nanici (ottone, bronzo, rame), accenti arancio brace. **Niente viola nell'interfaccia** (i cristalli della scena sono un'altra cosa).
-- Font: SF Pro nel popover, font pixel (`PixelFont`) nella scena. La pixel art si disegna via codice in `Pixel/` e si scala sempre con filtro *nearest*.
-- A popover chiuso l'app non deve consumare CPU: la scena è in pausa e il titolo della menu bar si aggiorna una volta al secondo.
+- The popover has **fixed width and height** and **no tab scrolls**. If content doesn't fit, compact it or move it to another tab; don't add a `ScrollView`.
+- Tabs: Shop, Contracts, Crew, Settings. Shop rows share the available height: with 6 upgrades or fewer they are tall and span two lines, with 7–8 they fit on a single line.
+- Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
+- Colors only from `Theme`: soft black and gunmetal gray, dwarven metals (brass, bronze, copper), ember orange accents. **No purple in the UI** (the crystals in the scene are another matter).
+- Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
+- With the popover closed the app must not use CPU: the scene is paused and the menu bar title updates once per second.
 
-## Documentazione e decisioni
+## Documentation and decisions
 
-- Ogni scelta di design o di prodotto va nel **Log decisioni** di `workbook.md` (§10), con data e origine (per esempio "richiesta utente").
-- Le domande aperte vanno in `workbook.md` §9. L'autore risponde modificando il documento.
-- Se cambi l'interfaccia, rigenera le immagini in `docs/screenshots/` con gli stessi comandi del README.
+- Every design or product choice goes in the **Decision log** in `workbook.md` (§10), with date and origin (for example "user request").
+- Open questions go in `workbook.md` §9. The author answers by editing the document.
+- If you change the UI, regenerate the images in `docs/screenshots/` with the same commands as in the README.
 
 ## Git
 
-- Messaggi di commit in italiano: una riga di sintesi e, sotto, il perché.
-- Fai commit e push solo quando l'autore lo chiede. Non riscrivere la storia già pubblicata.
-- Non si versionano `build/`, `.build/` e i salvataggi.
+- Commit messages in English: a one-line summary and, below it, the reason.
+- Commit and push only when the author asks. Don't rewrite history that has already been published.
+- `build/`, `.build/` and save files are not versioned.

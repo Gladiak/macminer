@@ -2,9 +2,9 @@ import AppKit
 import CoreGraphics
 import MacMinerCore
 
-// MARK: - Colori e immagini in pixel
+// MARK: - Colors and pixel images
 
-/// Pixel RGBA non premoltiplicato (8 bit per canale).
+/// Non-premultiplied RGBA pixel (8 bits per channel).
 struct RGBA: Equatable, Sendable {
     var r: UInt8, g: UInt8, b: UInt8, a: UInt8
 
@@ -30,7 +30,7 @@ struct RGBA: Equatable, Sendable {
         return RGBA(r: m(r, o.r), g: m(g, o.g), b: m(b, o.b), a: m(a, o.a))
     }
 
-    /// Rotazione della tinta (per i biomi dei cicli profondi).
+    /// Hue rotation (for biomes in deeper cycles).
     func hueRotated(_ degrees: Double) -> RGBA {
         guard degrees != 0 else { return self }
         let ns = NSColor(srgbRed: CGFloat(r) / 255, green: CGFloat(g) / 255, blue: CGFloat(b) / 255, alpha: 1)
@@ -46,7 +46,7 @@ struct RGBA: Equatable, Sendable {
     }
 }
 
-/// Immagine in pixel (sprite, tile, testo). Riga 0 in alto.
+/// Pixel image (sprite, tile, text). Row 0 is the top.
 struct PixelImage: Sendable {
     let width: Int
     let height: Int
@@ -58,7 +58,7 @@ struct PixelImage: Sendable {
         pixels = Array(repeating: fill, count: width * height)
     }
 
-    /// Da righe di caratteri; `.` è trasparente.
+    /// From rows of characters; `.` is transparent.
     init(rows: [String], palette: [Character: RGBA]) {
         width = rows.map(\.count).max() ?? 0
         height = rows.count
@@ -94,7 +94,7 @@ struct PixelImage: Sendable {
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
     }
 
-    /// NSImage nitida: `scale` pixel del dispositivo per pixel dell'immagine (su Retina, punti = pixel/2).
+    /// Crisp NSImage: `scale` device pixels per image pixel (on Retina, points = pixels/2).
     func nsImage(pointScale: Int = 1, template: Bool = false) -> NSImage {
         let cg = cgImage(scale: pointScale * 2)
         let img = NSImage(cgImage: cg, size: NSSize(width: width * pointScale, height: height * pointScale))
@@ -103,7 +103,7 @@ struct PixelImage: Sendable {
     }
 }
 
-/// Tela su cui si disegna la scena, un pixel alla volta.
+/// Canvas the scene is drawn on, one pixel at a time.
 struct PixelCanvas: Sendable {
     let width: Int
     let height: Int
@@ -119,7 +119,7 @@ struct PixelCanvas: Sendable {
         for i in pixels.indices { pixels[i] = c }
     }
 
-    /// Disegna un pixel con fusione alfa ("over").
+    /// Draws a pixel with alpha blending ("over").
     @inline(__always)
     mutating func plot(_ x: Int, _ y: Int, _ c: RGBA) {
         guard x >= 0, y >= 0, x < width, y < height, c.a > 0 else { return }
@@ -163,7 +163,7 @@ struct PixelCanvas: Sendable {
         }
     }
 
-    /// Copia i pixel in una texture (premoltiplicati, riga 0 in basso come vuole SpriteKit).
+    /// Copies the pixels into a texture (premultiplied, row 0 at the bottom as SpriteKit expects).
     func writeTexture(into buffer: UnsafeMutableRawPointer, length: Int) {
         let out = buffer.bindMemory(to: UInt8.self, capacity: length)
         for y in 0..<height {
@@ -203,7 +203,7 @@ enum Pal {
         "V": RGBA(0x9B6BFF), "O": RGBA(0xFF7B2E),
     ]
 
-    /// Colori di ogni nano (barba, tunica, elmo), nello stesso ordine di `Dwarf.crew`.
+    /// Colors of each dwarf (beard, tunic, helmet), in the same order as `Dwarf.crew`.
     static let dwarves: [[Character: RGBA]] = [
         ["A": RGBA(0xD9772B), "a": RGBA(0x9C4A1C), "U": RGBA(0x4F7A3A), "u": RGBA(0x2F4D24)],
         ["A": RGBA(0x3A2A24), "a": RGBA(0x1E1512), "U": RGBA(0x3D5FA8), "u": RGBA(0x26407A), "G": RGBA(0x8F96A3)],
@@ -239,7 +239,7 @@ enum Pal {
 }
 
 enum Sprites {
-    /// Nano 10×12 (elmo con corna e lampada, barba folta), rivolto a destra.
+    /// 10×12 dwarf (horned helmet with lamp, bushy beard), facing right.
     static let dwarfRows = ["N..kkkk..N", "NkkGGGGTkN", ".kggggggk.", ".kSESSESk.", ".kSSssSSk.", "kAAAAAAAAk",
                             "kAaAAAAaAk", "SUkAAAAkUS", ".UUkAAkUU.", ".kWWkkWWk.", ".kuk..kuk.", ".kKKk.kKKk"]
     static let dwarfFaceRows = ["............", ".N..kkkk..N.", ".NkkGGGGkkN.", "..kGGGGTGk..", "..kggggggk..", "..kSESSESk..",
@@ -252,26 +252,26 @@ enum Sprites {
     @MainActor static let gemIcon = PixelImage(rows: gemIconRows, palette: Pal.base)
     @MainActor static let pixelIcon = PixelImage(rows: ["kkkkkkk", "kTTkCCk", "kTTkCCk", "kkkkkkk", "kVVkOOk", "kVVkOOk", "kkkkkkk"], palette: Pal.base)
 
-    /// Piccone 16×16 per la menu bar (immagine template).
+    /// 16×16 pickaxe for the menu bar (template image).
     static let menuPickRows = ["................", "......####......", "...##########...", ".#####.##.#####.", "###....##....###",
                                "##.....##.....##", "#......##......#", ".......##.......", ".......##.......", ".......##.......",
                                ".......##.......", ".......##.......", ".......##.......", ".......##.......", ".......##.......", "................"]
 
     static func menuPick(_ color: RGBA) -> PixelImage { PixelImage(rows: menuPickRows, palette: ["#": color]) }
 
-    /// Gemma piccola incastonata nei blocchi (5×4).
+    /// Small gem set in the blocks (5×4).
     static func embeddedGem(_ g: GemType) -> PixelImage {
         let (m, d) = Pal.gem(g)
         return PixelImage(rows: [".CwC.", "CCCCd", ".CCd.", "..d.."], palette: ["C": m, "d": d, "w": RGBA(0xFFFFFF)])
     }
 
-    /// Icona 9×7 di una gemma colorata.
+    /// 9×7 icon of a colored gem.
     static func gemIcon(_ g: GemType) -> PixelImage {
         let (m, d) = Pal.gem(g)
         return PixelImage(rows: gemIconRows, palette: ["k": Pal.outline, "w": RGBA(0xFFFFFF), "C": m, "c": d])
     }
 
-    /// Icone del negozio, 12×12.
+    /// Shop icons, 12×12.
     static let shopRows: [UpgradeID: [String]] = [
         .pickaxe: ["............", "....gGGg....", "..gGGGGGGg..", ".gGg.hH.gGg.", ".g...hH...g.", ".....hH.....",
                    ".....hH.....", ".....hH.....", ".....hH.....", ".....hH.....", ".....hh.....", "............"],
@@ -293,13 +293,13 @@ enum Sprites {
     @MainActor static let shopIcons: [UpgradeID: PixelImage] = shopRows.mapValues { PixelImage(rows: $0, palette: Pal.palette(dwarf: 0)) }
 }
 
-// MARK: - Tile procedurali dei biomi
+// MARK: - Procedural biome tiles
 
 enum Tiles {
     static let size = 12
 
     struct Style {
-        let palette: [RGBA]  // 0 scuro … 4 chiaro
+        let palette: [RGBA]  // 0 dark … 4 light
         let ore: RGBA
         let glow: RGBA?
     }
@@ -312,7 +312,7 @@ enum Tiles {
         Style(palette: [0x0C0C12, 0x1A1A24, 0x2C2A3A, 0x3E3A50, 0x5A5470].map { RGBA($0) }, ore: RGBA(0xFFD56A), glow: RGBA(0xFFCF5A)),
     ]
 
-    /// Stile del bioma, con la tinta ruotata nei cicli profondi.
+    /// Biome style, with the hue rotated in deeper cycles.
     @MainActor private static var styleCache: [Int: Style] = [:]
 
     @MainActor static func style(for biome: Biome) -> Style {

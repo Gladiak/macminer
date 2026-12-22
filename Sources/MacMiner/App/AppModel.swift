@@ -6,15 +6,15 @@ import UniformTypeIdentifiers
 import UserNotifications
 import MacMinerCore
 
-/// Cosa mostra la voce nella menu bar.
+/// What the menu bar item shows.
 enum BarMode: String, CaseIterable, Identifiable {
     case icon, pixels, pixelsAndGems
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .icon: "Solo icona"
-        case .pixels: "Pixel/s"
-        case .pixelsAndGems: "Pixel/s + gemme"
+        case .icon: "Icon only"
+        case .pixels: "Pixels/s"
+        case .pixelsAndGems: "Pixels/s + gems"
         }
     }
 }
@@ -38,7 +38,7 @@ struct Toast: Identifiable, Equatable {
     let text: String
 }
 
-/// Stato dell'app intorno al motore: tempo, salvataggi, impostazioni, notifiche.
+/// App state around the engine: timing, saves, settings, notifications.
 @MainActor
 @Observable
 final class AppModel {
@@ -60,7 +60,7 @@ final class AppModel {
             do {
                 if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             } catch {
-                showToast(.info, "Avvio al login non disponibile: \(error.localizedDescription)")
+                showToast(.info, "Launch at login unavailable: \(error.localizedDescription)")
             }
             loginToggle += 1
         }
@@ -91,12 +91,12 @@ final class AppModel {
         case .failure(let e)?:
             error = e.localizedDescription
             try? FileManager.default.copyItem(at: store.saveURL,
-                                              to: store.directory.appendingPathComponent("save-illeggibile-\(Int(Date().timeIntervalSince1970)).json"))
+                                              to: store.directory.appendingPathComponent("save-unreadable-\(Int(Date().timeIntervalSince1970)).json"))
         case nil: break
         }
         engine = GameEngine(state: state)
         loadError = error
-        if let error { showToast(.info, "Salvataggio non leggibile, nuova partita. (\(error))") }
+        if let error { showToast(.info, "Save file unreadable, starting a new game. (\(error))") }
 
         if let r = engine.applyOffline(), r.elapsed > 60 { offlineReport = r }
         engine.addListener { [weak self] e in self?.handle(e) }
@@ -104,7 +104,7 @@ final class AppModel {
         startTimer()
     }
 
-    // MARK: Tempo
+    // MARK: Timing
 
     private func startTimer() {
         timer?.invalidate()
@@ -122,7 +122,7 @@ final class AppModel {
         let dt = now.timeIntervalSince(lastTick)
         lastTick = now
         if dt > 5 {
-            // Il Mac ha dormito o l'app è rimasta ferma: conta come tempo offline.
+            // The Mac slept or the app was stalled: count it as offline time.
             engine.markSaved(now.addingTimeInterval(-dt))
             if let r = engine.applyOffline(now: now), r.elapsed > 60, !engine.isPaused { offlineReport = r }
         } else if dt > 0 {
@@ -143,7 +143,7 @@ final class AppModel {
         onBarChange?()
     }
 
-    // MARK: Scena
+    // MARK: Scene
 
     func makeSceneView() -> SKView {
         if let skView { return skView }
@@ -160,7 +160,7 @@ final class AppModel {
         return v
     }
 
-    // MARK: Eventi
+    // MARK: Events
 
     private func handle(_ e: GameEvent) {
         switch e {
@@ -168,25 +168,25 @@ final class AppModel {
             guard let best = finds.max(by: { $0.type.rawValue < $1.type.rawValue }) else { return }
             let total = finds.reduce(Big.zero) { $0 + $1.value }
             let n = finds.count
-            showToast(.gem(best.type), "\(best.type.name)\(n > 1 ? " ×\(n)" : "") trovato! +\(NumberFormat.short(total))")
+            showToast(.gem(best.type), "\(best.type.name)\(n > 1 ? " ×\(n)" : "") found! +\(NumberFormat.short(total))")
             if best.type.isRare { notifyRare(best.type, value: total) }
         case let .unlocked(id):
-            showToast(.unlock, "Sbloccato: \(UpgradeSpec.spec(id).name)!")
+            showToast(.unlock, "Unlocked: \(UpgradeSpec.spec(id).name)!")
         case let .biomeEntered(b):
-            showToast(.biome, "Nuovo strato: \(b.name)")
+            showToast(.biome, "New layer: \(b.name)")
         case .veinStarted:
-            showToast(.vein, "Vena di gemme! Probabilità ×\(Int(Balance.veinChanceMultiplier))")
+            showToast(.vein, "Gem vein! Chance ×\(Int(Balance.veinChanceMultiplier))")
         case let .dwarfJoined(d):
-            showToast(.info, "\(d.name) si unisce alla squadra!")
+            showToast(.info, "\(d.name) joins the crew!")
         case let .contractCompleted(c):
-            showToast(.contract, "Contratto completato: \(c.title)")
+            showToast(.contract, "Contract complete: \(c.title)")
         default:
             break
         }
     }
 
     func showToast(_ kind: Toast.Kind, _ text: String) {
-        // Le gemme comuni non coprono un avviso più importante ancora visibile.
+        // Common gems don't cover a more important toast that's still visible.
         if case .gem(let g) = kind, !g.isRare, let current = toast, !current.kind.isGem { return }
         toast = Toast(kind: kind, text: text)
         toastTask?.cancel()
@@ -197,7 +197,7 @@ final class AppModel {
         }
     }
 
-    // MARK: Negozio
+    // MARK: Shop
 
     func claim(_ contractID: Int) {
         if engine.claimContract(contractID) { onBarChange?() }
@@ -215,7 +215,7 @@ final class AppModel {
         if engine.buy(id, count: purchaseCount(id)) { onBarChange?() }
     }
 
-    // MARK: Salvataggi
+    // MARK: Saves
 
     func save() {
         lastSave = Date()
@@ -223,7 +223,7 @@ final class AppModel {
         do {
             try store.save(engine.state)
         } catch {
-            showToast(.info, "Salvataggio non riuscito: \(error.localizedDescription)")
+            showToast(.info, "Save failed: \(error.localizedDescription)")
         }
     }
 
@@ -235,12 +235,12 @@ final class AppModel {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd"
         panel.nameFieldStringValue = "MacMiner-\(f.string(from: Date())).json"
-        panel.title = "Esporta salvataggio"
+        panel.title = "Export save"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try SaveCodec.encode(engine.state).write(to: url, options: .atomic)
         } catch {
-            alert("Esportazione non riuscita", error.localizedDescription)
+            alert("Export failed", error.localizedDescription)
         }
     }
 
@@ -250,41 +250,41 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         panel.allowsMultipleSelection = false
-        panel.title = "Importa salvataggio"
+        panel.title = "Import save"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url) else {
-            alert("Impossibile leggere il file", url.lastPathComponent)
+            alert("Couldn't read the file", url.lastPathComponent)
             return
         }
         switch SaveCodec.decode(data) {
         case .failure(let e):
-            alert("Salvataggio non valido", e.localizedDescription)
+            alert("Invalid save file", e.localizedDescription)
         case .success(let file):
             let cur = engine.state, new = file.state
             let df = DateFormatter()
             df.dateStyle = .medium
             df.timeStyle = .short
             func line(_ s: GameState) -> String {
-                "\(s.depth) m · \(NumberFormat.short(s.gems)) gemme · \(NumberFormat.short(s.totalPixels)) pixel · \(NumberFormat.duration(s.playTime)) di gioco"
+                "\(s.depth) m · \(NumberFormat.short(s.gems)) gems · \(NumberFormat.short(s.totalPixels)) pixels · \(NumberFormat.duration(s.playTime)) played"
             }
             let text = """
-            Attuale:  \(line(cur))
-            File:       \(line(new))
-            Salvato il \(df.string(from: file.savedAt)).
+            Current:  \(line(cur))
+            File:        \(line(new))
+            Saved on \(df.string(from: file.savedAt)).
 
-            La partita attuale verrà sostituita. Una copia di sicurezza viene salvata in \
+            Your current game will be replaced. A backup copy is saved in \
             Application Support/MacMiner/backups.
             """
             let a = NSAlert()
-            a.messageText = "Importare questo salvataggio?"
+            a.messageText = "Import this save?"
             a.informativeText = text
-            a.addButton(withTitle: "Importa")
-            a.addButton(withTitle: "Annulla")
+            a.addButton(withTitle: "Import")
+            a.addButton(withTitle: "Cancel")
             guard a.runModal() == .alertFirstButtonReturn else { return }
             do {
-                try store.backup(cur, reason: "prima-import")
+                try store.backup(cur, reason: "before-import")
             } catch {
-                alert("Backup non riuscito", "Importazione annullata: \(error.localizedDescription)")
+                alert("Backup failed", "Import canceled: \(error.localizedDescription)")
                 return
             }
             engine.replaceState(new)
@@ -292,7 +292,7 @@ final class AppModel {
             offlineReport = nil
             scene?.snapCamera()
             save()
-            showToast(.info, "Salvataggio importato")
+            showToast(.info, "Save imported")
         }
     }
 
@@ -300,16 +300,16 @@ final class AppModel {
         onRequestClosePopover?()
         NSApp.activate()
         let a = NSAlert()
-        a.messageText = "Ricominciare da zero?"
-        a.informativeText = "Profondità, gemme e potenziamenti verranno azzerati. Una copia di sicurezza viene salvata in Application Support/MacMiner/backups."
+        a.messageText = "Start over from scratch?"
+        a.informativeText = "Depth, gems and upgrades will be reset. A backup copy is saved in Application Support/MacMiner/backups."
         a.alertStyle = .warning
-        a.addButton(withTitle: "Ricomincia")
-        a.addButton(withTitle: "Annulla")
+        a.addButton(withTitle: "Start over")
+        a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
         do {
-            try store.backup(engine.state, reason: "prima-reset")
+            try store.backup(engine.state, reason: "before-reset")
         } catch {
-            alert("Backup non riuscito", "Reset annullato: \(error.localizedDescription)")
+            alert("Backup failed", "Reset canceled: \(error.localizedDescription)")
             return
         }
         engine.replaceState(GameState())
@@ -330,7 +330,7 @@ final class AppModel {
         a.runModal()
     }
 
-    // MARK: Notifiche (silenziose)
+    // MARK: Notifications (silent)
 
     private var canNotify: Bool { Bundle.main.bundleIdentifier != nil }
 
@@ -343,8 +343,8 @@ final class AppModel {
         guard notifyRareGems, canNotify, !isPopoverOpen, Date().timeIntervalSince(lastNotification) > 600 else { return }
         lastNotification = Date()
         let c = UNMutableNotificationContent()
-        c.title = "\(g.name) trovato!"
-        c.body = "+\(NumberFormat.short(value)) gemme a \(engine.state.depth) m. La squadra festeggia."
+        c.title = "\(g.name) found!"
+        c.body = "+\(NumberFormat.short(value)) gems at \(engine.state.depth) m. The crew celebrates."
         c.sound = nil
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }

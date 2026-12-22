@@ -1,20 +1,20 @@
 import Foundation
 
-/// Tutto ciò che si salva. I numeri grandi sono `Big`.
+/// Everything that gets saved. Large numbers are `Big`.
 public struct GameState: Codable, Sendable, Equatable {
-    /// Seme del mondo: decide dove sono le gemme.
+    /// World seed: decides where the gems are.
     public var seed: UInt64
     public var depth: Int = 0
     public var maxDepth: Int = 0
-    /// Danno già inflitto allo strato corrente.
+    /// Damage already dealt to the current layer.
     public var layerDamage: Big = .zero
-    /// Pixel spendibili.
+    /// Spendable pixels.
     public var pixels: Big = .zero
     public var totalPixels: Big = .zero
     public var gems: Big = .zero
     public var totalGems: Big = .zero
     public var levels: [UpgradeID: Int] = [:]
-    /// Livelli comprati in totale (statistica e Contratti).
+    /// Total levels bought (stats and Contracts).
     public var purchases: Int = 0
     public var layersBroken: Int = 0
     public var manualHits: Int = 0
@@ -23,7 +23,7 @@ public struct GameState: Codable, Sendable, Equatable {
     public var dynamiteTimer: Double = 0
     public var veinRemaining: Double = 0
     public var nextVeinIn: Double = 600
-    /// Contratti della gilda attivi, contatore per generarne di nuovi, contratti riscossi.
+    /// Active Guild Contracts, counter for generating new ones, claimed contracts.
     public var contracts: [Contract] = []
     public var contractSerial: Int = 0
     public var contractsDone: Int = 0
@@ -38,13 +38,13 @@ public struct GameState: Codable, Sendable, Equatable {
 
     public func level(_ id: UpgradeID) -> Int { levels[id, default: 0] }
 
-    /// Saldo nella moneta data.
+    /// Balance in the given currency.
     public func balance(_ c: Currency) -> Big { c == .pixels ? pixels : gems }
 
-    /// Gemme trovate in totale (numero di ritrovamenti).
+    /// Total gems found (number of finds).
     public var gemFinds: Int { gemsFound.values.reduce(0, +) }
 
-    // I dizionari con chiavi enum si codificano come oggetti JSON leggibili.
+    // Dictionaries with enum keys are encoded as readable JSON objects.
     enum CodingKeys: String, CodingKey {
         case seed, depth, maxDepth, layerDamage, pixels, totalPixels, gems, totalGems, levels, purchases
         case layersBroken, manualHits, playTime, gemsFound, dynamiteTimer, veinRemaining, nextVeinIn
@@ -88,8 +88,8 @@ public struct GameState: Codable, Sendable, Equatable {
         try c.encode(depth, forKey: .depth)
         try c.encode(maxDepth, forKey: .maxDepth)
         try c.encode(layerDamage, forKey: .layerDamage)
-        // I campi aggiunti in v3 si scrivono solo se diversi dal valore iniziale: così lo stato
-        // di un salvataggio precedente si ricodifica identico e il suo checksum resta valido.
+        // Fields added in v3 are written only when they differ from their initial value, so the state
+        // of an older save re-encodes identically and its checksum stays valid.
         if !pixels.isZero { try c.encode(pixels, forKey: .pixels) }
         try c.encode(totalPixels, forKey: .totalPixels)
         try c.encode(gems, forKey: .gems)

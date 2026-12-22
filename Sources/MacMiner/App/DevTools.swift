@@ -3,7 +3,8 @@ import SpriteKit
 import SwiftUI
 import MacMinerCore
 
-/// `MacMiner --snapshot out.png [--depth N] [--squad N] [--popover]`: rende la scena (o il popover) in un PNG.
+/// `MacMiner --snapshot out.png [--depth N] [--squad N] [--popover] [--tab T] [--buy-mode x1|x10|max]`:
+/// renders the scene (or the popover) to a PNG.
 @MainActor
 enum DevSnapshot {
     static func run(output: URL, args: [String]) {
@@ -31,6 +32,11 @@ enum DevSnapshot {
         if args.contains("--popover") {
             let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
             model.engine.replaceState(state)
+            switch args.firstIndex(of: "--buy-mode").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) {
+            case "x10": model.buyMode = .ten
+            case "max": model.buyMode = .max
+            default: model.buyMode = .one
+            }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab))
             let size = view.fittingSize
@@ -46,11 +52,11 @@ enum DevSnapshot {
             return
         }
 
-        guard let image = renderScene(engine: engine, args: args) else { print("snapshot: nessuna texture"); return }
+        guard let image = renderScene(engine: engine, args: args) else { print("snapshot: no texture"); return }
         AppIcon.writePNG(image, to: output)
     }
 
-    /// Fa girare la scena per un secondo e mezzo fuori schermo e ne cattura un fotogramma.
+    /// Runs the scene off-screen for a second and a half and captures one frame.
     private static func renderScene(engine: GameEngine, args: [String]) -> CGImage? {
         let view = SKView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
         let win = NSWindow(contentRect: NSRect(x: -2000, y: -2000, width: view.frame.width, height: view.frame.height),

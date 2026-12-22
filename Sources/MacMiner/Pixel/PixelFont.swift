@@ -1,11 +1,11 @@
 import AppKit
 import MacMinerCore
 
-/// Font in pixel 5×7 disegnato a mano (con 2 righe di discendenti per g, j, p, q, y),
-/// per numeri e scritte nella scena e nell'HUD.
-/// Il carattere `$` disegna l'icona della gemma.
+/// Hand-drawn 5×7 pixel font (with 2 descender rows for g, j, p, q, y),
+/// for numbers and text in the scene and the HUD.
+/// The `$` character draws the gem icon.
 enum PixelFont {
-    /// Altezza della riga: 7 pixel sopra la linea di base + 2 di discendenti.
+    /// Line height: 7 pixels above the baseline + 2 for descenders.
     static let height = 9
 
     private static let raw: [Character: [String]] = [
@@ -83,6 +83,10 @@ enum PixelFont {
         "?": [".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."],
         "·": [".", ".", ".", "#", ".", ".", "."],
         "'": ["#", "#", ".", ".", ".", ".", "."],
+        "\"": ["#.#", "#.#", "...", "...", "...", "...", "..."],
+        ";": ["..", "##", "##", "..", "##", ".#", "#."],
+        "…": ["........", "........", "........", "........", "........", "##.##.##", "##.##.##"],
+        "&": [".##..", "#..#.", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"],
         "(": [".#", "#.", "#.", "#.", "#.", "#.", ".#"],
         ")": ["#.", ".#", ".#", ".#", ".#", ".#", "#."],
         " ": ["...", "...", "...", "...", "...", "...", "..."],
@@ -97,7 +101,7 @@ enum PixelFont {
         return raw["?"] ?? raw[" "]!
     }
 
-    /// Larghezza in pixel del testo (senza bordo).
+    /// Text width in pixels (without the outline).
     static func width(_ text: String) -> Int {
         var w = 0
         for (i, c) in text.enumerated() {
@@ -106,7 +110,7 @@ enum PixelFont {
         return w
     }
 
-    /// Rende il testo in un'immagine con bordo scuro di 1 pixel.
+    /// Renders the text into an image with a 1-pixel dark outline.
     @MainActor
     static func render(_ text: String, color: RGBA, outline: RGBA? = RGBA(0x140E1A), gem: GemType? = nil) -> PixelImage {
         let pad = outline == nil ? 0 : 1
