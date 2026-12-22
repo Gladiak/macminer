@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MacMiner — stile pergamena e inchiostro</title>
+<style>
+:root{
+  --slate:#3d3f42; --slate2:#2f3133; --ink:#2a2018; --ink2:#4a3b2c;
+  --paper:#eadbb7; --paper2:#dccaa0; --paper3:#cdb98c;
+  --red:#b2473a; --redD:#8a3328; --green:#5f7e43; --greenD:#46602f; --blue:#4c6b88; --gold:#d6a03e;
+  --text:#2e251c; --faded:#6b5a45; --gem:#3fb6d8;
+  --hand:"Chalkboard SE","Noteworthy","Marker Felt","Comic Sans MS",sans-serif;
+  --ui:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .12  0 0 0 .22 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --slategrain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#e8e2d6;font:13px/1.35 var(--ui);background:var(--slategrain),radial-gradient(ellipse at 50% 0,#4a4c50,#2a2b2d 75%)}
+header{max-width:1240px;margin:0 auto;padding:26px 24px 6px}
+header h1{margin:0 0 4px;font:700 22px var(--hand);color:#f1e6cc}
+header p{margin:0;color:#b9b2a4;max-width:860px}
+.wrap{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;padding:18px 16px 40px;align-items:flex-start}
+.col{width:368px}
+.col>h2{font:700 15px var(--hand);margin:0 0 8px;color:#f1e6cc}
+ul.notes{margin:12px 0 0;padding-left:18px;color:#b9b2a4;font-size:12px}
+ul.notes li{margin:3px 0} ul.notes b{color:#efe6d2}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+img.pix{image-rendering:pixelated;display:block}
+.gemi{display:inline-block!important;vertical-align:-2px}
+
+/* ---------- il kit: carta, inchiostro, nastri ---------- */
+.paper{position:relative;color:var(--text);background:var(--grain),radial-gradient(ellipse at 50% 40%,var(--paper) 55%,var(--paper2));
+  border-radius:7px;box-shadow:inset 0 0 18px rgba(120,80,30,.28),0 3px 0 rgba(0,0,0,.35)}
+.paper::before,.ink::before{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:8px;filter:url(#rough);pointer-events:none}
+.ink{position:relative}
+.rib{position:relative;margin:-1px -1px 0;padding:3px 6px 4px;text-align:center;font:700 13px var(--hand);color:#fbefd6;
+  background:var(--grain),var(--red);border-radius:7px 7px 0 0;text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.rib::after{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:8px 8px 2px 2px;filter:url(#rough2)}
+.rib.green{background:var(--grain),var(--green)} .rib.blue{background:var(--grain),var(--blue)} .rib.plain{background:none;color:var(--text);text-shadow:none}
+.rib.plain::after{border-width:0 0 2px;border-radius:0}
+.slot{position:relative;display:grid;place-items:center;background:var(--grain),var(--paper2);border-radius:5px;box-shadow:inset 0 1px 3px rgba(80,50,20,.35)}
+.slot::before{content:"";position:absolute;inset:0;border:2px solid var(--ink2);border-radius:6px;filter:url(#rough2)}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 14px;font:700 13px var(--hand);color:#fbefd6;border-radius:6px;
+  background:var(--grain),var(--green);box-shadow:inset 0 -3px 0 rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.18),0 2px 0 rgba(0,0,0,.4);text-shadow:0 1px 0 rgba(0,0,0,.35)}
+.btn::before{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:7px;filter:url(#rough)}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.22),0 0 0 rgba(0,0,0,.4)}
+.btn.red{background:var(--grain),var(--red)} .btn.paperb{background:var(--grain),var(--paper2);color:var(--text);text-shadow:none}
+.btn.off{background:var(--grain),#a89b80;color:#ece3cf}
+.tip{position:relative;padding:7px 10px;border-radius:6px;background:var(--grain),#2a2a2b;color:#efe6d2;font:12px var(--hand);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.tip::before{content:"";position:absolute;inset:0;border:2px solid #0d0c0b;border-radius:7px;filter:url(#rough2)}
+.tip b{display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px;color:#f6d9a2}
+.bar{position:relative;height:16px;border-radius:5px;background:#5a4a3a;overflow:hidden;box-shadow:inset 0 2px 3px rgba(0,0,0,.4)}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--grain),linear-gradient(#d0574a,#9b3a2f)}
+.bar.green i{background:var(--grain),linear-gradient(#7c9c5a,#55703c)}
+.bar span{position:absolute;inset:0;display:grid;place-items:center;font:700 11px var(--hand);color:#fff3dc;text-shadow:0 1px 0 #000a}
+.barwrap{position:relative}.barwrap::before{content:"";position:absolute;inset:-2px;border:2.5px solid var(--ink);border-radius:7px;filter:url(#rough2);z-index:1;pointer-events:none}
+
+/* ---------- popover ---------- */
+.pop{position:relative;width:368px;padding:8px;border-radius:12px;background:var(--slategrain),#37393c;box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07)}
+.top{display:flex;gap:6px;margin-bottom:8px}
+.chip{flex:1;padding:3px 0 4px;text-align:center}
+.chip small{display:block;font:700 10px var(--hand);color:var(--faded);line-height:1.1}
+.chip b{display:flex;align-items:center;justify-content:center;gap:4px;font:700 16px var(--hand);line-height:1.15}
+.chip.gear{flex:0 0 38px;display:grid;place-items:center;font-size:18px;color:var(--ink2)}
+.frame{position:relative;padding:5px;margin-bottom:8px}
+.scene{position:relative;width:100%;height:220px;border-radius:4px;background:url(assets/scene.png) center/cover;image-rendering:pixelated;box-shadow:inset 0 0 0 2px var(--ink)}
+.scene .vein{position:absolute;left:8px;top:8px;width:170px}
+.frame .hp{margin:6px 2px 1px}
+.tabs{display:flex;gap:4px;margin-bottom:-2px;padding:0 4px;position:relative;z-index:1}
+.tabs button{position:relative;flex:1;padding:4px 0 5px;font:700 12px var(--hand);color:var(--faded);background:var(--grain),var(--paper3);border-radius:7px 7px 0 0}
+.tabs button::before{content:"";position:absolute;inset:0 0 -2px;border:2.5px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0;filter:url(#rough2)}
+.tabs button.on{color:var(--text);background:var(--grain),var(--paper)}
+.sheet{padding:8px}
+.sheetHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:700 12px var(--hand);color:var(--faded)}
+.seg{display:flex;gap:3px}
+.seg button{position:relative;padding:1px 8px;font:700 12px var(--hand);border-radius:5px;color:var(--faded)}
+.seg button.on{color:#fbefd6;background:var(--grain),var(--ink2)}
+
+/* carte potenziamento */
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 7px;padding-bottom:10px}
+.card{display:flex;flex-direction:column;align-items:center;padding-bottom:16px;min-height:150px}
+.card .rib{width:calc(100% + 2px);font-size:12px;white-space:nowrap}
+.card .lv{position:absolute;right:-8px;bottom:-7px;z-index:2;padding:0 5px;border-radius:8px;font:700 10px/16px var(--hand);color:#fbefd6;background:var(--grain),var(--ink2);box-shadow:0 0 0 2px var(--paper)}
+.card .art{width:58px;height:50px;margin:8px 0 4px}
+.card p{margin:0;padding:0 6px;text-align:center;font:11px/1.2 var(--hand);color:var(--text);min-height:27px}
+.card p em{font-style:normal;color:var(--greenD);font-weight:700}
+.cost{position:absolute;bottom:-11px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 8px 3px;border-radius:12px;
+  font:700 12px var(--hand);color:#fbefd6;background:var(--grain),var(--green);white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.cost::before{content:"";position:absolute;inset:0;border:2.5px solid var(--ink);border-radius:13px;filter:url(#rough2)}
+.cost.no{background:var(--grain),#9d907a}
+.card.locked .art{filter:grayscale(1) opacity(.45)} .card.locked{opacity:.75}
+.stamp{position:absolute;top:44px;left:2px;z-index:3;font:700 9px var(--hand);color:var(--red);border:2px solid var(--red);border-radius:4px;padding:0 3px;transform:rotate(-12deg);background:rgba(234,219,183,.8)}
+
+/* cronache */
+.hero{display:flex;gap:10px;padding:8px;margin-bottom:8px}
+.hero .portrait{width:74px;height:84px;flex:none}
+.hero h4{margin:0 0 3px;font:700 14px var(--hand)}
+.hero .st{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font:12px var(--hand)}
+.hero .st span{display:flex;gap:5px;align-items:center}
+.log{padding:6px 10px 8px;margin-bottom:8px;font:12px/1.45 var(--hand)}
+.log .rib{margin:-6px -10px 5px}
+.log div::before{content:"• ";color:var(--ink2)}
+.log .r{color:var(--redD)} .log .g{color:var(--greenD)} .log .b{color:#3b5a75}
+.inv{padding:0 8px 8px}
+.inv .rib{margin:0 -8px 8px}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.grid6 .slot{aspect-ratio:1}
+.grid6 .slot small{position:absolute;right:3px;bottom:1px;font:700 10px var(--hand);color:var(--text)}
+.crew{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:6px}
+.crew .slot{aspect-ratio:1}
+.crew .slot.off img{filter:grayscale(1) opacity(.35)}
+
+/* colonna 3 */
+.dialog{width:290px;margin:0 auto;text-align:center;padding-bottom:12px}
+.dialog .x{position:absolute;right:6px;top:5px;width:20px;height:20px;border-radius:4px;background:var(--grain),var(--redD);color:#fbefd6;font:700 12px var(--hand);display:grid;place-items:center}
+.dialog p{margin:6px 14px;font:13px var(--hand)}
+.loot{display:flex;justify-content:center;gap:12px;margin:6px 0 10px;font:700 15px var(--hand)}
+.loot span{display:flex;align-items:center;gap:4px}
+.menubar{display:flex;align-items:center;gap:14px;justify-content:flex-end;padding:5px 12px;border-radius:8px;background:rgba(30,32,36,.8);font:13px var(--ui);color:#f2f2f2;margin-bottom:14px}
+.menubar .mm{display:flex;align-items:center;gap:5px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.18)}
+.kit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 8px;margin-bottom:6px}
+.row .slot{width:40px;height:40px;flex:none}
+.row .nm{flex:1;min-width:0}
+.row .nm b{display:block;font:700 13px var(--hand)}
+.row .nm small{font:11px var(--hand);color:var(--faded)}
+.sub{font:700 13px var(--hand);color:#f1e6cc;margin:18px 0 8px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <filter id="rough2"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="11"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+</svg>
+
+<header>
+  <h1>MacMiner · stile “pergamena e inchiostro”</h1>
+  <p>Ispirato al riferimento: carta invecchiata, contorni a inchiostro tremolanti, nastri colorati sulle intestazioni, slot da inventario, tooltip scuri, bottoni verdi e rossi su fondo ardesia. La miniera resta in pixel art HD-2D, incorniciata come un'illustrazione su pergamena.</p>
+</header>
+
+<div class="wrap">
+  <!-- 1 · negozio a carte -->
+  <section class="col">
+    <h2>1 · Negozio a carte</h2>
+    <div class="pop">
+      <div class="top">
+        <div class="chip paper"><small>Piano</small><b>120 m</b></div>
+        <div class="chip paper"><small>Gemme</small><b><span data-img="gem" data-s="1.6"></span>1.234</b></div>
+        <div class="chip paper"><small>Pixel/s</small><b>⌛ 1,24K</b></div>
+        <div class="chip paper gear">⚙︎</div>
+      </div>
+      <div class="frame paper">
+        <div class="scene">
+          <div class="tip vein"><b>Vena di gemme <span>⚡</span></b>Probabilità ×3 ancora per 18 s.</div>
+        </div>
+        <div class="barwrap hp"><div class="bar"><i style="width:62%"></i><span>Strato · 62%</span></div></div>
+      </div>
+      <div class="tabs"><button class="on">Bottega</button><button>Cronache</button><button>Opzioni</button></div>
+      <div class="sheet paper">
+        <div class="sheetHead"><span>Prezzi in gemme, sempre crescenti</span><div class="seg"><button class="on">×1</button><button>×10</button><button>Max</button></div></div>
+        <div class="cards" id="cards"></div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><b>Ogni potenziamento è una carta</b>: nastro col nome (rosso = scavo, verde = bottino, blu = squadra), illustrazione, effetto, prezzo nel sigillo in basso.</li>
+      <li><b>Sigillo verde</b> = acquistabile, <b>grigio</b> = non ancora; timbro rosso “Conviene!” sul miglior acquisto.</li>
+      <li>Contorni a inchiostro irregolari su tutto: in SwiftUI si fanno con un bordo disegnato a mano.</li>
+    </ul>
+  </section>
+
+  <!-- 2 · cronache -->
+  <section class="col">
+    <h2>2 · Cronache (statistiche)</h2>
+    <div class="pop">
+      <div class="tabs" style="margin-top:2px"><button>Bottega</button><button class="on">Cronache</button><button>Opzioni</button></div>
+      <div class="sheet paper" style="padding:8px">
+        <div class="hero paper">
+          <div class="slot portrait"><span data-img="dwarf" data-s="5"></span></div>
+          <div style="flex:1">
+            <h4>Brunilda Barbaferro</h4>
+            <div style="font:11px var(--hand);color:var(--faded);margin:-2px 0 4px">Capo scavo · squadra di 4</div>
+            <div class="st">
+              <span>⛏ 15,1 danno</span><span>⚡ 1,79 colpi/s</span>
+              <span><span data-img="gem" data-s="1.2"></span> 8,4%</span><span>⏳ 3 h 42</span>
+              <span>▼ 195 m max</span><span>✋ 212 colpi</span>
+            </div>
+          </div>
+        </div>
+        <div class="log paper">
+          <div class="rib plain">Diario dello scavo</div>
+          <div class="g">Ilsa trova un Rubino! +3 gemme</div>
+          <div>Strato 119 frantumato: +2,4K pixel</div>
+          <div class="r">Durgo: «Più birra, più gemme.»</div>
+          <div class="b">Si apre una vena di gemme!</div>
+          <div>Bofrik compra un Piccone di Ferro</div>
+        </div>
+        <div class="inv paper">
+          <div class="rib green">Bisaccia delle gemme</div>
+          <div class="grid6" id="gems"></div>
+          <div class="crew" id="crew"></div>
+        </div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><b>Scheda del capo scavo</b> come quella di un personaggio, con le statistiche reali.</li>
+      <li><b>Diario dello scavo</b> al posto di numeri secchi: ritrovamenti, battute dei nani, eventi.</li>
+      <li><b>Bisaccia</b>: le gemme trovate come oggetti in slot, con il conteggio; sotto, la squadra.</li>
+    </ul>
+  </section>
+
+  <!-- 3 · dialoghi e componenti -->
+  <section class="col">
+    <h2>3 · Bentornato, avvisi e componenti</h2>
+    <div class="menubar"><span>⌘</span><span class="mm"><span data-img="mpick" data-s="1"></span>1,24K/s</span><span>🔋</span><span>Mar 22 dic 11:40</span></div>
+    <div class="dialog paper">
+      <div class="rib">Bentornato, capo!</div>
+      <button class="x">✕</button>
+      <div style="display:flex;justify-content:center;margin-top:10px"><div class="slot" style="width:64px;height:56px"><span data-img="cart" data-s="3.6"></span></div></div>
+      <p>Sei stato via <b>6 h 12 min</b>.<br>La squadra ha scavato <b>48 strati</b>.</p>
+      <div class="loot"><span>+312K pixel</span><span><span data-img="gem" data-s="1.6"></span>+86</span></div>
+      <div style="display:flex;gap:10px;justify-content:center"><button class="btn">Raccogli</button><button class="btn paperb">Dettagli</button></div>
+    </div>
+
+    <div class="sub">Avvisi</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="tip"><b>Smeraldo trovato! <span data-img="gem" data-s="1.3"></span></b>+18 gemme a 120 m. Ilsa esulta.</div>
+      <div class="tip"><b>Sbloccato: Dinamite <span>🔓</span></b>Ogni 30 s un'esplosione fa avanzare lo scavo.</div>
+    </div>
+
+    <div class="sub">Negozio a lista (alternativa più compatta)</div>
+    <div class="row paper"><div class="slot"><span data-img="pick" data-s="2.6"></span></div><div class="nm"><b>Piccone <span style="font-size:11px;color:var(--faded)">Lv 24</span></b><small>15,1 danno · Ferro · <span style="color:var(--greenD)">+5%</span></small></div><button class="btn"><span data-img="gem" data-s="1.3"></span>412</button></div>
+    <div class="row paper"><div class="slot"><span data-img="lantern" data-s="2.6"></span></div><div class="nm"><b>Lanterna <span style="font-size:11px;color:var(--faded)">Lv 6</span></b><small>8,4% gemme per blocco</small></div><button class="btn off"><span data-img="gem" data-s="1.3"></span>2.310</button></div>
+
+    <div class="sub">Componenti</div>
+    <div class="kit">
+      <button class="btn">Riprendi</button><button class="btn red">Ricomincia…</button><button class="btn paperb">Esporta…</button><button class="btn paperb">Importa…</button>
+      <div class="barwrap" style="width:150px"><div class="bar green"><i style="width:70%"></i><span>Prossimo bioma · 200 m</span></div></div>
+      <div class="slot" style="width:34px;height:34px"><span data-img="tnt" data-s="2.2"></span></div>
+      <div class="slot" style="width:34px;height:34px"><span data-img="geo" data-s="2.2"></span></div>
+      <div class="slot" style="width:34px;height:34px"><span data-img="lift" data-s="2.2"></span></div>
+    </div>
+    <ul class="notes">
+      <li><b>Bentornato</b> come una finestra “forziere”: bottino offline e un bottone per raccoglierlo.</li>
+      <li><b>Avvisi</b> come tooltip scuri a inchiostro, coerenti con la carta.</li>
+      <li>Font: Chalkboard SE di macOS (incluso nel sistema), che dà il tratto “a mano”.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+const PAL={A:'#d9772b',a:'#9c4a1c',U:'#4f7a3a',u:'#2f4d24',N:'#efe3c2',k:'#2a2018',Y:'#f7c843',y:'#c48a1c',L:'#fff6c2',S:'#f2b48a',s:'#c97f5a',E:'#2a1a14',R:'#c8443a',W:'#6b4a2b',K:'#4a2f22',
+ G:'#b9c2cf',g:'#6d7787',H:'#9a6233',h:'#5e3a1d',C:'#5ee0ff',c:'#2a8fc0',w:'#ffffff',O:'#ff7b2e',r:'#e23b3b',M:'#8b5a2b',m:'#5a3a1c',P:'#7a7f8c',p:'#4b4f5a',T:'#ffd36b',t:'#e07a1f',V:'#9b6bff','#':'#2a2018'};
+const SPR={
+ gem:["..kkkkk..",".kwCCCck.","kCwCCCcck",".kCCCcck.","..kCcck..","...kck...","....k...."],
+ mpick:["................","......####......","...##########...",".#####.##.#####.","###....##....###","##.....##.....##","#......##......#",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......","................"],
+ dwarf:["N..kkkk..N","NkkGGGGTkN",".kggggggk.",".kSESSESk.",".kSSssSSk.","kAAAAAAAAk","kAaAAAAaAk","SUkAAAAkUS",".UUkAAkUU.",".kWWkkWWk.",".kuk..kuk.",".kKKk.kKKk"],
+ pick:["............","....gGGg....","..gGGGGGGg..",".gGg.hH.gGg.",".g...hH...g.",".....hH.....",".....hH.....",".....hH.....",".....hH.....",".....hH.....",".....hh.....","............"],
+ squad:["............",".N..kkkk..N.",".NkkGGGGkkN.","..kGGGGTGk..","..kggggggk..","..kSESSESk..","..kSSssSSk..",".kAAAAAAAAk.",".kAaAAAAaAk.","..kAAaaAAk..","...kAAAAk...","....kAAk...."],
+ cart:["............","...TrT.CT...","..rTTrTCrT..",".kMMMMMMMMk.",".kMmMmMmMMk.","..kMMMMMMk..","..kmmmmmmk..","...kpk.kpk..","...pPp.pPp..","....p...p...","kkkkkkkkkkkk","............"],
+ lantern:["....kkkk....","....k..k....","...kkkkkk...","...kTLLTk...","...kLwwLk...","...kLwwLk...","...kTLLTk...","...kkkkkk...","....kkkk....","............","............","............"],
+ drill:["............",".kkkkk......",".kRRRkGg....",".kRRRkGGGg..",".kRRRkGGGGGg",".kRRRkGGGg..",".kRRRkGg....",".kkkkk......","..kHk.......","..kHk.......","..kkk.......","............"],
+ tnt:["........T...",".......TwT..","........k...",".......k....","..kkkkkk....",".krrrrrrk...",".kWWWWWWk...",".krrrrrrk...",".krrrrrrk...",".kWWWWWWk...",".krrrrrrk...","..kkkkkk...."],
+ geo:["............","...kkkk.....","..kCCCwk....",".kCwCCCCk...",".kCCCCcCk...",".kCCCcCCk...","..kCcCCk....","...kkkkHh...",".......HHh..","........HHh.",".........Hh.","............"],
+ lift:[".....kk.....",".....kk.....","..kkkkkkkk..","..kPPPPPPk..","..kPkTTkPk..","..kPkTTkPk..","..kPkkkkPk..","..kPPPPPPk..","..kppppppk..","..kkkkkkkk..","............","............"],
+};
+const GEMC={quarzo:['#efeaff','#a59cc9'],rubino:['#ff4d6d','#a3213b'],zaffiro:['#4d8bff','#22489e'],smeraldo:['#3ddc84','#1d7f49'],ametista:['#b06bff','#5e2fa3'],diamante:['#c8fbff','#5fb8c9']};
+const DW=[{A:'#d9772b',a:'#9c4a1c',U:'#4f7a3a',u:'#2f4d24'},{A:'#3a2a24',a:'#1e1512',U:'#3d5fa8',u:'#26407a',G:'#8f96a3'},{A:'#f0c24a',a:'#b0821a',U:'#6a3d8a',u:'#43245a'},{A:'#e8e4dc',a:'#a8a294',U:'#8a3b3b',u:'#5a2222',G:'#c9a24a',g:'#8a6a2a'}];
+function img(name,s,over={},cls=''){const rows=SPR[name];const c=document.createElement('canvas');c.width=Math.max(...rows.map(r=>r.length));c.height=rows.length;const x=c.getContext('2d');
+  rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='.')return;x.fillStyle=over[ch]||PAL[ch];x.fillRect(i,j,1,1);}));
+  return `<img class="pix ${cls}" src="${c.toDataURL()}" style="width:${c.width*s}px;height:${c.height*s}px">`;}
+const gemTxt=(s=1.3,o={})=>img('gem',s,o,'gemi');
+document.querySelectorAll('[data-img]').forEach(e=>{e.outerHTML=img(e.dataset.img,+e.dataset.s,{},e.dataset.img==='gem'?'gemi':'');});
+
+const UP=[
+ {id:'pick',n:'Piccone',c:'',lv:24,d:'15,1 danno a colpo · <em>+5%</em>',cost:'412',ok:1},
+ {id:'squad',n:'Squadra',c:'blue',lv:12,d:'1,79 colpi/s · 4 nani · <em>+5%</em>',cost:'538',ok:1,best:1},
+ {id:'cart',n:'Carrello',c:'green',lv:9,d:'Bottino ×1,55 · <em>+5%</em>',cost:'1.480'},
+ {id:'lantern',n:'Lanterna',c:'green',lv:6,d:'8,4% gemme per blocco',cost:'2.310'},
+ {id:'drill',n:'Trivella',c:'',lv:2,d:'Danno ×1,10 · <em>+5%</em>',cost:'1.790'},
+ {id:'tnt',n:'Dinamite',c:'',lv:0,d:'Si sblocca a 200 m',cost:'200 m',lock:1},
+];
+document.getElementById('cards').innerHTML=UP.map(u=>`<div class="card paper ${u.lock?'locked':''}">
+  <div class="rib ${u.c}">${u.n}</div>${u.best?'<span class="stamp">Conviene!</span>':''}
+  <div class="slot art">${img(u.id,3.4)}${u.lock?'':`<span class="lv">Lv ${u.lv}</span>`}</div><p>${u.d}</p>
+  <button class="cost ${u.ok?'':'no'}">${u.lock?'🔒 '+u.cost:gemTxt(1.2)+u.cost}</button></div>`).join('');
+document.getElementById('gems').innerHTML=Object.entries(GEMC).map(([n,[m,d]],i)=>`<div class="slot" title="${n}">${img('gem',2.6,{C:m,c:d})}<small>${[41,19,8,4,1,0][i]}</small></div>`).join('');
+document.getElementById('crew').innerHTML=DW.map((p,i)=>`<div class="slot ${i>3?'off':''}">${img('squad',2.6,p)}</div>`).join('');
+</script>
+</body>
+</html>
