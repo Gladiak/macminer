@@ -9,7 +9,7 @@ enum PopoverTab: String, CaseIterable, Identifiable {
         switch self {
         case .shop: "Shop"
         case .contracts: "Contracts"
-        case .stats: "Crew"
+        case .stats: "Village"
         case .options: "Settings"
         }
     }
@@ -22,8 +22,13 @@ struct PopoverView: View {
     var sceneImage: CGImage?
     @State private var tab: PopoverTab
 
-    init(model: AppModel, staticScene: Bool = false, sceneImage: CGImage? = nil, initialTab: PopoverTab = .shop) {
+    /// Only for snapshots: the Village panel to open.
+    var villagePage: VillageView.Page?
+
+    init(model: AppModel, staticScene: Bool = false, sceneImage: CGImage? = nil, initialTab: PopoverTab = .shop,
+         villagePage: VillageView.Page? = nil) {
         self.model = model
+        self.villagePage = villagePage
         self.staticScene = staticScene
         self.sceneImage = sceneImage
         _tab = State(initialValue: initialTab)
@@ -52,7 +57,7 @@ struct PopoverView: View {
                 switch tab {
                 case .shop: ShopView(model: model)
                 case .contracts: ContractsView(model: model)
-                case .stats: StatsView(model: model)
+                case .stats: VillageView(model: model, initialPage: villagePage)
                 case .options: OptionsView(model: model)
                 }
             }
@@ -78,6 +83,9 @@ struct PopoverView: View {
                             Text(t.label)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(tab == t ? Theme.text : Theme.muted)
+                            if t == .stats, model.engine.canRebirth {
+                                Circle().fill(Theme.bronze).frame(width: 7, height: 7)
+                            }
                             if t == .contracts, ready > 0 {
                                 Text("\(ready)").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
                                     .frame(minWidth: 14, minHeight: 14)

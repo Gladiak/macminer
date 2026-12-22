@@ -19,7 +19,7 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 | `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Theme`                     |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects                                            |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font                                       |
-| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves)        |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth)        |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
 | `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `scene-*.png`), made with `--snapshot` |
@@ -48,7 +48,9 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--snapshot out.png`                   | Renders the scene to a PNG and quits                                     |
 | `--popover`                            | …renders the whole popover instead                                       |
 | `--with-scene`                         | …with a real frame of the scene (without it, the background is neutral)  |
-| `--tab shop\|contracts\|stats\|options` | Popover tab to show                                                     |
+| `--tab shop\|contracts\|stats\|options` | Popover tab to show (`stats` is the Village)                             |
+| `--village guildHall\|shards\|records` | Village panel to open                                                    |
+| `--shards N --lifetime-shards N --rebirths N` | Rebirth state of the snapshot                                     |
 | `--depth N --squad N --pickaxe N`      | Starting state of the snapshot                                           |
 | `--gems X --pixels X --purchases N`    | Currencies and purchases of the snapshot                                 |
 | `--quality high\|balanced\|saver`      | Scene graphics quality                                                   |
@@ -87,7 +89,7 @@ Before trying a build that touches saves, copy `save.json` into `backups/`.
 ## Interface
 
 - The popover has **fixed width and height** and **no tab scrolls**. If content doesn't fit, compact it or move it to another tab; don't add a `ScrollView`.
-- Tabs: Shop, Contracts, Crew, Settings. Shop rows share the available height: with 6 upgrades or fewer they are tall and span two lines, with 7–8 they fit on a single line.
+- Tabs: Shop, Contracts, Village, Settings. The Village shows one card per building (Guild Hall, Core Shards, Records; later Tavern and Forge); a card opens its panel with a back arrow. Shop rows share the available height: with 6 upgrades or fewer they are tall and span two lines, with 7–8 they fit on a single line.
 - Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
 - Colors only from `Theme`, which uses the [Catppuccin Mocha](https://catppuccin.com/palette/) palette: Crust/Mantle/Base backgrounds, Surface borders, pastel accents under the dwarven token names (brass = Yellow, bronze = Peach, copper = Maroon, ember = Flamingo, gem = Sky). No hex values in views. **No purple in the UI**: no Mauve or Lavender (the crystals in the scene are another matter).
 - Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.

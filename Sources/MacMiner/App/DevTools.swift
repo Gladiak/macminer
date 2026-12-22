@@ -20,6 +20,9 @@ enum DevSnapshot {
         state.levels[.lantern] = 4
         state.gems = Big(args.firstIndex(of: "--gems").flatMap { Double(args[$0 + 1]) } ?? 1234)
         state.purchases = intArg("--purchases", 0)
+        state.shards = intArg("--shards", 0)
+        state.lifetimeShards = intArg("--lifetime-shards", state.shards)
+        state.rebirths = intArg("--rebirths", 0)
         state.pixels = Big(args.firstIndex(of: "--pixels").flatMap { Double(args[$0 + 1]) } ?? 25_000)
         state.totalPixels = Big(482_000_000)
         state.layerDamage = Balance.hp(depth: state.depth) * 0.8
@@ -38,7 +41,7 @@ enum DevSnapshot {
             default: model.buyMode = .one
             }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
-            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab))
+            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
             let size = view.fittingSize
             view.frame = NSRect(origin: .zero, size: size)
             let win = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)

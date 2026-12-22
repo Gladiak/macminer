@@ -320,7 +320,7 @@ struct SaveTests {
         s.gems = Big(77)
         s.levels[.pickaxe] = 3
         let v3 = try #require(String(data: try SaveCodec.encode(s), encoding: .utf8))
-        let v1 = v3.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 1")
+        let v1 = v3.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 1")
         let file = try SaveCodec.decode(Data(v1.utf8)).get()
         #expect(file.version == SaveFile.currentVersion)
         #expect(file.state.totalPixels.isApproximately(Big(300_000)))
@@ -341,7 +341,7 @@ struct SaveTests {
         for key in ["\"pixels\"", "\"contracts\"", "\"contractSerial\"", "\"contractsDone\""] {
             #expect(!json.contains(key), "\(key) with its initial value must not be written")
         }
-        let old = json.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 2")
+        let old = json.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 2")
         let file = try SaveCodec.decode(Data(old.utf8)).get()
         #expect(file.state.level(.pickaxe) == 4)
         #expect(file.state.maxDepth == 30)
@@ -352,7 +352,7 @@ struct SaveTests {
         var s = GameState(seed: 6)
         s.depth = 900; s.maxDepth = 900
         let v3 = try #require(String(data: try SaveCodec.encode(s), encoding: .utf8))
-        let v2 = v3.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 2")
+        let v2 = v3.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 2")
         let st = try SaveCodec.decode(Data(v2.utf8)).get().state
         #expect(st.depth < 900)
         #expect(st.maxDepth == 900, "the record is kept")
@@ -367,7 +367,7 @@ struct SaveTests {
         #expect(throws: SaveError.tampered) { try SaveCodec.decode(Data(json.utf8)).get() }
         #expect(throws: SaveError.notJSON) { try SaveCodec.decode(Data("hello".utf8)).get() }
         #expect(throws: SaveError.notMacMiner) { try SaveCodec.decode(Data("{\"app\":\"Other\"}".utf8)).get() }
-        let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : 3", with: "\"version\" : 9")
+        let future = String(data: good, encoding: .utf8)!.replacingOccurrences(of: "\"version\" : 4", with: "\"version\" : 9")
         #expect(throws: SaveError.newerVersion(9)) { try SaveCodec.decode(Data(future.utf8)).get() }
     }
 
@@ -381,5 +381,115 @@ struct SaveTests {
         let url = try store.backup(s, reason: "test")
         #expect(FileManager.default.fileExists(atPath: url.path))
         try? FileManager.default.removeItem(at: dir)
+    }
+}
+
+@Suite("Rebirth")
+@MainActor
+struct RebirthTests {
+    @Test func shardsFollowTheFormula() {
+        #expect(Rebirth.shards(forDepth: 499) == 0)
+        #expect(Rebirth.shards(forDepth: 500) == 22)
+        #expect(Rebirth.shards(forDepth: 615) == 35)
+        #expect(Rebirth.shards(forDepth: 750) == 53)
+        #expect(Rebirth.shards(forDepth: 1000) == 93)
+        for n in [1, 22, 23, 40, 93, 200] {
+            let d = Rebirth.depth(forShards: n)
+            #expect(Rebirth.shards(forDepth: d) >= n)
+            #expect(d == Rebirth.minDepth || Rebirth.shards(forDepth: d - 1) < n, "smallest depth for \(n) shards")
+        }
+    }
+
+    @Test func rebirthResetsTheRunAndKeepsProgress() {
+        var s = GameState(seed: 5)
+        s.depth = 540; s.maxDepth = 560
+        s.pixels = Big(1e9); s.gems = Big(500)
+        s.levels = [.pickaxe: 40, .squad: 30, .lantern: 9]
+        s.gemsFound[.emerald] = 12
+        s.layersBroken = 9000
+        let e = GameEngine(state: s)
+        #expect(e.canRebirth)
+        let earned = e.rebirth()
+        #expect(earned == Rebirth.shards(forDepth: 560))
+        #expect(e.state.shards == earned && e.state.lifetimeShards == earned && e.state.rebirths == 1)
+        #expect(e.state.depth == 0 && e.state.maxDepth == 0 && e.state.bestDepth == 560)
+        #expect(e.state.pixels.isZero && e.state.gems.isZero && e.state.levels.isEmpty)
+        #expect(e.state.gemsFound[.emerald] == 12 && e.state.layersBroken == 9000, "statistics and collection stay")
+        #expect(e.state.contracts.count == 3)
+        #expect(e.rebirth() == 0, "a fresh run cannot rebirth")
+    }
+
+    @Test func passiveBonusRaisesIncome() {
+        var s = GameState(seed: 5)
+        s.levels = [.pickaxe: 10, .squad: 5]
+        let plain = GameEngine(state: s).pixelsPerSecond
+        s.lifetimeShards = 20
+        let boosted = GameEngine(state: s).pixelsPerSecond
+        #expect(abs((boosted / plain).doubleValue - 2) < 1e-9, "+5% per lifetime shard")
+    }
+
+    @Test func shardNodesApply() {
+        var s = GameState(seed: 5)
+        s.shards = 200
+        s.levels = [.pickaxe: 10, .squad: 5]
+        s.bestDepth = 600
+        let e = GameEngine(state: s)
+        let dmg = e.damagePerSwing, price = e.cost(.pickaxe), cap = e.offlineCap
+        #expect(e.buy(.ancestralPick) && e.buy(.guildDiscount) && e.buy(.longShifts) && e.buy(.fourthContract))
+        #expect(!e.buy(.fourthContract), "maxed")
+        #expect(abs((e.damagePerSwing / dmg).doubleValue - 1.25) < 1e-9)
+        #expect(e.cost(.pickaxe) < price)
+        #expect(e.offlineCap == cap + 7200)
+        #expect(e.state.contracts.count == 4)
+        #expect(e.state.shards == 200 - 1 - 2 - 2 - 15)
+
+        e.buy(.headStart); e.buy(.deepLift)
+        var r = e.state
+        r.maxDepth = 520; r.depth = 520
+        e.replaceState(r)
+        e.rebirth()
+        #expect(e.state.level(.pickaxe) == 5 && e.state.level(.cart) == 5)
+        #expect(e.state.depth == 25)
+    }
+
+    @Test func rebirthStateSurvivesSaving() throws {
+        var s = GameState(seed: 8)
+        s.shards = 7; s.lifetimeShards = 30; s.rebirths = 2; s.bestDepth = 640
+        s.shardTree = [.ancestralPick: 3, .fourthContract: 1]
+        let st = try SaveCodec.decode(SaveCodec.encode(s)).get().state
+        #expect(st.shards == 7 && st.lifetimeShards == 30 && st.rebirths == 2 && st.bestDepth == 640)
+        #expect(st.shardTree == s.shardTree)
+    }
+
+    /// Greedy player who also rebirths and spends shards: the Rebirth loop must speed up later runs.
+    @Test func rebirthPacing() {
+        let e = GameEngine(state: GameState(seed: 11))
+        var t = 0.0, lastBuy = 0.0
+        var rebirthTimes: [Double] = []
+        var reach500: [Double] = []
+        var runStart = 0.0
+        while t < 14 * 86400 {
+            let dt = t - runStart < 1800 ? 1.0 : (t - runStart < 7200 ? 5 : 30)
+            e.tick(dt)
+            t += dt
+            for c in e.state.contracts where c.isComplete(e.state) { e.claimContract(c.id) }
+            for cur in [Currency.pixels, .gems] {
+                while let id = e.bestBuy(in: cur), e.canAfford(id) { e.buy(id); lastBuy = t }
+            }
+            if reach500.count == rebirthTimes.count, e.state.maxDepth >= Rebirth.minDepth { reach500.append(t - runStart) }
+            if e.canRebirth, e.shardsOnOffer >= max(1, 2 * e.state.lifetimeShards) || t - lastBuy > 7200 {
+                e.rebirth()
+                rebirthTimes.append(t)
+                runStart = t; lastBuy = t
+                while let node = ShardNode.allCases.filter({ e.canBuy($0) }).min(by: {
+                    $0.cost(level: e.shardLevel($0)) < $1.cost(level: e.shardLevel($1))
+                }) { e.buy(node) }
+            }
+        }
+        print("REBIRTH reached 500 m after: \(reach500.map { NumberFormat.duration($0) }.joined(separator: ", "))")
+        print("REBIRTH at: \(rebirthTimes.map { NumberFormat.duration($0) }.joined(separator: ", ")) · lifetime shards \(e.state.lifetimeShards) · best \(e.state.deepestEver) m · tree \(e.state.shardTree.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue)=\($0.value)" }.joined(separator: " "))")
+        #expect(rebirthTimes.count >= 2, "at least two Rebirths in two weeks")
+        #expect((12 * 3600...3 * 86400).contains(reach500[0]), "first run reaches 500 m in about a day")
+        if reach500.count > 1 { #expect(reach500[1] <= reach500[0] / 2, "the second run is much faster") }
     }
 }

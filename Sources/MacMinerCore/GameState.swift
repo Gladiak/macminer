@@ -27,6 +27,13 @@ public struct GameState: Codable, Sendable, Equatable {
     public var contracts: [Contract] = []
     public var contractSerial: Int = 0
     public var contractsDone: Int = 0
+    /// Rebirth (v4): shards to spend, shards ever earned, shard tree levels, rebirths done,
+    /// best max depth of the previous runs.
+    public var shards: Int = 0
+    public var lifetimeShards: Int = 0
+    public var shardTree: [ShardNode: Int] = [:]
+    public var rebirths: Int = 0
+    public var bestDepth: Int = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -37,6 +44,11 @@ public struct GameState: Codable, Sendable, Equatable {
     }
 
     public func level(_ id: UpgradeID) -> Int { levels[id, default: 0] }
+
+    public func shardLevel(_ node: ShardNode) -> Int { shardTree[node, default: 0] }
+
+    /// Deepest point ever reached, across runs.
+    public var deepestEver: Int { max(bestDepth, maxDepth) }
 
     /// Balance in the given currency.
     public func balance(_ c: Currency) -> Big { c == .pixels ? pixels : gems }
@@ -49,6 +61,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case seed, depth, maxDepth, layerDamage, pixels, totalPixels, gems, totalGems, levels, purchases
         case layersBroken, manualHits, playTime, gemsFound, dynamiteTimer, veinRemaining, nextVeinIn
         case contracts, contractSerial, contractsDone
+        case shards, lifetimeShards, shardTree, rebirths, bestDepth
         case createdAt, lastSaved
     }
 
@@ -78,6 +91,12 @@ public struct GameState: Codable, Sendable, Equatable {
         contracts = try c.decodeIfPresent([Contract].self, forKey: .contracts) ?? []
         contractSerial = try c.decodeIfPresent(Int.self, forKey: .contractSerial) ?? 0
         contractsDone = try c.decodeIfPresent(Int.self, forKey: .contractsDone) ?? 0
+        shards = try c.decodeIfPresent(Int.self, forKey: .shards) ?? 0
+        lifetimeShards = try c.decodeIfPresent(Int.self, forKey: .lifetimeShards) ?? 0
+        let rawTree = try c.decodeIfPresent([String: Int].self, forKey: .shardTree) ?? [:]
+        shardTree = Dictionary(uniqueKeysWithValues: rawTree.compactMap { k, v in ShardNode(rawValue: k).map { ($0, v) } })
+        rebirths = try c.decodeIfPresent(Int.self, forKey: .rebirths) ?? 0
+        bestDepth = try c.decodeIfPresent(Int.self, forKey: .bestDepth) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -106,6 +125,13 @@ public struct GameState: Codable, Sendable, Equatable {
         if !contracts.isEmpty { try c.encode(contracts, forKey: .contracts) }
         if contractSerial != 0 { try c.encode(contractSerial, forKey: .contractSerial) }
         if contractsDone != 0 { try c.encode(contractsDone, forKey: .contractsDone) }
+        if shards != 0 { try c.encode(shards, forKey: .shards) }
+        if lifetimeShards != 0 { try c.encode(lifetimeShards, forKey: .lifetimeShards) }
+        if !shardTree.isEmpty {
+            try c.encode(Dictionary(uniqueKeysWithValues: shardTree.map { ($0.key.rawValue, $0.value) }), forKey: .shardTree)
+        }
+        if rebirths != 0 { try c.encode(rebirths, forKey: .rebirths) }
+        if bestDepth != 0 { try c.encode(bestDepth, forKey: .bestDepth) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

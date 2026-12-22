@@ -79,10 +79,10 @@ Gem types (draft): the value is how many gems a find is worth.
 
 ### v1.1–v1.3: Village (design in §5b)
 
-- [ ] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree
+- [x] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree (done 2026-12-22)
 - [ ] **v1.2 Tavern:** dwarf levels and abilities, three hires (Smith, Lamplighter, Scout), Round of ale
 - [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
-- [ ] Crew tab becomes **Village** (Tavern, Forge, Guild Hall cards; stats inside the Guild Hall)
+- [x] Crew tab becomes **Village**: Guild Hall, Core Shards and Records cards for now; Tavern and Forge join in v1.2 and v1.3
 
 ### Later
 
@@ -151,9 +151,11 @@ Chosen on 2026-12-22 from the feature analysis, in this order: Rebirth → Taver
 4. Dwarves are cosmetic: only their number matters.
 5. A session has one decision only: which upgrade to buy.
 
-**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows three cards: **Tavern**, **Forge** and **Guild Hall** (the Rebirth). Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. The stats move into the Guild Hall panel. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
+**Where they live in the popover.** The **Crew** tab becomes **Village**. It shows one card per building: in v1.1 **Guild Hall** (the Rebirth), **Core Shards** (the tree) and **Records** (stats, crew and gem collection); **Tavern** and **Forge** are added with their versions. Clicking a card replaces the tab content with its panel, with a back arrow; nothing scrolls. Optional later: a small camp on the surface, at the top of the scene, that grows with the buildings.
 
 ### Rebirth ("Guild Hall")
+
+**Status: implemented in v1.1** (`Rebirth.swift`, `GameEngine` › Rebirth, `UI/Village.swift`).
 
 The run ends by choice: the Guild opens a new shaft, and the crew starts again from the surface, stronger.
 
@@ -185,6 +187,17 @@ The run ends by choice: the Guild opens a new shaft, and the crew starts again f
 - **What resets:** depth, pixels, gems, upgrade levels, Tavern levels, active contracts, gem vein.
 - **What stays:** shards and shard tree, max depth ever reached, gems found by type (the collection), Forge sockets and inlays, hired dwarves, settings, statistics.
 - **Pacing targets:** first Rebirth after about a day (500 m); the second run reaches 500 m in about a third of the time (~8 h), and each further run a little faster; before the first Rebirth, with Tavern and Forge, the wait between purchases (of any kind) after one day stays under 10 min.
+- **Simulated (test `rebirthPacing`, two weeks).** The greedy player rebirths when the shards on offer are at least double the lifetime shards, or after 2 h without purchases, and spends shards on the cheapest node:
+
+  | Run | Reaches 500 m after | Rebirth at (total time) |
+  | --- | ------------------- | ----------------------- |
+  | 1   | 1 d 5 h             | 1 d 5 h                 |
+  | 2   | 4 h 23 min          | 3 d 17 h                |
+  | 3   | 1 h 25 min          | 5 d 11 h                |
+  | 4   | 41 min              | 7 d 15 h                |
+  | 5–7 | 27 → 8 min          | every ~2 days           |
+
+  After two weeks: 6 Rebirths, 242 lifetime shards (+1,210%), deepest point 729 m. Later runs race through the first 500 m and then slow down on the harder layers: the Rebirth is the main progression and each run goes a little deeper. The test checks: at least two Rebirths in two weeks, the first run reaching 500 m within 12 h–3 days, and the second run at least twice as fast.
 - **Confirmation:** a native `NSAlert` with what is lost and what is gained, and an automatic backup of the save before the reset.
 
 ### Tavern
@@ -370,6 +383,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Village answers: "Rebirth" + "Core Shards" from 500 m; Tavern levels reset; Round of ale kept; Village replaces Crew; new dwarves as proposed; Forge swap refunds half | ✅ user answer |
 | 2026-12-22 | UI palette switched to Catppuccin Mocha (pastel), scene unchanged (variant B of the preview) | ✅ user request |
 | 2026-12-22 | Adopt the approved RPG pixel art for all four dwarves, portraits, blocks and five biomes. Keep miners about one tile tall so the crew and upcoming gems stay visible. Animate full-body strikes independently of damage to preserve pacing. Group rapid reward popups on the side wall to keep the crew visible. | ✅ user request |
+| 2026-12-22 | v1.1 Rebirth implemented: Village tab with Guild Hall, Core Shards and Records; save v4 | ✅ user request |
 
 ## 11. Notes
 

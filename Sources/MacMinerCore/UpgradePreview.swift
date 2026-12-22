@@ -27,7 +27,7 @@ extension GameEngine {
         func x(_ b: Big) -> String { NumberFormat.multiplier(b) }
         func pct(_ a: Big, _ b: Big) -> Double { a.isZero ? 0 : (b / a).doubleValue - 1 }
         let hp = currentHP
-        let drill = Effects.drillMultiplier(level(.drill))
+        let drill = Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier
 
         switch id {
         case .pickaxe:
@@ -55,7 +55,8 @@ extension GameEngine {
                                   note: "Pixels/s: \(NumberFormat.rate(pa)) → \(NumberFormat.rate(pb))",
                                   gain: pct(a, b), gainUnit: "pixels/s", milestoneLevel: ms, milestoneText: "×2")
         case .lantern:
-            let a = Balance.gemChance(lanternLevel: l), b = Balance.gemChance(lanternLevel: n)
+            let lamps = 0.01 * Double(shardLevel(.luckyLamps))
+            let a = Balance.gemChance(lanternLevel: l) + lamps, b = Balance.gemChance(lanternLevel: n) + lamps
             let every = { (c: Double) in Int((1 / c).rounded()) }
             return UpgradePreview(stat: "Gems per block", before: NumberFormat.percent(a), after: NumberFormat.percent(b),
                                   note: "One gem every ~\(every(a)) blocks → ~\(every(b))",
@@ -78,7 +79,8 @@ extension GameEngine {
                                   note: "Plus more rare gems deeper down",
                                   gain: pct(a, b), gainUnit: "gems/s", milestoneLevel: ms, milestoneText: "×2")
         case .elevator:
-            let a = Balance.offlineCap(elevatorLevel: l) / 3600, b = Balance.offlineCap(elevatorLevel: n) / 3600
+            let extra = 2 * Double(shardLevel(.longShifts))
+            let a = Balance.offlineCap(elevatorLevel: l) / 3600 + extra, b = Balance.offlineCap(elevatorLevel: n) / 3600 + extra
             return UpgradePreview(stat: "Digging while away", before: "\(Int(a)) h", after: "\(Int(b)) h",
                                   note: "The crew keeps digging even with your Mac off", gain: nil, gainUnit: nil,
                                   milestoneLevel: n, milestoneText: "+\(Int(Balance.offlineHoursPerElevator)) h")

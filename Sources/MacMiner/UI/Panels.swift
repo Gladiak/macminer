@@ -267,68 +267,6 @@ struct ContractRow: View {
     }
 }
 
-// MARK: - Stats
-
-struct StatsView: View {
-    let model: AppModel
-
-    var body: some View {
-        let s = model.engine.state
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
-                    row("Total pixels", NumberFormat.short(s.totalPixels))
-                    row("Gems found overall", NumberFormat.short(s.totalGems))
-                    row("Layers dug", "\(s.layersBroken)")
-                    row("Max depth", "\(s.maxDepth) m")
-                    row("Manual hits", "\(s.manualHits)")
-                    row("Play time", NumberFormat.duration(s.playTime))
-                    row("Gems per second (est.)", NumberFormat.rate(model.engine.expectedGemsPerSecond))
-                }
-                .font(.system(size: 11))
-
-                Text("The crew").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.gold)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
-                    ForEach(Dwarf.crew) { d in
-                        let on = model.engine.level(.squad) >= d.joinsAtSquadLevel
-                        HStack(spacing: 6) {
-                            PixelIcon(image: Sprites.dwarfFaces[d.id], scale: 1)
-                                .saturation(on ? 1 : 0).opacity(on ? 1 : 0.4)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(d.name).font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                                Text(on ? d.role : "Crew Lv \(d.joinsAtSquadLevel)")
-                                    .font(.system(size: 9)).foregroundStyle(Theme.muted)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                    }
-                }
-
-                Text("Gems").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.gold)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
-                    ForEach(GemType.allCases) { g in
-                        HStack(spacing: 4) {
-                            PixelIcon(image: Sprites.gemIcon(g), scale: 1.5)
-                            Text(g.name).font(.system(size: 10)).foregroundStyle(Theme.muted)
-                            Spacer(minLength: 0)
-                            Text("\(s.gemsFound[g] ?? 0)").font(.system(size: 10, weight: .bold).monospacedDigit())
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func row(_ k: String, _ v: String) -> some View {
-        GridRow {
-            Text(k).foregroundStyle(Theme.muted)
-            Text(v).fontWeight(.bold).monospacedDigit().gridColumnAlignment(.trailing)
-        }
-    }
-}
-
 // MARK: - Settings
 
 struct OptionsView: View {

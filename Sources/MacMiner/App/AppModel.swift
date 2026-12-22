@@ -180,6 +180,10 @@ final class AppModel {
             showToast(.info, "\(d.name) joins the crew!")
         case let .contractCompleted(c):
             showToast(.contract, "Contract complete: \(c.title)")
+        case .rebirthAvailable:
+            showToast(.info, "Rebirth available in the Village!")
+        case let .reborn(shards):
+            showToast(.info, "A new shaft! +\(shards) Core Shards")
         default:
             break
         }
@@ -316,6 +320,39 @@ final class AppModel {
         offlineReport = nil
         scene?.snapCamera()
         save()
+    }
+
+    /// Rebirth: confirmation, backup, then the new run.
+    func rebirth() {
+        guard engine.canRebirth else { return }
+        let shards = engine.shardsOnOffer
+        onRequestClosePopover?()
+        NSApp.activate()
+        let a = NSAlert()
+        a.messageText = "Rebirth for \(shards) Core Shards?"
+        a.informativeText = """
+            The crew opens a new shaft and starts again from \(engine.rebirthStartDepth) m. \
+            Depth, pixels, gems, upgrades and contracts reset. \
+            You keep the shards (+\(Int(Rebirth.passivePerShard * 100) * shards)% pixels and gems for good), \
+            the shard tree, the gem collection and the records. A backup is saved first.
+            """
+        a.addButton(withTitle: "Rebirth")
+        a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try store.backup(engine.state, reason: "before-rebirth")
+        } catch {
+            alert("Backup failed", "Rebirth canceled: \(error.localizedDescription)")
+            return
+        }
+        engine.rebirth()
+        scene?.snapCamera()
+        save()
+        onBarChange?()
+    }
+
+    func buyShard(_ node: ShardNode) {
+        if engine.buy(node) { save(); onBarChange?() }
     }
 
     func revealBackups() {

@@ -15,6 +15,10 @@ public enum GameEvent: Sendable {
     case dwarfJoined(Dwarf)
     case contractCompleted(Contract)
     case contractClaimed(Contract, pixels: Big, gems: Big)
+    case reborn(shards: Int)
+    /// The run just reached the Rebirth depth.
+    case rebirthAvailable
+    case shardNodeBought(ShardNode)
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -59,14 +63,31 @@ public final class GameEngine {
 
     public func level(_ id: UpgradeID) -> Int { state.level(id) }
 
-    public var damagePerSwing: Big { Effects.damagePerSwing(pickaxe: level(.pickaxe)) * Effects.drillMultiplier(level(.drill)) }
+    public func shardLevel(_ node: ShardNode) -> Int { state.shardLevel(node) }
+
+    /// Rebirth passive bonus to pixels and gems: +5% per shard ever earned.
+    public var shardBonus: Big { Big(1 + Rebirth.passivePerShard * Double(state.lifetimeShards)) }
+    /// Ancestral Pick: +25% damage per level.
+    public var shardDamageMultiplier: Big { Big(1 + 0.25 * Double(shardLevel(.ancestralPick))) }
+    /// Guild Discount: −5% upgrade costs per level.
+    public var costFactor: Double { 1 - 0.05 * Double(shardLevel(.guildDiscount)) }
+    /// Lantern chance plus Lucky Lamps, before the gem vein.
+    public var baseGemChance: Double {
+        Balance.gemChance(lanternLevel: level(.lantern)) + 0.01 * Double(shardLevel(.luckyLamps))
+    }
+    /// Pixels a broken layer at `depth` gives.
+    func pixelsPerLayer(depth: Int) -> Big { Balance.hp(depth: depth) * Effects.cartMultiplier(level(.cart)) * shardBonus }
+
+    public var damagePerSwing: Big {
+        Effects.damagePerSwing(pickaxe: level(.pickaxe)) * Effects.drillMultiplier(level(.drill)) * shardDamageMultiplier
+    }
     public var swingsPerSecond: Big { Effects.swingsPerSecond(squad: level(.squad)) }
     /// DPS without dynamite.
     public var baseDPS: Big { damagePerSwing * swingsPerSecond }
     /// Average DPS, dynamite included.
     public var dps: Big { baseDPS * Effects.dynamiteMultiplier(level(.dynamite)) }
     /// Pixels per second: (DPS / HP) layers/s × (HP × minecart) pixels per layer.
-    public var pixelsPerSecond: Big { dps * Effects.cartMultiplier(level(.cart)) }
+    public var pixelsPerSecond: Big { dps * Effects.cartMultiplier(level(.cart)) * shardBonus }
 
     /// Layers broken per second at the current depth.
     public var layersPerSecond: Double { (dps / currentHP).doubleValue }
@@ -74,7 +95,7 @@ public final class GameEngine {
     public var isVeinActive: Bool { state.veinRemaining > 0 }
 
     public var gemChance: Double {
-        min(0.9, Balance.gemChance(lanternLevel: level(.lantern)) * (isVeinActive ? Balance.veinChanceMultiplier : 1))
+        min(0.9, baseGemChance * (isVeinActive ? Balance.veinChanceMultiplier : 1))
     }
 
     /// Expected gem finds per second.
@@ -89,7 +110,7 @@ public final class GameEngine {
 
     func averageGemValue(depth: Int, geologist: Int) -> Big {
         Big(GemType.averageValue(depth: depth, geologist: geologist) * Balance.gemDepthFactor(depth))
-            * Effects.geologistMultiplier(geologist)
+            * Effects.geologistMultiplier(geologist) * shardBonus
     }
 
     public var currentHP: Big { Balance.hp(depth: state.depth) }
@@ -114,7 +135,7 @@ public final class GameEngine {
 
     /// Value of a find: always a whole number of gems (at least 1).
     public func gemValue(_ type: GemType, depth: Int) -> Big {
-        let v = Big(type.value * Balance.gemDepthFactor(depth)) * Effects.geologistMultiplier(level(.geologist))
+        let v = Big(type.value * Balance.gemDepthFactor(depth)) * Effects.geologistMultiplier(level(.geologist)) * shardBonus
         return Big.max(.one, (v - Big(0.5)).ceiled)
     }
 
@@ -182,7 +203,7 @@ public final class GameEngine {
 
     private func breakLayer() {
         let d = state.depth
-        let pixels = Balance.hp(depth: d) * Effects.cartMultiplier(level(.cart))
+        let pixels = pixelsPerLayer(depth: d)
         var finds: [GemFind] = []
         for c in 0..<Balance.blocksPerLayer {
             if let g = gem(atDepth: d, column: c) {
@@ -208,8 +229,8 @@ public final class GameEngine {
         let n = Balance.layersBreakable(damage: damage, from: d)
         guard n > 0 else { return (0, .zero, .zero) }
         let hpSum = Balance.hpSum(from: d, count: n)
-        let pixels = hpSum * Effects.cartMultiplier(level(.cart))
-        let finds = Double(n * Balance.blocksPerLayer) * Balance.gemChance(lanternLevel: level(.lantern))
+        let pixels = hpSum * Effects.cartMultiplier(level(.cart)) * shardBonus
+        let finds = Double(n * Balance.blocksPerLayer) * baseGemChance
         let gems = (Big(finds) * averageGemValue(depth: d + n / 2, geologist: level(.geologist))).ceiled
         state.layerDamage = damage - hpSum
         state.pixels += pixels
@@ -225,8 +246,10 @@ public final class GameEngine {
 
     private func advanceDepth(by n: Int) {
         let old = state.depth
+        let oldMax = state.maxDepth
         state.depth += n
         state.maxDepth = max(state.maxDepth, state.depth)
+        if oldMax < Rebirth.minDepth, state.maxDepth >= Rebirth.minDepth { emit(.rebirthAvailable) }
         for spec in UpgradeSpec.all where spec.unlockDepth > old && spec.unlockDepth <= state.depth {
             emit(.unlocked(spec.id))
         }
@@ -241,7 +264,8 @@ public final class GameEngine {
     }
 
     public func cost(_ id: UpgradeID, count: Int = 1) -> Big {
-        UpgradeSpec.spec(id).cost(level: level(id), count: count)
+        let base = UpgradeSpec.spec(id).cost(level: level(id), count: count)
+        return costFactor < 1 ? (base * Big(costFactor)).ceiled : base
     }
 
     public func canAfford(_ id: UpgradeID, count: Int = 1) -> Bool {
@@ -250,7 +274,9 @@ public final class GameEngine {
 
     public func maxAffordable(_ id: UpgradeID) -> Int {
         let spec = UpgradeSpec.spec(id)
-        return spec.maxAffordable(level: level(id), budget: state.balance(spec.currency))
+        var n = spec.maxAffordable(level: level(id), budget: state.balance(spec.currency) / Big(costFactor))
+        while n > 0, cost(id, count: n) > state.balance(spec.currency) { n -= 1 }
+        return n
     }
 
     @discardableResult
@@ -284,7 +310,7 @@ public final class GameEngine {
         let elapsed = now.timeIntervalSince(state.lastSaved)
         state.lastSaved = now
         guard elapsed > 1 else { return nil }
-        let cap = Balance.offlineCap(elevatorLevel: level(.elevator))
+        let cap = offlineCap
         let credited = min(elapsed, cap)
         let gemsBefore = state.gems
         let pixelsBefore = state.totalPixels
@@ -293,6 +319,11 @@ public final class GameEngine {
         state.nextVeinIn = max(0, state.nextVeinIn - credited)
         return OfflineReport(elapsed: elapsed, credited: credited, capped: elapsed > cap,
                              pixels: state.totalPixels - pixelsBefore, gems: state.gems - gemsBefore, layers: r.layers)
+    }
+
+    /// Offline cap: Elevator plus Long Shifts.
+    public var offlineCap: Double {
+        Balance.offlineCap(elevatorLevel: level(.elevator)) + 2 * 3600 * Double(shardLevel(.longShifts))
     }
 
     public func markSaved(_ now: Date = Date()) { state.lastSaved = now }
@@ -307,10 +338,10 @@ public final class GameEngine {
 
     /// Tops up the list of active contracts.
     func refillContracts() {
-        while state.contracts.count < Balance.activeContracts {
+        while state.contracts.count < activeContracts {
             state.contractSerial += 1
             let c = Contract.make(serial: state.contractSerial, excluding: Set(state.contracts.map(\.kind)),
-                                  state: state, dps: dps, gemChance: Balance.gemChance(lanternLevel: level(.lantern)))
+                                  state: state, dps: dps, gemChance: baseGemChance)
             state.contracts.append(c)
         }
     }
@@ -327,8 +358,8 @@ public final class GameEngine {
     public func claimContract(_ id: Int) -> Bool {
         guard let i = state.contracts.firstIndex(where: { $0.id == id }), state.contracts[i].isComplete(state) else { return false }
         let c = state.contracts.remove(at: i)
-        let pixels = (pixelsPerSecond * c.rewardPixelSeconds).ceiled
-        let gems = Big(Double(c.rewardGems))
+        let pixels = pixelReward(c)
+        let gems = Big(Double(gemReward(c)))
         state.pixels += pixels
         state.totalPixels += pixels
         state.gems += gems
@@ -341,5 +372,75 @@ public final class GameEngine {
     }
 
     /// Pixel reward the contract would give right now.
-    public func pixelReward(_ c: Contract) -> Big { (pixelsPerSecond * c.rewardPixelSeconds).ceiled }
+    public func pixelReward(_ c: Contract) -> Big { (pixelsPerSecond * c.rewardPixelSeconds * Big(contractRewardFactor)).ceiled }
+
+    /// Gem reward the contract gives (Contract Ledger included).
+    public func gemReward(_ c: Contract) -> Int { Int((Double(c.rewardGems) * contractRewardFactor).rounded()) }
+
+    /// Contract Ledger: +25% rewards per level.
+    public var contractRewardFactor: Double { 1 + 0.25 * Double(shardLevel(.contractLedger)) }
+
+    /// Active contracts: 3, or 4 with the Fourth Contract node.
+    public var activeContracts: Int { Balance.activeContracts + shardLevel(.fourthContract) }
+
+    // MARK: Rebirth
+
+    /// Shards a Rebirth would give right now.
+    public var shardsOnOffer: Int { Rebirth.shards(forDepth: state.maxDepth) }
+
+    public var canRebirth: Bool { state.maxDepth >= Rebirth.minDepth }
+
+    /// Meters still needed for one more shard (or to unlock the Rebirth).
+    public var metersToNextShard: Int {
+        Rebirth.depth(forShards: max(1, shardsOnOffer + 1)) - state.maxDepth
+    }
+
+    /// Depth a new run starts at (Deep Lift, at most half the deepest point ever reached).
+    public var rebirthStartDepth: Int {
+        min(25 * shardLevel(.deepLift), state.deepestEver / 2)
+    }
+
+    /// Ends the run: shards are credited, the run resets, permanent progress stays. Returns the shards earned.
+    @discardableResult
+    public func rebirth() -> Int {
+        guard canRebirth else { return 0 }
+        let earned = shardsOnOffer
+        var s = state
+        s.shards += earned
+        s.lifetimeShards += earned
+        s.rebirths += 1
+        s.bestDepth = s.deepestEver
+        s.depth = rebirthStartDepth
+        s.maxDepth = s.depth
+        s.layerDamage = .zero
+        s.pixels = .zero
+        s.gems = .zero
+        let head = 5 * s.shardLevel(.headStart)
+        s.levels = head > 0 ? [.pickaxe: head, .squad: head, .cart: head] : [:]
+        s.contracts = []
+        s.dynamiteTimer = 0
+        s.veinRemaining = 0
+        s.nextVeinIn = 600
+        state = s
+        refillContracts()
+        emit(.reborn(shards: earned))
+        return earned
+    }
+
+    public func canBuy(_ node: ShardNode) -> Bool {
+        let l = shardLevel(node)
+        return !node.isMaxed(level: l) && state.shards >= node.cost(level: l)
+    }
+
+    /// Buys one level of a shard tree node.
+    @discardableResult
+    public func buy(_ node: ShardNode) -> Bool {
+        guard canBuy(node) else { return false }
+        let l = shardLevel(node)
+        state.shards -= node.cost(level: l)
+        state.shardTree[node] = l + 1
+        if node == .fourthContract { refillContracts() }
+        emit(.shardNodeBought(node))
+        return true
+    }
 }
