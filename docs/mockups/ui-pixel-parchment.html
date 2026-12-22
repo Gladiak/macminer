@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MacMiner — pergamena in pixel art</title>
+<style>
+:root{--slate:#37393c;--ink:#2a2018;--paper:#e7d4ac;--text:#2e251c}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#2c2d30;color:#e8e2d6;font:13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+header{max-width:1240px;margin:0 auto;padding:26px 24px 6px}
+header h1{margin:0 0 6px} header p{margin:0;color:#b9b2a4;max-width:880px}
+.wrap{display:flex;gap:26px;justify-content:center;flex-wrap:wrap;padding:18px 16px 40px;align-items:flex-start}
+.col{width:368px}
+.col>h2{margin:0 0 8px}
+ul.notes{margin:12px 0 0;padding-left:18px;color:#b9b2a4;font-size:12px} ul.notes li{margin:3px 0} ul.notes b{color:#efe6d2}
+img,canvas{image-rendering:pixelated;display:block}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+.inl{display:inline-flex;align-items:center;gap:4px}
+/* i pannelli 9-slice vengono iniettati dallo script */
+.pop{position:relative;width:368px;padding:8px;background:var(--slate);border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07)}
+.panel,.rib,.btn,.slot,.tip,.tab,.chip,.bar{image-rendering:pixelated;border-style:solid}
+.panel{filter:drop-shadow(0 2px 0 rgba(0,0,0,.45))}
+.top{display:flex;gap:6px;margin-bottom:8px}
+.chip{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:1px 0 2px}
+.chip.gear{flex:0 0 40px;justify-content:center}
+.frame{padding:2px;margin-bottom:8px}
+.scene{position:relative;height:208px;background:url(assets/scene.png) center/368px 244px;image-rendering:pixelated}
+.scene .tipb{position:absolute;left:6px;top:6px}
+.hpwrap{margin:6px 0 0}
+.bar{position:relative;height:20px}
+.bar .fill{position:absolute;left:0;top:0;bottom:0}
+.bar .lbl{position:absolute;inset:0;display:grid;place-items:center}
+.tabs{display:flex;gap:4px;padding:0 6px;position:relative;z-index:1;margin-bottom:-4px}
+.tab{flex:1;display:grid;place-items:center;padding:2px 0 6px}
+.sheet{padding:4px 2px 2px}
+.sheetHead{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 8px}
+.seg{display:flex;gap:2px}
+.row{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:0 2px}
+.row .slot{width:44px;height:44px;flex:none;display:grid;place-items:center;position:relative}
+.row .nm{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0;overflow:hidden}
+.lvb{position:absolute;right:-6px;bottom:-6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 4px 2px;min-height:30px}
+.btn:active{transform:translateY(2px)}
+.btn.buy{min-width:84px}
+.row.best .slot::after{content:"";position:absolute;inset:-4px;border:2px dashed #b2473a;pointer-events:none}
+.hero{display:flex;gap:10px;margin-bottom:8px;padding:2px}
+.stats{display:grid;grid-template-columns:auto auto;gap:6px 14px;margin-top:6px}
+.log{display:flex;flex-direction:column;gap:6px;padding:4px 2px 2px}
+.ribwrap{margin:-2px -2px 8px}
+.rib{display:grid;place-items:center;padding:1px 0 3px}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.grid6 .slot{aspect-ratio:1;display:grid;place-items:center;position:relative}
+.grid6 .cnt{position:absolute;right:1px;bottom:1px}
+.crew{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.crew .slot{aspect-ratio:1.2;display:grid;place-items:center}
+.dialog{width:300px;margin:0 auto;padding:0 2px 10px}
+.dialog .body{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:8px}
+.menubar{display:flex;align-items:center;gap:14px;justify-content:flex-end;padding:5px 12px;border-radius:8px;background:rgba(30,32,36,.85);font:13px -apple-system,sans-serif;color:#f2f2f2;margin-bottom:14px}
+.menubar .mm{display:flex;align-items:center;gap:5px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.18)}
+.sub{margin:18px 0 8px}
+.kit{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tip{padding:4px 4px 6px;display:flex;flex-direction:column;gap:5px}
+.cmp{display:flex;gap:10px;margin-top:8px}
+.cmp figure{margin:0;text-align:center;color:#b9b2a4;font-size:11px}
+.cmp img{width:170px;height:auto;border-radius:6px;margin-bottom:4px;image-rendering:auto}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <p>Stessa idea della pergamena, ma costruita come la scena: cornici disegnate pixel per pixel (bordo a inchiostro, angoli a gradino, luce in alto e ombra in basso), carta con retinatura al posto della grana, bottoni con “labbro” da 2 pixel, il font 5×7 del gioco. Tutto a 2 punti per pixel, la stessa densità della miniera: nessun gradiente morbido, nessun contorno sfumato.</p>
+</header>
+
+<div class="wrap">
+  <section class="col">
+    <h2 data-t="1 · Bottega" data-c="#f1e6cc"></h2>
+    <div class="pop">
+      <div class="top">
+        <div class="panel chip"><span data-t="Piano" data-c="faded"></span><span data-t="120 m"></span></div>
+        <div class="panel chip"><span data-t="Gemme" data-c="faded"></span><span data-t="$ 1.234"></span></div>
+        <div class="panel chip"><span data-t="Pixel/s" data-c="faded"></span><span class="inl"><span data-i="hour"></span><span data-t="1,24K"></span></span></div>
+        <div class="panel chip gear"><span data-i="gear"></span></div>
+      </div>
+      <div class="panel frame">
+        <div class="scene">
+          <div class="tip tipb">
+            <span class="inl"><span data-i="bolt"></span><span data-t="Vena di gemme" data-c="#f6d9a2"></span></span>
+            <span data-t="Gemme ×3 per 18 s" data-c="#efe6d2"></span>
+          </div>
+        </div>
+        <div class="bar red hpwrap"><div class="fill red" style="width:62%"></div><div class="lbl" data-t="Strato 62%" data-c="light" data-sh="1"></div></div>
+      </div>
+      <div class="tabs">
+        <div class="tab on" data-t="Bottega"></div><div class="tab" data-t="Cronache" data-c="faded"></div><div class="tab" data-t="Opzioni" data-c="faded"></div>
+      </div>
+      <div class="panel sheet">
+        <div class="sheetHead"><span data-t="Prezzi in $ gemme" data-c="faded"></span>
+          <div class="seg"><span class="tag" data-t="×1" data-c="light"></span><span class="segb" data-t="×10" data-c="faded"></span><span class="segb" data-t="Max" data-c="faded"></span></div></div>
+        <div id="shop"></div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><b>Pixel ovunque</b>: bordi, ombre, bottoni e testo hanno la stessa grana della miniera.</li>
+      <li><b>Bottoni con labbro</b>: verdi se puoi comprare, grigi se no; al clic scendono di 2 pixel.</li>
+      <li><b>Miglior acquisto</b> segnato da una cornice tratteggiata rossa sullo slot.</li>
+      <li>Lista al posto delle carte: con un font pixel leggibile a 3 colonne il testo non ci sta.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2 data-t="2 · Cronache" data-c="#f1e6cc"></h2>
+    <div class="pop">
+      <div class="tabs" style="margin-top:2px">
+        <div class="tab" data-t="Bottega" data-c="faded"></div><div class="tab on" data-t="Cronache"></div><div class="tab" data-t="Opzioni" data-c="faded"></div>
+      </div>
+      <div class="panel sheet">
+        <div class="hero">
+          <div class="slot" style="width:56px;height:64px;display:grid;place-items:center;flex:none"><span data-i="hero"></span></div>
+          <div>
+            <div data-t="Brunilda Barbaferro"></div>
+            <div style="margin-top:3px" data-t="Capo scavo" data-c="faded"></div>
+            <div class="stats">
+              <span class="inl"><span data-i="tpick"></span><span data-t="15,1 danno"></span></span>
+              <span class="inl"><span data-i="bolt"></span><span data-t="1,79/s"></span></span>
+              <span class="inl"><span data-i="gem"></span><span data-t="8,4%"></span></span>
+              <span class="inl"><span data-i="hour"></span><span data-t="3 h 42"></span></span>
+              <span class="inl"><span data-i="down"></span><span data-t="195 m max"></span></span>
+              <span class="inl"><span data-i="tpick"></span><span data-t="212 colpi"></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="ribwrap"><div class="rib paperrib" data-t="Diario dello scavo"></div></div>
+        <div class="log">
+          <span data-t="Ilsa trova un Rubino! +3 $" data-c="green"></span>
+          <span data-t="Strato 119 frantumato: +2,4K"></span>
+          <span data-t="Durgo: 'Piu birra, piu gemme.'" data-c="red"></span>
+          <span data-t="Si apre una vena di gemme!" data-c="blue"></span>
+          <span data-t="Bofrik: 'Ancora un colpo!'" data-c="red"></span>
+        </div>
+        <div class="ribwrap" style="margin-top:10px"><div class="rib green" data-t="Bisaccia delle gemme" data-c="light" data-sh="1"></div></div>
+        <div class="grid6" id="gems"></div>
+        <div class="crew" id="crew"></div>
+      </div>
+    </div>
+    <ul class="notes">
+      <li><b>Ritratto</b> del capo scavo nello stile dell'icona dell'app, con le statistiche vere.</li>
+      <li><b>Diario dello scavo</b> in pixel, colorato per tipo di evento.</li>
+      <li><b>Bisaccia</b> a slot da inventario, poi la squadra.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <h2 data-t="3 · Bentornato e componenti" data-c="#f1e6cc"></h2>
+    <div class="menubar"><span>⌘</span><span class="mm"><span data-i="mpick"></span>1,24K/s</span><span>Mar 22 dic 11:40</span></div>
+    <div class="panel dialog">
+      <div class="ribwrap" style="display:flex;gap:4px;align-items:stretch">
+        <div class="rib red" style="flex:1" data-t="Bentornato, capo!" data-c="light" data-sh="1"></div>
+        <div class="btn red small" style="min-width:34px" data-i="x"></div>
+      </div>
+      <div class="body">
+        <div class="slot" style="width:64px;height:56px;display:grid;place-items:center"><span data-i="chest"></span></div>
+        <span data-t="Sei stato via 6 h 12 min."></span>
+        <span data-t="Scavati 48 strati." data-c="faded"></span>
+        <span class="inl" style="gap:14px"><span data-t="+312K pixel"></span><span data-t="+86 $"></span></span>
+        <span class="inl" style="gap:10px;margin-top:4px"><span class="btn green" style="min-width:110px" data-t="Raccogli" data-c="light" data-sh="1"></span><span class="btn paperbtn" style="min-width:100px" data-t="Dettagli"></span></span>
+      </div>
+    </div>
+
+    <h2 class="sub" data-t="Avvisi" data-c="#f1e6cc"></h2>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="tip"><span class="inl"><span data-i="gem3"></span><span data-t="Smeraldo trovato!" data-c="#9fe8b4"></span></span><span data-t="+18 gemme a 120 m" data-c="#efe6d2"></span></div>
+      <div class="tip"><span class="inl"><span data-i="lock"></span><span data-t="Sbloccato: Dinamite" data-c="#f6d9a2"></span></span><span data-t="Un'esplosione ogni 30 s" data-c="#efe6d2"></span></div>
+    </div>
+
+    <h2 class="sub" data-t="Componenti" data-c="#f1e6cc"></h2>
+    <div class="kit">
+      <span class="btn green" style="min-width:96px" data-t="Riprendi" data-c="light" data-sh="1"></span>
+      <span class="btn red" style="min-width:120px" data-t="Ricomincia" data-c="light" data-sh="1"></span>
+      <span class="btn paperbtn" style="min-width:90px" data-t="Esporta"></span>
+      <span class="btn paperbtn" style="min-width:90px" data-t="Importa"></span>
+      <div class="bar green" style="width:200px"><div class="fill green" style="width:70%"></div><div class="lbl" data-t="Bioma: 200 m" data-c="light" data-sh="1"></div></div>
+      <div class="slot" style="width:40px;height:40px;display:grid;place-items:center"><span data-i="tnt"></span></div>
+      <div class="slot" style="width:40px;height:40px;display:grid;place-items:center"><span data-i="geo"></span></div>
+      <div class="slot" style="width:40px;height:40px;display:grid;place-items:center"><span data-i="lift"></span></div>
+    </div>
+    <ul class="notes">
+      <li><b>Bentornato</b> come una finestra “forziere” in pixel, con il bottino offline.</li>
+      <li><b>Avvisi</b> scuri con bordo pixel; il colore del titolo dice il tipo di evento.</li>
+      <li>Nell'app il testo pixel viene dal renderer del gioco (stesso font della scena).</li>
+    </ul>
+  </section>
+</div>
+<script>
+const GLYPHS={"0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."], "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."], "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"], "3": ["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."], "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."], "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."], "6": ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."], "7": ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."], "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."], "9": [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."], "A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], "B": ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."], "C": [".###.", "#...#", "#....", "#....", "#....", "#...#", ".###."], "D": ["###..", "#..#.", "#...#", "#...#", "#...#", "#..#.", "###.."], "E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"], "F": ["#####", "#....", "#....", "####.", "#....", "#....", "#...."], "G": [".###.", "#...#", "#....", "#.###", "#...#", "#...#", ".####"], "H": ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"], "I": [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], "J": ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."], "K": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"], "L": ["#....", "#....", "#....", "#....", "#....", "#....", "#####"], "M": ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"], "N": ["#...#", "#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#"], "O": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], "P": ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."], "Q": [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"], "R": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"], "S": [".####", "#....", "#....", ".###.", "....#", "....#", "####."], "T": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."], "U": ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."], "V": ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."], "W": ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."], "X": ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"], "Y": ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."], "Z": ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"], "a": [".....", ".....", ".###.", "....#", ".####", "#...#", ".####"], "b": ["#....", "#....", "#.##.", "##..#", "#...#", "#...#", "####."], "c": [".....", ".....", ".###.", "#....", "#....", "#...#", ".###."], "d": ["....#", "....#", ".##.#", "#..##", "#...#", "#...#", ".####"], "e": [".....", ".....", ".###.", "#...#", "#####", "#....", ".###."], "f": ["..##.", ".#..#", ".#...", "###..", ".#...", ".#...", ".#..."], "g": [".....",".....",".####","#...#","#...#","#...#",".####","....#",".###."], "h": ["#....", "#....", "#.##.", "##..#", "#...#", "#...#", "#...#"], "i": ["..#..", ".....", ".##..", "..#..", "..#..", "..#..", ".###."], "j": ["...#.",".....","..##.","...#.","...#.","...#.","...#.","#..#.",".##.."], "k": ["#....", "#....", "#..#.", "#.#..", "##...", "#.#..", "#..#."], "l": [".##..", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."], "m": [".....", ".....", "##.#.", "#.#.#", "#.#.#", "#...#", "#...#"], "n": [".....", ".....", "#.##.", "##..#", "#...#", "#...#", "#...#"], "o": [".....", ".....", ".###.", "#...#", "#...#", "#...#", ".###."], "p": [".....",".....","####.","#...#","#...#","#...#","####.","#....","#...."], "q": [".....",".....",".####","#...#","#...#","#...#",".####","....#","....#"], "r": [".....", ".....", "#.##.", "##..#", "#....", "#....", "#...."], "s": [".....", ".....", ".###.", "#....", ".###.", "....#", "####."], "t": [".#...", ".#...", "###..", ".#...", ".#...", ".#..#", "..##."], "u": [".....", ".....", "#...#", "#...#", "#...#", "#..##", ".##.#"], "v": [".....", ".....", "#...#", "#...#", "#...#", ".#.#.", "..#.."], "w": [".....", ".....", "#...#", "#...#", "#.#.#", "#.#.#", ".#.#."], "x": [".....", ".....", "#...#", ".#.#.", "..#..", ".#.#.", "#...#"], "y": [".....",".....","#...#","#...#","#...#","#...#",".####","....#",".###."], "z": [".....", ".....", "#####", "...#.", "..#..", ".#...", "#####"], "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."], "-": [".....", ".....", ".....", "#####", ".....", ".....", "....."], ",": ["..", "..", "..", "..", "..", ".#", "#."], ".": ["..", "..", "..", "..", "..", "##", "##"], "!": ["#", "#", "#", "#", "#", ".", "#"], ":": ["..", "##", "##", "..", "##", "##", ".."], "×": [".....", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "....."], "/": ["....#", "...#.", "...#.", "..#..", ".#...", ".#...", "#...."], "%": ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"], "?": [".###.", "#...#", "....#", "...#.", "..#..", ".....", "..#.."], "·": [".", ".", ".", "#", ".", ".", "."], "'": ["#", "#", ".", ".", ".", ".", "."], "(": [".#", "#.", "#.", "#.", "#.", "#.", ".#"], ")": ["#.", ".#", ".#", ".#", ".#", ".#", "#."], " ": ["...", "...", "...", "...", "...", "...", "..."]};
+
+const S=2;
+const COL={text:'#2e251c',faded:'#7a6650',light:'#fbefd6',green:'#46602f',red:'#8a3328',blue:'#36506a',sh:'#2a1810'};
+const PAL={A:'#d9772b',a:'#9c4a1c',U:'#4f7a3a',u:'#2f4d24',N:'#efe3c2',k:'#2a2018',Y:'#f7c843',y:'#c48a1c',L:'#fff6c2',S:'#f2b48a',s:'#c97f5a',E:'#2a1a14',R:'#c8443a',W:'#6b4a2b',K:'#4a2f22',
+ G:'#b9c2cf',g:'#6d7787',H:'#9a6233',h:'#5e3a1d',C:'#5ee0ff',c:'#2a8fc0',w:'#ffffff',O:'#ff7b2e',r:'#e23b3b',M:'#8b5a2b',m:'#5a3a1c',P:'#7a7f8c',p:'#4b4f5a',T:'#ffd36b',t:'#e07a1f',V:'#9b6bff','#':'#2a2018',d:'#1b4f7a'};
+const SPR={
+ gem:["..kkkkk..",".kwCCCck.","kCwCCCcck",".kCCCcck.","..kCcck..","...kck...","....k...."],
+ mpick:["................","......####......","...##########...",".#####.##.#####.","###....##....###","##.....##.....##","#......##......#",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......",".......##.......","................"],
+ pick:["............","....gGGg....","..gGGGGGGg..",".gGg.hH.gGg.",".g...hH...g.",".....hH.....",".....hH.....",".....hH.....",".....hH.....",".....hH.....",".....hh.....","............"],
+ squad:["............",".N..kkkk..N.",".NkkGGGGkkN.","..kGGGGTGk..","..kggggggk..","..kSESSESk..","..kSSssSSk..",".kAAAAAAAAk.",".kAaAAAAaAk.","..kAAaaAAk..","...kAAAAk...","....kAAk...."],
+ cart:["............","...TrT.CT...","..rTTrTCrT..",".kMMMMMMMMk.",".kMmMmMmMMk.","..kMMMMMMk..","..kmmmmmmk..","...kpk.kpk..","...pPp.pPp..","....p...p...","kkkkkkkkkkkk","............"],
+ lantern:["....kkkk....","....k..k....","...kkkkkk...","...kTLLTk...","...kLwwLk...","...kLwwLk...","...kTLLTk...","...kkkkkk...","....kkkk....","............","............","............"],
+ drill:["............",".kkkkk......",".kRRRkGg....",".kRRRkGGGg..",".kRRRkGGGGGg",".kRRRkGGGg..",".kRRRkGg....",".kkkkk......","..kHk.......","..kHk.......","..kkk.......","............"],
+ tnt:["........T...",".......TwT..","........k...",".......k....","..kkkkkk....",".krrrrrrk...",".kWWWWWWk...",".krrrrrrk...",".krrrrrrk...",".kWWWWWWk...",".krrrrrrk...","..kkkkkk...."],
+ geo:["............","...kkkk.....","..kCCCwk....",".kCwCCCCk...",".kCCCCcCk...",".kCCCcCCk...","..kCcCCk....","...kkkkHh...",".......HHh..","........HHh.",".........Hh.","............"],
+ lift:[".....kk.....",".....kk.....","..kkkkkkkk..","..kPPPPPPk..","..kPkTTkPk..","..kPkTTkPk..","..kPkkkkPk..","..kPPPPPPk..","..kppppppk..","..kkkkkkkk..","............","............"],
+ hero:[".N...kkkkkk...N.",".Nk.kGGGGGGk.kN.","..NkGGwGGGGTkN..","...kGGGGGGTLk...","..kggggggggggk..","..kSSSSSSSSSSk..","..kSEkSSSSkESk..","..kSSSSssSSSSk..",".kAAAASSssSAAAk.","kAAAAAAAAAAAAAAk","kAaAAAAAAAAAAaAk","SkAaAAAAAAAAaAkS","UUkAAaAAAAaAAkUU","UUUkAAAAAAAAkUUU",".kWWWkAAAAkWWWk.",".kuuuYkAAkYuuuk.",".kuuuukkkkuuuuk.",".kKKKk....kKKKk.","kKKKKk....kKKKKk"],
+ chest:["..kkkkkkkkkkkk..",".kMMMMMMMMMMMMk.","kMmMMMMMMMMMMmMk","kMMMMMMMMMMMMMMk","kkkkkkkYYkkkkkkk","kMMMMMkYYkMMMMMk","kMmMMMMkkMMMMmMk","kMMMMMMMMMMMMMMk","kMmMMMMMMMMMMmMk","kkkkkkkkkkkkkkkk"],
+ gear:["...k.k...","..kGkGk..",".kGGGGGk.","kGGkkkGGk",".GGk.kGG.","kGGkkkGGk",".kGGGGGk.","..kGkGk..","...k.k..."],
+ hour:["kkkkkkk",".kTTTk.","..kTk..","...k...","..k.k..",".kTTTk.","kkkkkkk"],
+ bolt:["...kk","..kTk",".kTk.","kTTTk",".kTk.","kTk..","kk..."],
+ down:["..kkk..","..kTk..","..kTk..","kkkTkkk",".kTTTk.","..kTk..","...k..."],
+ tpick:[".kkkk..","k.GGGk.","..kHkGk","..kH.k.",".kH....","kH.....","k......"],
+ lock:["..kkk..",".k...k.",".k...k.","kkkkkkk","kTTTTTk","kTTkTTk","kTTTTTk","kkkkkkk"],
+ x:["k.....k",".k...k.","..k.k..","...k...","..k.k..",".k...k.","k.....k"],
+};
+const ICON_PAL={x:{k:'#fbefd6'},gem3:{C:'#3ddc84',c:'#1d7f49'}};
+function cv(rows,pal={}){const c=document.createElement('canvas');c.width=Math.max(...rows.map(r=>r.length));c.height=rows.length;const x=c.getContext('2d');
+ rows.forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch==='.')return;x.fillStyle=pal[ch]||PAL[ch]||'#f0f';x.fillRect(i,j,1,1);}));return c;}
+const tag=(c,s=S,style='')=>`<img src="${c.toDataURL()}" width="${c.width*s}" height="${c.height*s}" style="${style}">`;
+function icon(name,s=S){const rows=SPR[name==='gem3'?'gem':name];return tag(cv(rows,ICON_PAL[name]||{}),s);}
+
+/* ---------- testo in pixel col font 5×7 del gioco ---------- */
+const ALIAS={'à':'a','è':'e','é':'e','ì':'i','ò':'o','ù':'u','’':"'",'…':'...'};
+function glyph(ch){if(GLYPHS[ch])return GLYPHS[ch];const a=ALIAS[ch];if(a&&GLYPHS[a])return GLYPHS[a];const u=ch.toUpperCase();return GLYPHS[u]||GLYPHS['?'];}
+function trim(g){let l=99,r=-1;g.forEach(row=>{for(let i=0;i<row.length;i++)if(row[i]==='#'){l=Math.min(l,i);r=Math.max(r,i);}});return r<0?g.map(x=>x.slice(0,3)):g.map(x=>x.slice(l,r+1));}
+function ptext(str,{c=COL.text,sh=null,s=S}={}){
+  const items=[...str].map(ch=>ch==='$'?{icon:cv(SPR.gem)}:{g:trim(glyph(ch))});
+  let w=0;items.forEach((it,i)=>{w+=(it.icon?it.icon.width:it.g[0].length)+(i?1:0);});
+  const h=9+(sh?1:0),cn=document.createElement('canvas');cn.width=Math.max(1,w);cn.height=h;const x=cn.getContext('2d');
+  const draw=(dy,col)=>{let px=0;items.forEach(it=>{if(it.icon){if(col===null)x.drawImage(it.icon,px,0);px+=it.icon.width+1;return;}
+    if(col!==null){x.fillStyle=col;it.g.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='#')x.fillRect(px+i,j+dy,1,1);}));}px+=it.g[0].length+1;});};
+  if(sh)draw(1,sh); draw(0,c); draw(0,null);
+  return tag(cn,s,'display:inline-block');
+}
+
+/* ---------- cornici 9-slice disegnate a pixel ---------- */
+const INK='#2a2018';
+const T_PANEL=["..kkkkkkkk..",".kLLLLLLLLk.","kLLPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kdPPPPPPPddk",".kddddddddk.","..kkkkkkkk.."];
+const T_BTN=["..kkkkkkkk..",".kLLLLLLLLk.","kLLPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kdPPPPPPPddk","kddddddddddk","kSSSSSSSSSSk",".kSSSSSSSSk.","..kkkkkkkk.."];
+const T_TAB=["..kkkkkkkk..",".kLLLLLLLLk.","kLLPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk","kLPPPPPPPPdk"];
+const T_SLOT=[".kkkkkkkk.","kDDDDDDDDk","kDPPPPPPLk","kDPPPPPPLk","kDPPPPPPLk","kDPPPPPPLk","kDPPPPPPLk","kDPPPPPPLk","kLLLLLLLLk",".kkkkkkkk."];
+const T_TAG=[".kkkk.","kPPPPk","kPPPPk","kPPPPk","kPPPPk",".kkkk."];
+const P_PAPER={k:INK,L:'#f6ead0',P:'#e7d4ac',d:'#c9ad7f'};
+const P_RED={k:INK,L:'#d9725f',P:'#b2473a',d:'#8a3328',S:'#5e2219'};
+const P_GREEN={k:INK,L:'#94b267',P:'#5f7e43',d:'#46602f',S:'#2f4220'};
+const P_GREY={k:'#4a3f33',L:'#c2b69c',P:'#a39579',d:'#8a7d63',S:'#6b604c'};
+const P_PBTN={k:INK,L:'#fbf2dc',P:'#e2cda2',d:'#c4a676',S:'#9c7f55'};
+const P_DARK={k:'#0d0c0b',L:'#4a4a4d',P:'#2a2a2c',d:'#1c1c1d'};
+const P_TABOFF={k:INK,L:'#d9c49a',P:'#c9b183',d:'#b0965f'};
+const P_SLOT={k:'#4a3b2c',D:'#b99f72',P:'#d8c39a',L:'#efe2c4'};
+const P_SLOTD={k:INK,D:'#2e241c',P:'#4a3b2e',L:'#6b5644'};
+const P_TAG={k:INK,P:'#4a3b2c'};
+let css='';
+function nine(sel,rows,pal,sl,{fill=true,bg=null}={}){
+  const u=cv(rows,pal).toDataURL(); const [t,r,b,l]=sl; const px=v=>v*S+'px';
+  css+=`${sel}{border-image-source:url(${u});border-image-slice:${t} ${r} ${b} ${l} ${fill?'fill':''};border-image-width:${px(t)} ${px(r)} ${px(b)} ${px(l)};border-image-repeat:stretch;border-width:${px(t)} ${px(r)} ${px(b)} ${px(l)};${bg?`background:${bg};background-clip:padding-box;`:''}}\n`;
+}
+// carta con retinatura (rumore a pixel, seme fisso)
+let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+const nz=document.createElement('canvas');nz.width=nz.height=32;{const x=nz.getContext('2d');x.fillStyle='#e7d4ac';x.fillRect(0,0,32,32);
+ for(let i=0;i<32*32;i++){const v=rnd();const X=i%32,Y=i/32|0;if(v<.05){x.fillStyle='#dcc69c';x.fillRect(X,Y,1,1);}else if(v<.062){x.fillStyle='#cdb385';x.fillRect(X,Y,1,1);}else if(v<.075){x.fillStyle='#f1e2c0';x.fillRect(X,Y,1,1);}}}
+const NOISE=`url(${nz.toDataURL()}) 0 0/64px 64px`;
+nine('.panel',T_PANEL,P_PAPER,[4,4,4,4],{fill:false,bg:NOISE});
+nine('.rib.red',T_PANEL,P_RED,[4,4,4,4]); nine('.rib.green',T_PANEL,P_GREEN,[4,4,4,4]);
+nine('.rib.paperrib',T_PANEL,{k:INK,L:'#efdcb4',P:'#dcc59a',d:'#c2a674'},[4,4,4,4]);
+nine('.btn.green',T_BTN,P_GREEN,[4,4,6,4]); nine('.btn.red',T_BTN,P_RED,[4,4,6,4]);
+nine('.btn.off',T_BTN,P_GREY,[4,4,6,4]); nine('.btn.paperbtn',T_BTN,P_PBTN,[4,4,6,4]);
+nine('.tip',T_PANEL,P_DARK,[4,4,4,4]);
+nine('.tab.on',T_TAB,P_PAPER,[4,4,0,4]); nine('.tab:not(.on)',T_TAB,P_TABOFF,[4,4,0,4]);
+nine('.slot',T_SLOT,P_SLOT,[3,3,3,3]); nine('.bar',T_SLOT,P_SLOTD,[3,3,3,3]);
+nine('.tag',T_TAG,P_TAG,[2,2,2,2]);
+css+=`.fill.red{background:linear-gradient(#d9725f 0 2px,#b2473a 2px calc(100% - 2px),#8a3328 calc(100% - 2px))}
+.fill.green{background:linear-gradient(#94b267 0 2px,#5f7e43 2px calc(100% - 2px),#46602f calc(100% - 2px))}
+.tag{display:inline-grid;place-items:center;padding:1px 3px}.segb{padding:5px 6px}
+.chip.panel{padding:2px 0 1px}`;
+document.head.insertAdjacentHTML('beforeend',`<style>${css}</style>`);
+
+/* ---------- contenuti ---------- */
+const colorOf=c=>COL[c]||c||COL.text;
+function fillAll(root=document){
+  root.querySelectorAll('[data-t]').forEach(e=>{e.innerHTML=ptext(e.dataset.t,{c:colorOf(e.dataset.c),sh:e.dataset.sh?COL.sh:null});});
+  root.querySelectorAll('[data-i]').forEach(e=>{e.innerHTML=icon(e.dataset.i);});
+}
+const UP=[
+ {id:'pick',n:'Piccone',lv:24,d:'15,1 danno',cost:'412',ok:1},
+ {id:'squad',n:'Squadra',lv:12,d:'1,79 colpi/s',cost:'538',ok:1,best:1},
+ {id:'cart',n:'Carrello',lv:9,d:'Bottino ×1,55',cost:'1.480'},
+ {id:'lantern',n:'Lanterna',lv:6,d:'8,4% gemme',cost:'2.310'},
+ {id:'drill',n:'Trivella',lv:2,d:'Danno ×1,10',cost:'1.790'},
+ {id:'tnt',n:'Dinamite',lv:0,d:'A 200 m',cost:'',lock:1},
+];
+document.getElementById('shop').innerHTML=UP.map(u=>`<div class="row ${u.best?'best':''}">
+  <div class="slot"><span data-i="${u.id}"></span>${u.lock?'':`<span class="tag lvb" data-t="${u.lv}" data-c="light"></span>`}</div>
+  <div class="nm"><span class="inl" style="gap:8px"><span data-t="${u.n}" ${u.lock?'data-c="faded"':''}></span>${u.ok?'<span data-t="+5%" data-c="green"></span>':''}</span><span data-t="${u.d}" data-c="faded"></span></div>
+  ${u.lock?`<span class="btn off buy"><span data-i="lock"></span></span>`:`<span class="btn ${u.ok?'green':'off'} buy" data-t="$ ${u.cost}" data-c="light" data-sh="1"></span>`}
+ </div>`).join('');
+const GEMS=[['#efeaff','#a59cc9',41],['#ff4d6d','#a3213b',19],['#4d8bff','#22489e',8],['#3ddc84','#1d7f49',4],['#b06bff','#5e2fa3',1],['#c8fbff','#5fb8c9',0]];
+document.getElementById('gems').innerHTML=GEMS.map(([m,d,n])=>`<div class="slot">${tag(cv(SPR.gem,{C:m,c:d}))}<span class="cnt" data-t="${n}"></span></div>`).join('');
+const DW=[{A:'#d9772b',a:'#9c4a1c',U:'#4f7a3a',u:'#2f4d24'},{A:'#3a2a24',a:'#1e1512',U:'#3d5fa8',u:'#26407a',G:'#8f96a3'},{A:'#f0c24a',a:'#b0821a',U:'#6a3d8a',u:'#43245a'},{A:'#e8e4dc',a:'#a8a294',U:'#8a3b3b',u:'#5a2222',G:'#c9a24a',g:'#8a6a2a'}];
+document.getElementById("crew").innerHTML=DW.map(p=>`<div class="slot">${tag(cv(SPR.squad,p),3)}</div>`).join('');
+document.getElementById('title').innerHTML=ptext('MacMiner · pergamena in pixel art',{c:'#f1e6cc',sh:'#111'});
+fillAll();
+</script>
+</body>
+</html>
