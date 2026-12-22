@@ -45,6 +45,16 @@ public enum GameEvent: Sendable {
     case pipGrew(level: Int)
     case pipPetted
     case guardianFelled(Guardian, depth: Int, relic: Relic?, loot: ExpeditionLoot)
+    case comboFound(GiftCombo)
+    case masteryChosen(Mastery)
+    case tradeChosen(Trade)
+    case findAdded(Find, completed: Bool)
+    case promoted(GuildRank)
+    case letterArrived
+    case mapFound(Place)
+    case placeExplored(Place)
+    case trialStarted(Trial)
+    case trialOver(Trial, depth: Int, record: Bool, medals: Int, shards: Int)
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -62,10 +72,10 @@ public struct OfflineReport: Sendable, Equatable {
 public final class GameEngine {
     /// The game. It changes at every tick, far more often than a screen needs: whoever observes it hears of the ticks
     /// only at `refresh()`, and at once of everything else (purchases, choices, clicks).
-    public private(set) var state: GameState {
-        get {
+    @ObservationIgnored public internal(set) var state: GameState {
+        _read {
             _ = revision
-            return game
+            yield game
         }
         _modify {
             yield &game
@@ -74,6 +84,7 @@ public final class GameEngine {
     }
     @ObservationIgnored private var game: GameState
     @ObservationIgnored private var isTicking = false
+    @ObservationIgnored private var nextRankCheck = 0.0
     private var revision = 0
     /// Goes up at every tick while the player is looking: for the few things that move all the time.
     public private(set) var beat = 0
@@ -111,7 +122,7 @@ public final class GameEngine {
     /// The clock of the journal and of Pip's days; tests set their own.
     @ObservationIgnored public var now: () -> Date = { Date() }
 
-    private func emit(_ e: GameEvent) {
+    func emit(_ e: GameEvent) {
         write(e)
         for l in listeners.values { l(e) }
     }
@@ -129,7 +140,8 @@ public final class GameEngine {
     /// Ancestral Pick: ×1.25 damage per level, compounding: it keeps the shafts getting deeper (workbook §5d).
     public var shardDamageMultiplier: Big { Rebirth.pickMultiplier(level: shardEffect(.ancestralPick)) }
     /// Guild Discount: −5% upgrade costs per level.
-    public var costFactor: Double { (1 - 0.05 * Double(shardEffect(.guildDiscount))) * (has(.haggler) ? 0.9 : 1) }
+    public var costFactor: Double { (1 - 0.05 * Double(shardEffect(.guildDiscount))) * (has(.haggler) ? 0.9 : 1)
+        * (has(.bulkDiscount) ? 1 - 0.01 * Double(state.gifts.count) : 1) * (has(.quartermaster) ? 0.94 : 1) * trialPrices }
     /// Lantern chance plus Lucky Lamps, before the gem vein.
     public var baseGemChance: Double {
         (Balance.gemChance(lanternLevel: level(.lantern)) + extraGemChance) * choiceGemChance
@@ -185,7 +197,7 @@ public final class GameEngine {
         min(1, max(0, (state.layerDamage / currentHP).doubleValue))
     }
 
-    public var biome: Biome { Biome.at(depth: state.depth) }
+    public var biome: Biome { Biome.at(depth: state.depth, mine: mine) }
 
     public var crew: [Dwarf] { Dwarf.members(squadLevel: level(.squad)) }
 
@@ -225,25 +237,41 @@ public final class GameEngine {
 
         if level(.dynamite) > 0 {
             state.dynamiteTimer += dt
-            if state.dynamiteTimer >= Balance.dynamiteInterval {
+            if state.dynamiteTimer >= dynamiteInterval {
                 state.dynamiteTimer = 0
                 // On average the explosion is worth (multiplier − 1) × base DPS over the whole interval.
                 let extra = explosionMultiplier(level: level(.dynamite)) - .one
                 emit(.explosion)
                 if has(.fuse) { state.manualHits += 1 }
-                applyDamage(baseDPS * extra * Balance.dynamiteInterval, guardianFactor: has(.fang) ? Relic.fangFactor : 1)
+                applyDamage(baseDPS * extra * dynamiteInterval, guardianFactor: has(.fang) ? Relic.fangFactor : 1, feeling: .powder)
+                afterExplosion()
                 checkContracts()
             }
         }
     }
 
+    /// What an explosion can shake loose.
+    private func afterExplosion() {
+        func chance(_ i: Int, oneIn n: Double) -> Bool { WorldHash.unit(Int(state.playTime), i, 77, seed: state.seed) < 1 / n }
+        if has(.goldenBlast), chance(0, oneIn: GiftCombo.blastOdds) { collect(rareLoot(count: 1, serial: Int(state.playTime), salt: 78)) }
+        if !isVeinActive, masteryEffect(.chainReaction) > 0 && chance(1, oneIn: MasteryNode.chainOdds) || has(TradePair.luckyBlast) && chance(2, oneIn: 25) {
+            state.nextVeinIn = 0
+        }
+    }
+
     private func tickEvents(_ dt: Double) {
+        advanceTrial(by: dt)
+        nextRankCheck -= dt
+        if nextRankCheck <= 0 {
+            nextRankCheck = 5
+            checkRank()
+        }
         advanceExpedition(by: dt)
         advanceShift(by: dt)
         advanceVisit(by: dt)
         advanceWeakSpot(by: dt)
         if state.aleCooldown > 0 { state.aleCooldown = max(0, state.aleCooldown - dt) }
-        if state.aleRemaining > 0 {
+        if state.aleRemaining > 0, !(isOnShift && has(.oneForTheRoad)) {
             state.aleRemaining -= dt
             if state.aleRemaining <= 0 { state.aleRemaining = 0; emit(.aleEnded) }
         }
@@ -276,7 +304,7 @@ public final class GameEngine {
         let damage = manualHitDamage
         state.manualHits += 1
         emit(.manualHit(damage: damage))
-        applyDamage(damage, guardianFactor: Guardian.clickFactor)
+        applyDamage(damage, guardianFactor: Guardian.clickFactor, feeling: .hits)
         checkContracts()
     }
 
@@ -296,18 +324,32 @@ public final class GameEngine {
             find = GemFind(column: spot.column, type: type, value: value)
         }
         emit(.weakSpotStruck(column: spot.column, streak: streak, damage: damage, find: find))
-        applyDamage(damage, guardianFactor: Guardian.clickFactor)
+        applyDamage(damage, guardianFactor: Guardian.clickFactor, feeling: .hits)
         checkContracts()
         return find
     }
 
     /// `guardianFactor` multiplies the damage only while a guardian stands: what is left over is normal damage.
-    func applyDamage(_ damage: Big, guardianFactor: Double = 1) {
+    /// An ancient one is fought a phase at a time: `feeling` is where the damage comes from.
+    func applyDamage(_ damage: Big, guardianFactor: Double = 1, feeling: Weakness? = nil) {
         var damage = damage
-        let guardianFactor = guardianFactor * guardianDamageFactor
-        if guardianFactor != 1, guardian != nil {
-            let left = currentHP - state.layerDamage
-            damage = damage * guardianFactor <= left ? damage * guardianFactor : left + (damage - left / guardianFactor)
+        if guardian != nil {
+            let guardianFactor = guardianFactor * guardianDamageFactor
+            let hp = currentHP, phases = isAncient ? Ancient.phases : 1
+            let weak = isAncient ? weaknesses(at: state.depth) : []
+            for phase in (isAncient ? ancientPhase : 0)..<phases {
+                let f = guardianFactor * (isAncient ? standingFactor(weak[phase]) * (weak[phase] == feeling ? weak[phase].factor : 1) : 1)
+                let end = phase == phases - 1 ? hp : hp * (Double(phase + 1) / Double(phases))
+                guard end > state.layerDamage else { continue }
+                let left = end - state.layerDamage
+                if damage * f < left {
+                    state.layerDamage += damage * f
+                    damage = .zero
+                    break
+                }
+                state.layerDamage = end
+                damage = damage - left / f
+            }
         }
         state.layerDamage += damage
         var broken = 0
@@ -351,12 +393,17 @@ public final class GameEngine {
         guard let g = Guardian.at(depth) else { return }
         let loot = guardianLoot(depth)
         collect(loot)
-        emit(.guardianFelled(g, depth: depth, relic: deepest <= depth ? Relic.at(depth) : nil, loot: loot))
+        emit(.guardianFelled(g, depth: depth, relic: trial == nil && deepest <= depth ? Relic.at(depth) : nil, loot: loot))
+        if Ancient.isAt(depth), trial == nil {
+            state.late.ancients += 1
+            let set = FindSet.of(Biome.at(depth: depth, mine: mine))
+            add(set.finds[Int(WorldHash.unit(depth, state.rebirths, 80, seed: state.seed) * 4)])
+        }
     }
 
     /// Breaks in bulk the layers covered by `damage` (which includes the damage on the current layer).
     @discardableResult
-    private func breakInBulk(damage: Big) -> (layers: Int, pixels: Big, gems: Big) {
+    func breakInBulk(damage: Big) -> (layers: Int, pixels: Big, gems: Big) {
         let d = state.depth
         let (n, hpSum, guardians) = breakable(damage)
         guard n > 0 else { return (0, .zero, .zero) }
@@ -389,13 +436,19 @@ public final class GameEngine {
         let oldMax = state.maxDepth, oldDeepest = state.deepestEver
         state.depth += n
         state.maxDepth = max(state.maxDepth, state.depth)
-        if oldMax < Rebirth.minDepth, state.maxDepth >= Rebirth.minDepth { emit(.rebirthAvailable) }
+        if trial == nil, oldMax < Rebirth.minDepth, state.maxDepth >= Rebirth.minDepth { emit(.rebirthAvailable) }
         for spec in UpgradeSpec.all where spec.unlockDepth > old && spec.unlockDepth <= state.depth {
             emit(.unlocked(spec.id))
         }
-        let b = Biome.at(depth: state.depth)
+        let b = biome
         if b.startDepth > old { emit(.biomeEntered(b)) }
         for page in LostPage.all where page.depth > oldDeepest && page.depth <= state.deepestEver { emit(.pageFound(page)) }
+        if trial == nil, mine != .old, state.maxDepth > deepest(in: mine) {
+            let before = deepest(in: mine)
+            state.late.mineBest[mine] = state.maxDepth
+            for page in pages(in: mine) where page.depth > before && page.depth <= state.maxDepth { emit(.pageFound(page)) }
+        }
+        unearth(from: old, to: state.depth)
         if let o = state.oath, state.maxDepth >= o.goal(seals: seals(o)) {
             let shards = o.prize(seals: seals(o))
             state.seals[o, default: 0] += 1
@@ -468,10 +521,19 @@ public final class GameEngine {
         let elapsed = now.timeIntervalSince(state.lastSaved)
         state.lastSaved = now
         guard elapsed > 1 else { return nil }
-        let cap = offlineCap
-        let credited = min(elapsed, cap)
-        let gemsBefore = state.gems
+        let gemsBefore = state.totalGems
         let pixelsBefore = state.totalPixels
+        // A special shaft only takes the time left on its clock; the rest belongs to the real one.
+        var layers = 0, inTrial = 0.0
+        if trial != nil {
+            inTrial = min(elapsed, state.late.trialLeft)
+            let damage = dps * inTrial * awayFactor, r = breakInBulk(damage: state.layerDamage + damage)
+            if r.layers == 0 { state.layerDamage += damage }
+            layers = r.layers
+            advanceTrial(by: inTrial)
+        }
+        let cap = offlineCap
+        let credited = min(elapsed - inTrial, cap)
         // The Round of ale only counts while you watch; Bofrik's old habits make the time away pay more.
         let ale = state.aleRemaining
         state.aleRemaining = 0
@@ -485,8 +547,8 @@ public final class GameEngine {
         advanceVisit(by: elapsed)
         if r.layers > 0, elapsed >= 3600 { note(.away, count: r.layers) }
         state.nextVeinIn = max(0, state.nextVeinIn - credited)
-        return OfflineReport(elapsed: elapsed, credited: credited, capped: elapsed > cap,
-                             pixels: state.totalPixels - pixelsBefore, gems: state.gems - gemsBefore, layers: r.layers)
+        return OfflineReport(elapsed: elapsed, credited: credited + inTrial, capped: elapsed - inTrial > cap,
+                             pixels: state.totalPixels - pixelsBefore, gems: state.totalGems - gemsBefore, layers: layers + r.layers)
     }
 
     /// Offline cap: Elevator plus Long Shifts.
@@ -539,6 +601,7 @@ public final class GameEngine {
         state.gems += gems
         state.totalGems += gems
         state.contractsDone += 1
+        if has(FindSet.topsoil) { collect(rareLoot(count: 1, serial: c.id, salt: 79)) }
         emit(.contractClaimed(c, pixels: pixels, gems: gems))
         refillContracts()
         checkContracts()
@@ -552,7 +615,9 @@ public final class GameEngine {
     public func gemReward(_ c: Contract) -> Int { Int((Double(c.rewardGems) * contractRewardFactor).rounded()) }
 
     /// Contract Ledger: +25% rewards per level.
-    public var contractRewardFactor: Double { 1 + 0.25 * Double(shardEffect(.contractLedger)) }
+    public var contractRewardFactor: Double {
+        (1 + 0.25 * Double(shardEffect(.contractLedger))) * (1 + GuildRank.contractBonus * Double(state.late.rankSeen)) * (has(TradePair.goodBusiness) ? 1.3 : 1)
+    }
 
     /// Active contracts: 3, or 4 with the Fourth Contract node.
     public var activeContracts: Int { Balance.activeContracts + shardEffect(.fourthContract) }
@@ -560,13 +625,15 @@ public final class GameEngine {
     // MARK: Rebirth
 
     /// Shards a Rebirth would give right now.
-    public var shardsOnOffer: Int { Rebirth.shards(forDepth: state.maxDepth) }
+    public var shardsOnOffer: Int { shards(atDepth: state.maxDepth) }
 
-    public var canRebirth: Bool { state.maxDepth >= Rebirth.minDepth }
+    public var canRebirth: Bool { trial == nil && state.maxDepth >= Rebirth.minDepth }
 
     /// Meters still needed for one more shard (or to unlock the Rebirth).
     public var metersToNextShard: Int {
-        Rebirth.depth(forShards: max(1, shardsOnOffer + 1)) - state.maxDepth
+        var d = max(Rebirth.minDepth, state.maxDepth + 1)
+        while shards(atDepth: d) <= shardsOnOffer { d += 1 }
+        return d - state.maxDepth
     }
 
     /// Depth a new run starts at (Deep Lift, at most half the deepest point ever reached).
@@ -575,12 +642,13 @@ public final class GameEngine {
     }
 
     private func startDepth(for oath: Oath?) -> Int {
-        oath == .oldWay ? 0 : min(25 * state.shardLevel(.deepLift) + (has(.crown) ? Relic.crownDepth : 0), state.deepestEver / 2)
+        oath == .oldWay ? 0 : min(25 * state.shardLevel(.deepLift) + (has(.crown) ? Relic.crownDepth : 0)
+            + (state.late.mastery == .delver && level(.headlong) > 0 ? MasteryNode.headlongDepth : 0), state.deepestEver / 2)
     }
 
     /// Ends the run: shards are credited, the run resets, permanent progress stays. Returns the shards earned.
     @discardableResult
-    public func rebirth(oath: Oath? = nil) -> Int {
+    public func rebirth(oath: Oath? = nil, mine: Mine = .old) -> Int {
         guard canRebirth else { return 0 }
         let earned = shardsOnOffer
         var s = state
@@ -594,6 +662,8 @@ public final class GameEngine {
         s.paths = [:]
         s.gifts = has(.strongbox) ? s.gifts.suffix(1) : []
         s.keptGift = !s.gifts.isEmpty
+        if let usual = s.late.usualOrder { (s.order, s.late.usualOrder) = (usual, nil) }
+        s.late.mine = areMinesOpen ? mine : .old
         s.depth = startDepth(for: s.oath)
         s.maxDepth = s.depth
         s.layerDamage = .zero
@@ -604,7 +674,7 @@ public final class GameEngine {
         s.levels = head > 0 ? [.pickaxe: head, .squad: head, .cart: head] : [:]
         s.contracts = []
         s.dwarfLevels = has(.banner) ? s.dwarfLevels.mapValues { $0 / 2 }.filter { $0.value > 0 } : [:]
-        if has(.horn), s.oath != .dryTavern { s.aleRemaining = Tavern.aleDuration }
+        if has(.horn), s.oath != .dryTavern { s.aleRemaining = aleDuration }
         s.dynamiteTimer = 0
         s.veinRemaining = 0
         s.nextVeinIn = 600
@@ -618,8 +688,9 @@ public final class GameEngine {
 
     /// Takes one of the tunnels on offer, or the main shaft.
     @discardableResult
-    public func choose(_ t: Tunnel) -> Bool {
+    public func choose(_ t: Tunnel, byForeman: Bool = false) -> Bool {
         guard let offer = forkOffer, t == .mainShaft || offer.contains(t) else { return false }
+        if !byForeman { learn(t.rawValue, among: offer.map(\.rawValue) + [Tunnel.mainShaft.rawValue]) }
         state.tunnel = t
         state.tunnelDepth = biome.startDepth
         emit(.tunnelChosen(t))
@@ -627,8 +698,9 @@ public final class GameEngine {
     }
 
     @discardableResult
-    public func choose(_ p: ToolPath) -> Bool {
+    public func choose(_ p: ToolPath, byForeman: Bool = false) -> Bool {
         guard state.paths[p.tool] == nil, level(p.tool) >= ToolPath.level else { return false }
+        if !byForeman { learn(p.rawValue, among: ToolPath.roads(of: p.tool).map(\.rawValue)) }
         state.paths[p.tool] = p
         emit(.pathChosen(p))
         return true
@@ -636,35 +708,49 @@ public final class GameEngine {
 
     /// Takes one of the gifts on offer.
     @discardableResult
-    public func choose(_ g: Gift) -> Bool {
-        guard giftOffer?.contains(g) == true else { return false }
+    public func choose(_ g: Gift, byForeman: Bool = false) -> Bool {
+        guard let offer = giftOffer, offer.contains(g) else { return false }
+        if !byForeman { learn(g.rawValue, among: offer.map(\.rawValue)) }
         state.gifts.append(g)
         emit(.giftTaken(g))
+        discoverCombos()
         return true
     }
 
-    public func give(_ o: CrewOrder) { if areOrdersOpen { state.order = o } }
+    public func give(_ o: CrewOrder) {
+        guard areOrdersOpen else { return }
+        state.order = o
+        state.late.usualOrder = nil
+    }
 
     /// Goes on without the oath: nothing is lost but its prize.
     public func breakOath() { state.oath = nil; refillContracts() }
 
     // MARK: Journal (words in Journal.swift)
 
-    private func note(_ kind: JournalKind, _ what: String? = nil, count: Int = 1) {
-        Journal.add(JournalEntry(at: Int(now().timeIntervalSince1970), kind: kind, depth: state.depth, what: what, count: count),
+    private func note(_ kind: JournalKind, _ what: String? = nil, count: Int = 1, depth: Int? = nil) {
+        Journal.add(JournalEntry(at: Int(now().timeIntervalSince1970), kind: kind, depth: depth ?? state.depth, what: what, count: count),
                     to: &state.journal)
     }
 
     private func write(_ e: GameEvent) {
         switch e {
         case let .biomeEntered(b): note(.biome, b.name)
-        case let .guardianFelled(g, _, relic, _):
-            note(.guardian, g.name)
+        case let .guardianFelled(g, depth, relic, _):
+            if Ancient.isAt(depth) { note(.ancient, "Ancient " + g.name(in: mine)) } else { note(.guardian, g.name(in: mine)) }
             if let relic { note(.relic, relic.name) }
         case let .tunnelChosen(t): note(.tunnel, t.name)
         case let .pathChosen(p): note(.road, p.name)
         case let .giftTaken(g): note(.gift, g.name)
-        case .reborn: note(.rebirth, count: state.rebirths + 1)
+        case .reborn:
+            note(.rebirth, count: state.rebirths + 1)
+            if mine != .old { note(.mine, mine.name) }
+        case let .comboFound(c): note(.combo, c.name)
+        case let .tradeChosen(t): note(.trade, t.name)
+        case let .findAdded(f, _): note(.find, f.name)
+        case let .promoted(r): note(.rank, r.title)
+        case let .trialOver(t, depth, _, _, _): note(.trial, t.name, depth: depth)
+        case .mapFound: note(.map)
         case let .oathKept(o, _, _): note(.oath, o.name)
         case let .hired(h): note(.hire, h.name)
         case let .dwarfJoined(d): note(.dwarf, d.name)
@@ -779,7 +865,9 @@ public final class GameEngine {
 
     private func advanceExpedition(by dt: Double) {
         guard state.expeditionRemaining > 0 else { return }
+        let asked = letterToAnswer != nil
         state.expeditionRemaining -= dt
+        if !asked, letterToAnswer != nil { emit(.letterArrived) }
         if state.expeditionRemaining <= 0 {
             state.expeditionRemaining = 0
             emit(.expeditionReturned)
@@ -801,17 +889,25 @@ public final class GameEngine {
     public func claimExpedition() -> ExpeditionLoot? {
         guard isExpeditionBack, let loot = expeditionLoot() else { return nil }
         collect(loot)
+        let map = letterMap, place = state.late.followed
         state.expeditionLength = 0
         state.expeditionRemaining = 0
+        state.late.answer = 0
+        state.late.followed = nil
         emit(.expeditionClaimed(loot))
+        if let map {
+            state.late.maps.append(map)
+            emit(.mapFound(map))
+        }
+        if let place { explore(place) }
         return loot
     }
 
     /// The gems join the purse and the collection.
-    private func collect(_ loot: ExpeditionLoot) {
+    func collect(_ loot: ExpeditionLoot) {
         state.gems += loot.gems
         state.totalGems += loot.gems
-        for (g, n) in loot.found { add(g, n) }
+        for g in GemType.allCases { if let n = loot.found[g] { add(g, n) } }
     }
 
     /// `n` finds join the collection; the first of a kind and every diamond are news.
@@ -910,7 +1006,7 @@ public final class GameEngine {
     public func drinkAle() -> Bool {
         guard canDrinkAle else { return false }
         state.pixels -= aleCost
-        state.aleRemaining = Tavern.aleDuration
+        state.aleRemaining = aleDuration
         state.aleCooldown = Tavern.aleCooldown * tunnel.aleCooldown * (has(.tankard) ? 0.5 : 1)
         emit(.aleStarted)
         return true

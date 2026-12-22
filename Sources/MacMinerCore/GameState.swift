@@ -81,6 +81,8 @@ public struct GameState: Codable, Sendable, Equatable {
     public var visitRemaining: Double = 0
     public var nextVisitIn: Double = Visit.first
     public var visitSerial: Int = 0
+    /// Everything the long game adds (v10).
+    public var late = LateGame()
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -94,8 +96,8 @@ public struct GameState: Codable, Sendable, Equatable {
 
     public func shardLevel(_ node: ShardNode) -> Int { shardTree[node, default: 0] }
 
-    /// Deepest point ever reached, across runs.
-    public var deepestEver: Int { max(bestDepth, maxDepth) }
+    /// Deepest point ever reached, across runs. Special shafts have records of their own.
+    public var deepestEver: Int { late.trial == nil ? max(bestDepth, maxDepth) : bestDepth }
 
     /// Balance in the given currency.
     public func balance(_ c: Currency) -> Big { c == .pixels ? pixels : gems }
@@ -115,7 +117,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case shiftLength, shiftRemaining, shiftSerial, shiftsDone, shiftSeconds
         case tunnel, tunnelDepth, paths, oath, seals, gifts, keptGift, order
         case pipName, pipBond, plumage, pipDay, pipCaresses
-        case journal, pagesRead, visit, visitRemaining, nextVisitIn, visitSerial
+        case journal, pagesRead, visit, visitRemaining, nextVisitIn, visitSerial, late
         case createdAt, lastSaved
     }
 
@@ -188,6 +190,7 @@ public struct GameState: Codable, Sendable, Equatable {
         visitRemaining = try c.decodeIfPresent(Double.self, forKey: .visitRemaining) ?? 0
         nextVisitIn = try c.decodeIfPresent(Double.self, forKey: .nextVisitIn) ?? Visit.first
         visitSerial = try c.decodeIfPresent(Int.self, forKey: .visitSerial) ?? 0
+        late = try c.decodeIfPresent(LateGame.self, forKey: .late) ?? LateGame()
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -260,6 +263,7 @@ public struct GameState: Codable, Sendable, Equatable {
         if visitRemaining != 0 { try c.encode(visitRemaining, forKey: .visitRemaining) }
         if nextVisitIn != Visit.first { try c.encode(nextVisitIn, forKey: .nextVisitIn) }
         if visitSerial != 0 { try c.encode(visitSerial, forKey: .visitSerial) }
+        if late != LateGame() { try c.encode(late, forKey: .late) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

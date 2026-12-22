@@ -112,16 +112,23 @@ public struct Biome: Sendable, Equatable {
     public let cycle: Int
     public let startDepth: Int
     public let endDepth: Int?
+    public var mine: Mine = .old
 
-    private static let baseNames = ["Topsoil", "Bedrock", "Crystal Caverns", "Magma Seams", "Ancient Core"]
     private static let starts = [0, 50, 200, 500, 1000]
     /// After 2000 m: 1000 m cycles of bedrock → crystals → magma → core (250 m each).
     static let cycleLength = 1000
     static let cycleStart = 2000
 
     public var name: String {
-        let base = Self.baseNames[style]
+        let base = Mine.biomes[mine]![style]
         return cycle == 0 ? base : "\(base) \(Self.roman(cycle + 1))"
+    }
+
+    /// Every mountain has the same borders, each with names and looks of its own.
+    public static func at(depth: Int, mine: Mine) -> Biome {
+        var b = at(depth: depth)
+        b.mine = mine
+        return b
     }
 
     public static func at(depth: Int) -> Biome {

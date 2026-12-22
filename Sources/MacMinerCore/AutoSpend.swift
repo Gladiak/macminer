@@ -33,9 +33,17 @@ extension GameEngine {
         guard byHand || !isPaused else { return SpendReport() }
         var r = SpendReport()
         // Cheapest node first, as in the Rebirth simulation.
-        while let node = ShardNode.allCases.filter({ canBuy($0) }).min(by: {
-            $0.cost(level: shardLevel($0)) < $1.cost(level: shardLevel($1))
-        }), buy(node) { r.add(node.name) }
+        while true {
+            let node = ShardNode.allCases.filter { canBuy($0) }.min { $0.cost(level: shardLevel($0)) < $1.cost(level: shardLevel($1)) }
+            let branch = MasteryNode.allCases.filter { canBuy($0) }.min { $0.cost(level: level($0)) < $1.cost(level: level($1)) }
+            if let branch, node.map({ branch.cost(level: level(branch)) <= $0.cost(level: shardLevel($0)) }) ?? true {
+                buy(branch)
+                r.add(branch.name)
+            } else if let node {
+                buy(node)
+                r.add(node.name)
+            } else { break }
+        }
 
         if isSavingForAle, drinkAle() { r.rounds += 1 }
         r.merge(spendBest(pixels: !isSavingForAle, shift: byHand))
@@ -48,7 +56,8 @@ extension GameEngine {
             if trainingCost(d) <= pixelsPerSecond * AutoSpend.offlineBuySeconds, train(d) { r.add(d.name) }
         }
         // Three finds an hour: the short scout is the best one when the next departure is never late.
-        if startExpedition(.short) { r.expeditionsSent += 1 }
+        // A map first: what is at the end of it is worth the trip.
+        if followMap() || startExpedition(.short) { r.expeditionsSent += 1 }
         return r
     }
 }

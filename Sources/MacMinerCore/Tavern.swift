@@ -142,6 +142,8 @@ extension GameEngine {
     /// What a round multiplies pixels by.
     public var aleStrength: Double { has(.strongBrew) ? Gift.brew : Tavern.aleMultiplier }
     public var aleMultiplier: Big { isAleActive ? Big(aleStrength) : .one }
+    /// Seconds a round lasts.
+    public var aleDuration: Double { Tavern.aleDuration * (has(.storyteller) ? 1.5 : 1) }
     public var aleCost: Big { (pixelsPerSecond / aleMultiplier * Tavern.aleCostSeconds).ceiled }
     public var canDrinkAle: Bool { state.oath != .dryTavern && !isAleActive && state.aleCooldown <= 0 && state.pixels >= aleCost && !aleCost.isZero }
 

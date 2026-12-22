@@ -3,11 +3,14 @@ import Foundation
 /// What can end up in the crew's journal.
 public enum JournalKind: String, Codable, Sendable, CaseIterable {
     case biome, guardian, relic, tunnel, road, gift, rebirth, oath, hire, dwarf, firstGem, diamond, shift, expedition, away, pip, mole, grotto, stranger, page
+    case ancient, find, combo, trade, rank, trial, mine, map
 
     /// The day keeps the entries that weigh most.
     var weight: Int {
         switch self {
-        case .rebirth, .oath, .relic: 10
+        case .rebirth, .oath, .relic, .rank: 10
+        case .ancient, .trade, .trial, .mine, .combo: 9
+        case .find, .map: 6
         case .biome, .firstGem, .hire, .dwarf: 8
         case .stranger, .pip, .tunnel: 7
         case .guardian, .page, .road, .gift: 6
@@ -41,10 +44,10 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
     /// Who writes it, by dwarf id.
     public var author: Int {
         switch kind {
-        case .biome, .rebirth, .tunnel, .oath, .dwarf: 0
-        case .guardian, .road, .gift, .grotto, .shift: 1
-        case .firstGem, .diamond, .relic, .mole, .expedition: 2
-        case .away, .hire, .pip, .stranger, .page: 3
+        case .biome, .rebirth, .tunnel, .oath, .dwarf, .rank, .mine: 0
+        case .guardian, .road, .gift, .grotto, .shift, .ancient, .combo: 1
+        case .firstGem, .diamond, .relic, .mole, .expedition, .map: 2
+        case .away, .hire, .pip, .stranger, .page, .find, .trade, .trial: 3
         }
     }
 
@@ -102,6 +105,23 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
         case .stranger:
             lines = ["A lamp, far off, where nobody digs. We waved. It waved back. I didn't sleep much.",
                      "That light again. \(bird) sang to it, the way you sing to someone you know."]
+        case .ancient:
+            lines = ["The \(w) went down in three goes. It said something at the end. Ilsa thinks it was “finally”.",
+                     "\(depth) m. The \(w) is gravel. I kept a piece. It is heavier in the evening."]
+        case .find:
+            lines = ["Something for the glass case: \(w). I wrote the label myself.", "Dug up a \(w). In my day you didn't find such things, you owned them."]
+        case .combo:
+            lines = ["Put two gifts in the same pocket by mistake. \(w)! I am calling it a plan.", "\(w). Nobody told us they did that together. Nobody ever tells us anything."]
+        case .trade:
+            lines = ["We have a \(w) now. There was a small ceremony. There was a large ale."]
+        case .rank:
+            lines = ["A letter from the Guild. We are “\(w)” now. I read it aloud, twice, slowly.", "\(w). My granny would have pretended not to be impressed."]
+        case .trial:
+            lines = ["An hour in the \(w). \(depth) m. My knees have filed a complaint.", "\(w), \(depth) m, one hour. The others say I told them it would be fun."]
+        case .mine:
+            lines = w == Mine.old.name ? ["Back to the \(w). It smells of us."] : ["New mountain: \(w). Same shovels. Different socks."]
+        case .map:
+            lines = ["Maggra came back with a map. It is a very good drawing of somewhere. Now to find out where."]
         case .page:
             lines = many ? ["\(count) pages today, same careful hand. I read them twice."] : ["Found a page in the rock. Ninth Company. Neat writing. Mine used to look like that."]
         }

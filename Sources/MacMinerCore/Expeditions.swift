@@ -3,6 +3,11 @@ import Foundation
 /// An expedition led by Maggra Deepdelve: real time away, a pack of rare gems back. Design: workbook §5b.
 public enum Expedition: Int, CaseIterable, Codable, Sendable, Identifiable {
     case short, deep, night
+    /// Where a map leads.
+    case map
+
+    /// The ones always on offer.
+    public static let usual: [Expedition] = [.short, .deep, .night]
 
     public var id: Int { rawValue }
 
@@ -11,6 +16,7 @@ public enum Expedition: Int, CaseIterable, Codable, Sendable, Identifiable {
         case .short: "Short scout"
         case .deep: "Deep survey"
         case .night: "Night march"
+        case .map: "Treasure hunt"
         }
     }
 
@@ -20,6 +26,7 @@ public enum Expedition: Int, CaseIterable, Codable, Sendable, Identifiable {
         case .short: 3600
         case .deep: 4 * 3600
         case .night: 8 * 3600
+        case .map: 2 * 3600
         }
     }
 
@@ -29,6 +36,7 @@ public enum Expedition: Int, CaseIterable, Codable, Sendable, Identifiable {
         case .short: 3
         case .deep: 10
         case .night: 18
+        case .map: 4
         }
     }
 
@@ -64,7 +72,7 @@ extension GameEngine {
 
     /// The pack of the expedition under way, decided by the seed and the expedition's number.
     public func expeditionLoot() -> ExpeditionLoot? {
-        currentExpedition.map { rareLoot(count: finds(of: $0), serial: state.expeditionSerial, salt: 55) }
+        currentExpedition.map { rareLoot(count: finds(of: $0) + letterGems, serial: state.expeditionSerial, salt: 55) }
     }
 
     /// `count` rare gems picked by the seed, valued at the deepest point ever reached.

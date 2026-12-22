@@ -43,6 +43,34 @@ public struct LostPage: Sendable, Identifiable {
         (2000, "The Clerk", "Someone has to stay between one shaft and the next and leave the pages where they will be found. I have the lamp, and the time. If you see a light far off in the rock, that is only me, checking your spelling."),
         (2500, "To the Boss", "You always read the last page first, so: hello. You are doing fine. It is a good crew, it always was. Mind the big one's knuckles, let the old one win an argument, and keep the bird warm. I have kept your place by the fire. There is no hurry."),
     ].enumerated().map { LostPage(number: $0.offset + 1, depth: $0.element.0, title: $0.element.1, raw: $0.element.2) }
+
+    private static func pages(_ list: [(Int, String, String)]) -> [LostPage] {
+        list.enumerated().map { LostPage(number: $0.offset + 1, depth: $0.element.0, title: $0.element.1, raw: $0.element.2) }
+    }
+
+    /// Other hands, other mountains.
+    static let elsewhere: [Mine: [LostPage]] = [
+        .frozen: pages([
+            (40, "The Kitchen", "I cook for the Fourth Company. I was told it would be a short job in the mountains, bring a coat. I brought two. I have never been so right about anything."),
+            (120, "Soup", "The soup freezes between the pot and the bowl. We have started to serve it by the slice. Nobody complains. Nobody can move their beard."),
+            (250, "Footprints", "Footprints in the snow this morning, going down, ahead of us. Small boots, a careful walk, and every so often a round hole, as if somebody leaned on a pencil."),
+            (400, "The Bird", "We have a canary too. Everyone does, it seems. She is called {bird}. She sleeps in the oven, with the door open. We have agreed not to use the oven."),
+            (550, "Clocks", "All the watches stopped at the same minute. The Boss says it is the cold. Lunch has been ready ever since. I keep it warm. It keeps being lunch."),
+            (750, "Guests", "Four dwarves came by, digging. Polite. They ate standing up and said it tasted like home. I asked which company. They looked at each other. The youngest said: this one, I think."),
+            (950, "The Heart", "It beats, down there. Once a winter. You would take it for a door closing, far away in a house you used to live in."),
+            (1200, "Leftovers", "They went on. I stayed, because somebody has to be where the soup is. If you are reading this you are hungry, and you are late, and it is still warm. Sit down. Wipe your boots."),
+        ]),
+        .sunken: pages([
+            (40, "The Bell", "My job is the bell. One stroke: tide in. Two strokes: tide out. Three strokes: I have never been told, and I have asked twice."),
+            (120, "Boots", "Everything washes up here in the end. Today, a boot. A right one. I put it on the shelf with the others. All right ones."),
+            (250, "The Diver", "The diver goes down every morning in his brass helmet and comes back with his pockets full of coral. He says there are streets. He says somebody has swept them."),
+            (400, "The Bird", "A canary in a sunken mine is an act of optimism. {bird} has learned to imitate the bell. This has led to some confusion, and one very fast lunch."),
+            (550, "Bottles", "I put a letter in a bottle and gave it to the tide. It came back in the evening with an answer. Neat handwriting. It said: received with thanks, please mind the punctuation."),
+            (750, "Low Water", "Lowest tide I ever saw. You could see all the way down, and at the bottom of the down there were lamps, and people at work. One of them looked up and waved. I rang once. It was all I could think of."),
+            (950, "Three Strokes", "I know now. Three strokes means: we have arrived. I heard it last night, from below. It was not my bell, and it was exactly my bell."),
+            (1200, "High Water", "The sea is patient. It takes a mountain a cup at a time and never forgets where it put it. I am leaving the bell to whoever comes next. It isn't difficult. You listen, and then you tell the others."),
+        ]),
+    ]
 }
 
 extension GameEngine {

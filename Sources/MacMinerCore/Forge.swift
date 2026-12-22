@@ -119,17 +119,20 @@ extension GameEngine {
         return inlaidGrades(gem) - replaced + nextGrade(gem, socket: socket)
     }
 
+    /// Finds needed for `grades` grades: a third fewer with the crystal collection.
+    func required(grades: Int) -> Int { has(FindSet.crystals) ? (Forge.required(grades: grades) * 2 + 2) / 3 : Forge.required(grades: grades) }
+
     /// Grades of `gem` the collection supports in total.
     public func supportedGrades(_ gem: GemType) -> Int {
         let found = state.gemsFound[gem, default: 0]
         var g = 0
-        while Forge.required(grades: g + 1) <= found { g += 1 }
+        while required(grades: g + 1) <= found { g += 1 }
         return g
     }
 
     /// Finds of `gem` still missing to inlay it in `socket` (0 when the collection allows it).
     public func findsMissing(_ gem: GemType, socket: Int) -> Int {
-        max(0, Forge.required(grades: gradesAfter(gem, socket: socket)) - state.gemsFound[gem, default: 0])
+        max(0, required(grades: gradesAfter(gem, socket: socket)) - state.gemsFound[gem, default: 0])
     }
 
     public func canInlay(_ gem: GemType, socket: Int) -> Bool {

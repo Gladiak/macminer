@@ -112,9 +112,9 @@ extension GameEngine {
     // MARK: Fork
 
     /// Two tunnels for each border and run, picked by the seed.
-    static func tunnels(at depth: Int, rebirths: Int, seed: UInt64) -> [Tunnel] {
+    static func tunnels(at depth: Int, rebirths: Int, seed: UInt64, count: Int = 2) -> [Tunnel] {
         var left = Tunnel.offered
-        return (0..<2).map { i in
+        return (0..<count).map { i in
             left.remove(at: min(left.count - 1, Int(WorldHash.unit(depth, rebirths * 2 + i, 61, seed: seed) * Double(left.count))))
         }
     }
@@ -125,7 +125,7 @@ extension GameEngine {
     /// The two tunnels to choose from (nil: nothing to choose).
     public var forkOffer: [Tunnel]? {
         guard biome.startDepth > 0, state.tunnel == nil || state.tunnelDepth != biome.startDepth else { return nil }
-        return Self.tunnels(at: biome.startDepth, rebirths: state.rebirths, seed: state.seed)
+        return Self.tunnels(at: biome.startDepth, rebirths: state.rebirths, seed: state.seed, count: has(.bedrock) ? 3 : 2)
     }
 
     // MARK: Roads
@@ -139,24 +139,43 @@ extension GameEngine {
     }
 
     /// Damage against a guardian, before clicks and relics.
-    public var guardianDamageFactor: Double { (has(.giantSlayer) ? 2 : 1) * (has(.glassHammer) ? 0.5 : 1) }
+    public var guardianDamageFactor: Double {
+        (has(.giantSlayer) ? 2 : 1) * (has(.glassHammer) && !has(.shatter) ? 0.5 : 1) * tradeGuardian / (1 - 0.1 * masteryEffect(.guardianLore))
+    }
 
     // MARK: Together
 
     /// A tunnel's number, without its drawback when the crew has the Old Maps.
     private func mapped(_ x: Double) -> Double { has(.oldMaps) ? max(1, x) : x }
 
-    var choiceDamage: Double { mapped(tunnel.damage) * state.order.damage * giftDamage * (has(.keenEdge) ? 1.1 : 1) * (has(.steamDrill) ? 1.12 : 1) }
-    var choiceSwings: Double { giftSwings * (has(.workSong) ? 1.1 : 1) }
-    var choicePixels: Double { mapped(tunnel.pixels) * state.order.pixels * giftPixels * (has(.bigWheels) ? 1.12 : 1) }
-    var choiceGemChance: Double { mapped(tunnel.gemChance) * state.order.gemChance * giftGemChance * (has(.sieve) ? 1.2 : 1) }
-    var choiceGemValue: Double { mapped(tunnel.gemValue) }
-    var veinRate: Double { mapped(tunnel.veinRate) }
-    var choiceOffline: Double { tunnel.offline * (has(.nightCrew) ? 1.3 : 1) }
+    var choiceDamage: Double { mapped(tunnel.damage) * state.order.damage * giftDamage * (has(.keenEdge) ? 1.1 : 1) * (has(.steamDrill) ? 1.12 : 1) * mineDamage * gravity }
+    var choiceSwings: Double {
+        giftSwings * tradeSwings * mineSwings * trialSwings * (has(.workSong) ? 1.1 : 1) * (has(FindSet.frozen) && isAleActive ? 1.25 : 1)
+    }
+    var choicePixels: Double {
+        mapped(tunnel.pixels) * (has(FindSet.core) ? state.order.freePixels : state.order.pixels) * giftPixels * (has(.bigWheels) ? 1.12 : 1)
+            * (isVeinActive && masteryEffect(.motherVein) > 0 ? MasteryNode.veinPixels : 1)
+    }
+    var choiceGemChance: Double {
+        mapped(tunnel.gemChance) * (has(FindSet.core) ? state.order.freeGemChance : state.order.gemChance) * giftGemChance * (has(.sieve) ? 1.2 : 1)
+            * mineGemChance * (has(TradePair.moonlight) ? 1.1 : 1)
+    }
+    var choiceGemValue: Double {
+        mapped(tunnel.gemValue) * (has(.appraiser) ? 1.15 : 1) * (1 + 0.12 * masteryEffect(.keenEyes)) * (has(.motherLode) && isVeinActive ? 2 : 1)
+    }
+    var veinRate: Double { mapped(tunnel.veinRate) * (has(.dowser) ? 1.4 : 1) * (1 + 0.2 * masteryEffect(.restlessVeins)) }
+    var choiceOffline: Double { tunnel.offline * (has(.nightCrew) ? 1.3 : 1) * tradeAway * (has(FindSet.sunken) ? 1.5 : 1) }
 
     /// Average DPS multiplier of the dynamite in this tunnel.
-    func explosionMultiplier(level l: Int) -> Big { .one + Effects.dynamiteSeconds(l) / Balance.dynamiteInterval * mapped(tunnel.explosions) * (has(.powderKeg) ? 2 : 1) }
+    func explosionMultiplier(level l: Int) -> Big {
+        .one + Effects.dynamiteSeconds(l) / dynamiteInterval * mapped(tunnel.explosions) * blast
+    }
+    private var blast: Double {
+        (has(.powderKeg) ? 2 : 1) * (has(GiftCombo.fireworks) ? 1.5 : 1) * (has(.powderman) ? 1.35 : 1) * (1 + 0.15 * masteryEffect(.bigCharge)) * trialBlast
+    }
 
-    /// A choice of the player is waiting: a guardian's gift, a fork or a tool's road.
-    public var hasChoice: Bool { giftOffer != nil || forkOffer != nil || pathToChoose != nil }
+    /// A choice of the player is waiting: a gift, a fork, a tool's road, a dwarf's trade, a letter, a mastery.
+    public var hasChoice: Bool {
+        giftOffer != nil || forkOffer != nil || pathToChoose != nil || tradeToChoose != nil || letterToAnswer != nil || isMasteryOpen && state.late.mastery == nil
+    }
 }

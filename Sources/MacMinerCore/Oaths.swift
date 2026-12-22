@@ -59,7 +59,8 @@ extension GameEngine {
 
     /// Highest level the current oath allows for an upgrade.
     public func levelCap(_ id: UpgradeID) -> Int? {
-        switch (state.oath, id) {
+        if trial == .lonePick { return id == .pickaxe ? nil : 0 }
+        return switch (state.oath, id) {
         case (.noPowder, .dynamite), (.singleLamp, .lantern): 0
         case (.smallCrew, .squad): Oath.smallCrewLevel
         default: nil

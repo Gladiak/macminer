@@ -39,6 +39,15 @@ public enum Guardian: Int, CaseIterable, Sendable {
         case .warden: "Core Warden"
         }
     }
+
+    /// The cousins in the other mountains.
+    public func name(in mine: Mine) -> String {
+        switch mine {
+        case .old: name
+        case .frozen: ["Snow Troll", "Ice Golem", "Frost Wyrm", "Winter Warden"][rawValue]
+        case .sunken: ["Mud Troll", "Coral Golem", "Tide Wyrm", "Drowned Warden"][rawValue]
+        }
+    }
 }
 
 /// What some guardians leave the first time they fall: the first ten, then one every 200 m down to 2,000 m. Relics change a rule instead of multiplying the
@@ -111,7 +120,7 @@ extension GameEngine {
 
     /// HP of a layer, guardian included.
     public func layerHP(_ depth: Int) -> Big {
-        Balance.hp(depth: depth) * (Guardian.isAt(depth) ? Guardian.toughness : 1)
+        Balance.hp(depth: depth) * (Guardian.isAt(depth) ? (Ancient.isAt(depth) ? Ancient.toughness : Guardian.toughness) * (trial == .stair ? Trial.stairToughness : 1) : 1)
     }
 
     /// Seconds to break what is left of the current layer.
@@ -121,7 +130,8 @@ extension GameEngine {
 
     /// The rare gems of the guardian at `depth`, different in every run.
     func guardianLoot(_ depth: Int) -> ExpeditionLoot {
-        rareLoot(count: Guardian.finds + tunnel.guardianFinds + (has(.spoils) ? Gift.extraFinds : 0), serial: depth &+ state.rebirths &* 100_003, salt: 57)
+        rareLoot(count: Guardian.finds + tunnel.guardianFinds + (has(.spoils) ? Gift.extraFinds : 0) + (has(TradePair.spoilsOfWar) ? 1 : 0)
+            + (Ancient.isAt(depth) ? Ancient.finds : 0), serial: depth &+ state.rebirths &* 100_003, salt: 57)
     }
 
     /// Whole layers `damage` breaks from an intact layer at the current depth, stopping at guardians on the way.
@@ -150,9 +160,9 @@ extension GameEngine {
     }
 
     /// Rare gems an expedition brings back.
-    public func finds(of x: Expedition) -> Int { x.finds + (has(.compass) ? 1 : 0) }
+    public func finds(of x: Expedition) -> Int { x.finds + (has(.compass) ? 1 : 0) + (has(TradePair.tallTales) ? 1 : 0) }
     /// Rare gems of a full shift.
-    public func finds(of s: WorkShift) -> Int { s.finds + (has(.hourglass) ? 1 : 0) }
+    public func finds(of s: WorkShift) -> Int { (s.finds + (has(.hourglass) ? 1 : 0)) * (has(.doubleShift) ? 2 : 1) }
     /// Share of the gems that comes back when a socket is emptied.
     public var refundShare: Double { has(.tongs) ? 1 : 0.5 }
 }

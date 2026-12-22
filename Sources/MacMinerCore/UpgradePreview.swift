@@ -72,7 +72,7 @@ extension GameEngine {
             let a = Effects.dynamiteSeconds(l), b = Effects.dynamiteSeconds(n)
             let ma = explosionMultiplier(level: l), mb = explosionMultiplier(level: n)
             return UpgradePreview(stat: "Each explosion is worth", before: l == 0 ? "—" : "\(f(a)) s", after: "\(f(b)) s",
-                                  note: "of digging, one every \(Int(Balance.dynamiteInterval)) s",
+                                  note: "of digging, one every \(Int(dynamiteInterval)) s",
                                   gain: pct(ma, mb), gainUnit: "pixels/s", milestoneLevel: ms, milestoneText: "×2")
         case .geologist:
             let a = Effects.geologistMultiplier(l), b = Effects.geologistMultiplier(n)

@@ -987,7 +987,7 @@ struct GuardianTests {
     /// How long the crew takes on each guardian, playing "Spend best" all the time.
     @Test func guardianPacing() {
         let e = GameEngine(state: GameState(seed: 11))
-        var t = 0.0, met: [Int: Double] = [:], fights: [String] = [], longest = 0.0
+        var t = 0.0, met: [Int: Double] = [:], fights: [String] = [], longest = 0.0, ancient = 0.0
         while t < 86400, e.state.maxDepth <= 500 {
             if e.guardian != nil, met[e.state.depth] == nil { met[e.state.depth] = t }
             let d = e.state.depth
@@ -995,12 +995,13 @@ struct GuardianTests {
             e.spendBest()
             if let start = met[d], e.state.depth != d {
                 fights.append("\(d) m \(NumberFormat.duration(t - start))")
-                longest = max(longest, t - start)
+                if Ancient.isAt(d) { ancient = t - start } else { longest = max(longest, t - start) }
             }
         }
         print("GUARDIANS \(fights.joined(separator: " · "))")
         #expect(e.relicsFound == 5)
         #expect(longest < 2 * 3600, "an event, not a wall")
+        #expect(ancient > longest && ancient < 5 * 3600, "an ancient one is a bigger event, unprepared too")
     }
 }
 
@@ -1061,6 +1062,9 @@ struct ShiftTests {
         s.pixels = Big(1e15); s.gems = Big(1e6); s.shards = 10; s.lifetimeShards = 10
         s.hires = Set(Hire.allCases)
         let hand = GameEngine(state: s), auto = GameEngine(state: s)
+        // The journal writes down the second: the same one for both.
+        let clock = Date()
+        (hand.now, auto.now) = ({ clock }, { clock })
         let r = hand.autoSpend(byHand: true)
         #expect(r == auto.autoSpend() && hand.state == auto.state)
         #expect(r.expeditionsSent == 1 && hand.state.shards < 10 && hand.level(.elevator) == auto.level(.elevator))

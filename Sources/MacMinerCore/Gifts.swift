@@ -60,7 +60,10 @@ extension GameEngine {
     public func has(_ g: Gift) -> Bool { state.gifts.contains(g) }
 
     /// Guardians behind the crew in this run, plus the gift the Strongbox carried over. A shaft that starts deep finds their gifts at the entrance.
-    var giftsEarned: Int { min(Gift.allCases.count, max(0, (state.depth - 1) / Guardian.spacing) + (state.keptGift ? 1 : 0)) }
+    var giftsEarned: Int {
+        let guardians = max(0, (state.depth - 1) / Guardian.spacing)
+        return min(Gift.allCases.count, trial == .draft ? Trial.draftGifts : guardians * (trial == .stair ? 2 : 1) + (state.keptGift ? 1 : 0))
+    }
     /// Gifts not chosen yet.
     public var giftsWaiting: Int { max(0, giftsEarned - state.gifts.count) }
 
@@ -86,11 +89,11 @@ extension GameEngine {
     // Together, by what they change.
     var giftDamage: Double {
         (has(.trophyWall) ? 1 + 0.04 * Double(relicsFound) : 1) * (has(.cursedPick) ? 1.4 : 1) * (has(.overtime) && isOnShift ? 1.5 : 1)
-            * (has(.snowball) ? 1 + 0.05 * Double(state.gifts.count) : 1)
+            * (has(.snowball) ? 1 + 0.05 * Double(state.gifts.count) : 1) * (has(.avalanche) ? 1.25 : 1)
     }
-    var giftSwings: Double { has(.drillSergeant) ? 1 + 0.01 * Double(state.dwarfLevels.values.reduce(0, +)) : 1 }
-    var giftPixels: Double { (has(.glassHammer) ? 1.4 : 1) * (has(.goldenRubble) ? 1 + gemChance : 1) }
-    var giftGemChance: Double { has(.cursedPick) ? 0.5 : 1 }
+    var giftSwings: Double { (has(.drillSergeant) ? 1 + 0.01 * Double(state.dwarfLevels.values.reduce(0, +)) : 1) * (has(.bootCamp) ? 1.15 : 1) }
+    var giftPixels: Double { (has(.glassHammer) ? 1.4 : 1) * (has(.goldenRubble) ? 1 + gemChance : 1) * (has(.liquidGold) && isAleActive ? 1.3 : 1) }
+    var giftGemChance: Double { has(.cursedPick) && !has(.devilsBargain) ? 0.5 : 1 }
 }
 
 /// Where the crew puts its strength. Free to change at any time: the point is to match it to what comes next
@@ -148,6 +151,9 @@ public enum CrewOrder: String, CaseIterable, Codable, Sendable, Identifiable {
         case .prospect: 1.4
         }
     }
+    /// The same without what it takes (the core collection of the Museum).
+    var freePixels: Double { self == .dig ? 1 / 1.6 : max(1, pixels) }
+    var freeGemChance: Double { self == .dig ? 1 / 1.6 : max(1, gemChance) }
 }
 
 /// A crack that glitters in the working layer while the player watches. Hitting it is worth seconds of digging, more
