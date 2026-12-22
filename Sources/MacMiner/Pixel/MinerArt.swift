@@ -33,7 +33,7 @@ enum MinerArt {
         Station(x: 91, rowsUp: 0, flip: false, loops: 5, offset: 0.02),
         Station(x: 112, rowsUp: 2, flip: false, loops: 4, offset: 0.49),
         Station(x: 71, rowsUp: 2, flip: true, loops: 4, offset: 0.32),
-        Station(x: 148, rowsUp: 4, flip: false, loops: 3, offset: 0.92),
+        Station(x: 144, rowsUp: 4, flip: false, loops: 3, offset: 0.92),
     ]
 
     static func portrait(_ id: Int) -> PixelImage {

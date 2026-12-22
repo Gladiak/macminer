@@ -26,7 +26,6 @@ enum MineArt {
         palette([0x644022, 0xb77527, 0xdfa637, 0xffda62, 0xffffae]),
     ]
     private static let aqua = palette([0x0b3d60, 0x09689a, 0x0db7ce, 0x63f9ee, 0xebffff])
-    private static let lamps = [(45, 22), (136, 22)]
     private static let earth: [[RGBA]] = [
         palette([0x281a14, 0x443020, 0x633f27, 0x855634, 0xa47242, 0xc3905e, 0xecc78c]),
         palette([0x171820, 0x2d303a, 0x404550, 0x59606b, 0x78838b, 0xa6aaac, 0xe3ddc1]),
@@ -50,7 +49,8 @@ enum MineArt {
             }
         }
     }
-    static func slab(_ biome: Biome, variant k: Int, surface: Bool) -> PixelImage {
+    /// `surface`: the block has open air above it. `meadow`: it is the natural ground, with grass.
+    static func slab(_ biome: Biome, variant k: Int, surface: Bool, meadow: Bool = false) -> PixelImage {
         var c = PixelCanvas(width: 24, height: 24)
         let t = biome.style
         let shift = Double(biome.cycle) * 23
@@ -128,7 +128,7 @@ enum MineArt {
         if surface {
             for x in 0..<24 {
                 let n = noise(x / 3, k)
-                if t == 0 {
+                if meadow && t == 0 {
                     let v = 4 + n % 3 + noise(x, k) % 2
                     c.fill(x, 0, 1, v + 2, foliage[0])
                     c.fill(x, 0, 1, v + 1, foliage[1])
@@ -190,9 +190,25 @@ enum MineArt {
     }
 
     // MARK: Environment
+
+    /// Screen height of the block being dug when a layer has just broken its last crack.
     static let floor = 70
+    /// Columns the crew never digs: the walls of the shaft, always there on both sides.
+    static let wallWidth = 26
+    /// The meadow: natural ground level on the walls. The terraces start here and are dug down.
+    static let surfaceRow = -4
+
+    /// Rows above the working layer at which a column has been dug, or nil for the walls.
+    static func rowsUp(column c: Int) -> Int? {
+        let x = MineScene.OX + c * MineScene.T + MineScene.T / 2
+        let a = min(x, 183 - x)
+        return a < wallWidth ? nil : (floor - height(x)) / MineScene.T
+    }
+
+    /// Ground profile around the crew, in screen pixels. The walls reach past the top.
     static func height(_ x: Int) -> Int {
         let a = min(x, 183 - x)
+        if a < wallWidth { return 0 }
         if a < 50 { return 22 }
         if a < 62 { return 34 }
         if a < 74 { return 46 }
@@ -232,339 +248,395 @@ enum MineArt {
             }
         }
     }
-    private static func background(_ c: inout PixelCanvas, _ t: Int) {
-        let a = accents[t]
-        let p = rock[t]
-        let back = palette([0x172b2a, 0x101b2c, 0x17153a, 0x230f23, 0x102e33])[t]
-        let light = palette([0xbec953, 0x5586a0, 0x6957cc, 0xf95116, 0x429789])[t]
+    // MARK: Backdrop
+
+    /// The far side of the shaft scrolls slower than the walls. Panels repeat without a seam.
+    static let panelHeight = 144
+    static let parallax = 0.55
+    /// Screen height at which the backdrop and the foreground agree on the depth.
+    private static let parallaxAnchor = 40.0
+    /// Rows of the forest picture above the ground line of the backdrop.
+    static let skyHeight = 82
+
+    /// Screen position of the backdrop at a given row of the world.
+    static func backdropY(row: Int, camera: Double) -> Double {
+        parallaxAnchor + (Double(row * MineScene.T) - camera - parallaxAnchor) * parallax
+    }
+
+    /// The forest behind the meadow: only the first meters have it.
+    static func sky() -> PixelImage {
+        var c = PixelCanvas(width: 184, height: skyHeight)
+        let back = RGBA(0x172b2a), light = RGBA(0xbec953)
         c.clear(back)
         c.glow(93, 20, 90, light, 0.7)
         for x in 0..<184 {
             let v = noise(x / 6, 27)
             let h = 16 + v % 27 + noise(x / 3, 10) % 5
-            c.fill(x, h, 1, 73 - h, back.alpha(0.55))
+            c.fill(x, h, 1, skyHeight - h, back.alpha(0.55))
             if v % 4 == 0 { c.fill(x, 0, 1, 64, back.alpha(0.34)) }
         }
-        switch t {
-        case 0:
-            for i in [20, 39, 69, 101, 127, 164] {
-                c.line(i, 0, i - 34, 64, RGBA(0xffed91, alpha: 16), 3)
-                for x in 0..<(i % 7 + 4) { c.line(i + x, 0, i + x - 34, 64, RGBA(0xfff69d, alpha: 20)) }
-            }
-            for (x, d) in [(7, 1), (182, -1)] {
-                for j in 0..<5 {
-                    let xx = x + 13 * j * d
-                    let stem = [(xx, -4), (xx + 4 * d, 5), (xx + 12 * d, 8), (xx + 13 * d, 15), (xx + 19 * d, 23 + j * 4)]
-                    c.path(stem, RGBA(0x302021), max(2, 7 - j))
-                    c.path(stem, RGBA(0x683728), max(1, 4 - j))
-                    c.path([(xx + 12 * d, 8), (xx + 19 * d, 9), (xx + 25 * d, 16)], RGBA(0x452a24), 2)
-                    for k in 0..<4 {
-                        let yy = 2 + noise(j, k) % 5
-                        c.oval(xx + k * 3 * d, 0, 6, yy, RGBA(0x203422))
-                        c.oval(xx + k * 3 * d, 0, 5, yy - 1, RGBA(0x375323))
-                    }
+        for i in [20, 39, 69, 101, 127, 164] {
+            c.line(i, 0, i - 34, 64, RGBA(0xffed91, alpha: 16), 3)
+            for x in 0..<(i % 7 + 4) { c.line(i + x, 0, i + x - 34, 64, RGBA(0xfff69d, alpha: 20)) }
+        }
+        for (x, d) in [(7, 1), (182, -1)] {
+            for j in 0..<5 {
+                let xx = x + 13 * j * d
+                let stem = [(xx, -4), (xx + 4 * d, 5), (xx + 12 * d, 8), (xx + 13 * d, 15), (xx + 19 * d, 23 + j * 4)]
+                c.path(stem, RGBA(0x302021), max(2, 7 - j))
+                c.path(stem, RGBA(0x683728), max(1, 4 - j))
+                c.path([(xx + 12 * d, 8), (xx + 19 * d, 9), (xx + 25 * d, 16)], RGBA(0x452a24), 2)
+                for k in 0..<4 {
+                    let yy = 2 + noise(j, k) % 5
+                    c.oval(xx + k * 3 * d, 0, 6, yy, RGBA(0x203422))
+                    c.oval(xx + k * 3 * d, 0, 5, yy - 1, RGBA(0x375323))
                 }
             }
-            c.glow(90, 1, 38, RGBA(0xffdc62), 0.38)
+        }
+        c.glow(90, 1, 38, RGBA(0xffdc62), 0.38)
+        return c.image
+    }
+
+    private static let far = [
+        palette([0x1a1014, 0x2a1a1b, 0x382321, 0x4a2f28]),
+        palette([0x0d1420, 0x172130, 0x202d3e, 0x2d3d50]),
+        palette([0x110f2a, 0x1c1940, 0x272354, 0x37316e]),
+        palette([0x190d18, 0x2a141c, 0x3a1c20, 0x522824]),
+        palette([0x0a191f, 0x12282d, 0x1a373a, 0x28504e]),
+    ]
+
+    /// Far wall of the shaft, one repeating panel for each biome.
+    static func wall(style t: Int) -> PixelImage {
+        let H = panelHeight
+        var c = PixelCanvas(width: 184, height: H)
+        let a = accents[t], p = far[t]
+        c.clear(p[0])
+        if t == 0 {
+            for j in 0..<150 {
+                let x = noise(j, 61) % 184, y = noise(61, j) % H
+                let w = 3 + noise(j, 3) % 6, h = 2 + noise(j, 5) % 3
+                wrapped(H) { dy in
+                    c.oval(x, y + dy, w, h, p[1])
+                    c.oval(x, y + dy - 1, w - 1, h - 1, p[1 + noise(j, 7) % 2])
+                    c.fill(x - w / 2, y + dy - h, w, 1, p[3].alpha(0.5))
+                }
+            }
+        } else {
+            let course = t == 4 ? 12 : 9
+            for k in 0..<(H / course) {
+                var x = -(noise(k, t) % 12)
+                while x < 184 {
+                    let w = (t == 4 ? 17 : 9) + noise(x, k + t) % 9
+                    let tone = 1 + (noise(x + 3, k * 5 + t) % 5 == 0 ? 1 : 0)
+                    c.fill(x, k * course, w - 1, course - 1, p[tone])
+                    c.fill(x + 1, k * course, w - 3, 1, p[tone + 1].alpha(0.7))
+                    x += w
+                }
+            }
+        }
+        switch t {
+        case 0:
+            for (x, d) in [(33, 1), (52, -1), (76, 1), (119, -1), (138, 1), (153, -1)] {
+                let y = noise(x, 40) % H
+                let root = [(x, y), (x + 5 * d, y + 14), (x + 2 * d, y + 28), (x + 8 * d, y + 43), (x + 5 * d, y + 60)]
+                wrapped(H) { dy in
+                    let shape = root.map { ($0.0, $0.1 + dy) }
+                    c.path(shape, RGBA(0x1c1013), 4)
+                    c.path(shape, RGBA(0x4c2b24), 2)
+                    c.path([(x + 2 * d, y + 28 + dy), (x - 6 * d, y + 38 + dy), (x - 7 * d, y + 48 + dy)], RGBA(0x40241f))
+                }
+            }
         case 1:
-            for x in [57, 86, 103, 127] {
-                c.fill(x, 0, 5, 67, RGBA(0x15212c))
-                c.fill(x + 1, 0, 1, 67, RGBA(0x2a3943))
+            for x in [38, 140] {
+                c.fill(x - 1, 0, 8, H, RGBA(0x11131d))
+                c.fill(x, 0, 6, H, RGBA(0x4a2f2a))
+                c.fill(x + 1, 0, 2, H, RGBA(0x6d452f))
             }
-            for (x, d) in [(23, 1), (161, -1)] {
-                c.line(x, 30, x + d * 29, 1, RGBA(0x17141c), 7)
-                c.line(x, 30, x + d * 29, 1, RGBA(0x654131), 4)
-                c.line(x, 30, x + d * 29, 1, RGBA(0x895639))
-                c.fill(x - 4, 0, 8, 35, RGBA(0x181521))
-                c.fill(x - 3, 0, 6, 35, RGBA(0x57352c))
-                c.fill(x - 2, 0, 2, 35, RGBA(0x845132))
-                c.fill(x - 4, 12, 8, 4, RGBA(0x2e3541))
-                c.fill(x - 4, 12, 8, 1, RGBA(0x76808a))
-                c.plot(x, 14, RGBA(0xc3b387))
-            }
-            for y in [2, 35] {
-                c.fill(11, y, 162, 5, RGBA(0x21181e))
-                c.fill(11, y, 162, 3, RGBA(y == 2 ? 0x7d5036 : 0x49302a))
-                c.fill(11, y, 162, 1, RGBA(y == 2 ? 0xad7241 : 0x695045))
-                for x in stride(from: 26, to: 170, by: 24) {
-                    c.fill(x, y, 4, 5, RGBA(0x384051))
+            for (k, y) in [16, 88].enumerated() {
+                c.line(43, y + 24, 65, y + 4, RGBA(0x17141c), 6)
+                c.line(43, y + 24, 65, y + 4, RGBA(0x54362d), 4)
+                c.line(141, y + 24, 119, y + 4, RGBA(0x17141c), 6)
+                c.line(141, y + 24, 119, y + 4, RGBA(0x54362d), 4)
+                c.fill(20, y, 144, 7, RGBA(0x14121b))
+                c.fill(20, y, 144, 5, RGBA(0x5f3d2f))
+                c.fill(20, y, 144, 1, RGBA(0x8f5f3c))
+                for x in [38, 88, 140] {
+                    c.fill(x, y, 5, 6, RGBA(0x384051))
                     c.plot(x + 1, y + 1, RGBA(0x999590))
                 }
+                let x = k == 0 ? 72 : 110
+                c.fill(x, y + 6, 1, 7, RGBA(0x936439))
+                c.glow(x, y + 17, 26, RGBA(0xffa820), 0.6)
+                lantern(&c, x, y + 17)
             }
-            for x in [63, 121] {
-                c.line(x, 7, x, 28, RGBA(0x261921))
-                for k in stride(from: 7, to: 26, by: 3) { c.fill(x, k, 2, 2, RGBA(0x52444a)) }
-            }
-            c.loop(84, 8, 5, RGBA(0x211825), 3)
-            c.loop(84, 8, 5, RGBA(0x98704c))
-            c.fill(83, 7, 3, 3, RGBA(0x895033))
-            c.plot(84, 8, RGBA(0xffd475))
-            c.fill(79, 9, 1, 16, RGBA(0x936439))
-            c.fill(89, 9, 1, 7, RGBA(0x936439))
-            c.fill(88, 16, 3, 2, RGBA(0x392834))
-            c.fill(89, 18, 1, 2, RGBA(0x896a55))
         case 2:
-            for j in 0..<22 {
-                let x = 7 + j * 8
-                let h = noise(x, 55) % 24 + 8
-                c.shard(x, 47, h + 10, 5, (j % 5 - 2) * 3, palette([0x1d1b46, 0x25235e, 0x332d79, 0x42399a, 0x6050a0]))
-            }
-            for x in stride(from: 0, to: 184, by: 4) {
-                let h = (noise(x, 4) % 12 + 4) * abs(x - 92) / 80 + 1
-                for y in 0...h {
-                    let w = 3 - y * 3 / h
-                    c.fill(x - w, y, w * 2 + 1, 1, p[1])
-                    c.plot(x + w, y, p[3])
+            for (x, y, s) in [(36, 60, 1), (149, 38, -1), (62, 132, 1), (128, 112, -1), (94, 84, 1)] {
+                wrapped(H) { dy in
+                    c.glow(x, y + dy - 14, 34, x % 2 == 0 ? RGBA(0x4abde8) : RGBA(0x8d5cf0), 0.32)
+                    for j in 0..<5 {
+                        let h = 14 + noise(x, j) % 20
+                        c.shard(x + (j - 2) * 6, y + dy, h, 3 + noise(j, x) % 2, (j - 2) * 3 + s,
+                                palette([0x1d1b46, 0x282568, 0x383188, 0x4c42ab, 0x7363bd]))
+                    }
+                    c.fill(x - 17, y + dy, 35, 4, p[0])
+                    c.fill(x - 16, y + dy, 33, 2, p[3])
+                    c.fill(x - 14, y + dy, 26, 1, RGBA(0x5a50a0))
                 }
             }
-            c.glow(93, 26, 38, RGBA(0x4abde8), 0.36)
         case 3:
-            for x in [10, 43, 78, 99, 128, 168] {
-                let h = noise(x, 4) % 13 + 3
-                c.glow(x, 26, 30, RGBA(0xff4b0d), 0.5)
-                c.fill(x - 3, 0, 7, 66, RGBA(0x8c2117))
-                c.fill(x - 1, 0, 4, 66, RGBA(0xed4812))
-                c.fill(x, 0, 2, 66, RGBA(0xff9519))
-                c.fill(x - 1, h, 1, 22, RGBA(0xffba24))
-            }
-            for x in 0..<184 {
-                let h = 2 + noise(x / 5, 1) % 10
-                c.fill(x, 0, 1, h + 1, RGBA(0x952b1a))
-                c.fill(x, 0, 1, h, RGBA(0x211321))
-                let u = (noise(x / 9, 12) % 16) + 34
-                c.fill(x, u, 1, 68 - u, RGBA(0x31131c))
-            }
-            c.glow(90, 33, 65, RGBA(0xff6a16), 0.22)
-        default:
-            for x in [18, 43, 61, 123, 141, 166] {
-                c.fill(x - 5, 0, 10, 57, RGBA(0x132627))
-                c.fill(x - 3, 0, 6, 57, RGBA(0x33534b))
-                c.fill(x - 2, 0, 1, 57, RGBA(0x597362))
-                for y in [5, 13, 35] {
-                    c.fill(x - 6, y, 12, 5, RGBA(0x18272a))
-                    c.fill(x - 6, y, 12, 1, a[1])
-                    c.fill(x - 5, y + 1, 10, 1, a[2])
-                    c.fill(x - 5, y + 2, 10, 1, a[0])
+            for x in [47, 84, 137] {
+                for k in 0..<4 { wrapped(H) { dy in c.glow(x, 18 + k * 36 + dy, 32, RGBA(0xff4b0d), 0.36) } }
+                for y in 0..<H {
+                    let sway = roundInt(2 * sin(Double(y) * 4 * .pi / Double(H) + Double(x)))
+                    let w = 2 + roundInt(1.5 * cos(Double(y) * 6 * .pi / Double(H) + Double(x)))
+                    c.fill(x + sway - w - 1, y, w * 2 + 3, 1, RGBA(0x5c1a17))
+                    c.fill(x + sway - w, y, w * 2 + 1, 1, RGBA(0xa42d14))
+                    c.fill(x + sway - 1, y, 2, 1, RGBA(0xec6413))
+                    if noise(x, y / 5) % 3 == 0 { c.plot(x + sway, y, RGBA(0xffba34)) }
                 }
             }
-            c.oval(92, 20, 18, 18, RGBA(0x10252b))
-            c.loop(92, 20, 17, a[0], 3)
-            c.loop(92, 20, 17, a[2])
-            c.loop(92, 20, 13, a[1])
+        default:
+            for x in [40, 61, 122, 143] {
+                c.fill(x - 5, 0, 11, H, RGBA(0x0c1b1f))
+                c.fill(x - 3, 0, 7, H, RGBA(0x2b4843))
+                c.fill(x - 2, 0, 1, H, RGBA(0x4b6758))
+                for y in [6, 14, 78, 86] {
+                    c.fill(x - 6, y, 13, 4, RGBA(0x18272a))
+                    c.fill(x - 6, y, 13, 1, a[1])
+                    c.fill(x - 5, y + 1, 11, 1, a[2])
+                    c.fill(x - 5, y + 2, 11, 1, a[0])
+                }
+            }
+            c.oval(92, 46, 18, 18, RGBA(0x10252b))
+            c.loop(92, 46, 17, a[0], 3)
+            c.loop(92, 46, 17, a[2])
+            c.loop(92, 46, 13, a[1])
             for j in 0..<16 {
                 let angle = Double(j) * Double.pi / 8
-                let x = 92 + roundInt(15 * cos(angle))
-                let y = 20 + roundInt(15 * sin(angle))
-                c.fill(x - 1, y - 1, 2, 2, a[j % 4 == 0 ? 4 : 2])
+                c.fill(91 + roundInt(15 * cos(angle)), 45 + roundInt(15 * sin(angle)), 2, 2, a[j % 4 == 0 ? 4 : 2])
             }
-            c.glow(92, 20, 22, RGBA(0xffb837), 0.55)
-            c.path([(92, 10), (99, 20), (92, 30), (85, 20), (92, 10)], a[2], 2)
-            c.path([(92, 10), (99, 20), (92, 30), (85, 20), (92, 10)], a[4])
-            c.glow(92, 20, 10, aqua[2], 0.7)
+            c.glow(92, 46, 22, RGBA(0xffb837), 0.5)
+            let gem = [(92, 36), (99, 46), (92, 56), (85, 46), (92, 36)]
+            c.path(gem, a[2], 2)
+            c.path(gem, a[4])
+            c.glow(92, 46, 10, aqua[2], 0.7)
             for i in -5...5 {
                 let w = 3 - abs(i) * 3 / 5
-                c.fill(92 - w, 20 + i, w + 1, 1, aqua[3])
-                c.fill(93, 20 + i, w, 1, aqua[1])
+                c.fill(92 - w, 46 + i, w + 1, 1, aqua[3])
+                c.fill(93, 46 + i, w, 1, aqua[1])
             }
         }
-        for k in 0..<4 {
-            let y = 44 + k * 8
-            for j in 0..<5 {
-                let x = 64 + j * 12 + 6 * (k % 2)
-                let tone = back.mixed(with: light, t == 3 ? 0.15 : 0.23)
-                c.fill(x, y, 11, 7, tone.alpha(0.38))
-                c.fill(x + 1, y, 8, 1, p[4].alpha(0.14))
-            }
-        }
-        if t == 2 {
-            c.shard(80, 57, 20, 3, -4, palette([0x211c50, 0x2d2766, 0x363179, 0x413f91, 0x6164b1]))
-            c.shard(105, 62, 18, 4, 4, palette([0x282056, 0x302760, 0x393273, 0x4c408d, 0x6755a9]))
-        }
-        if t == 0 {
-            for x in [80, 104] {
-                for j in 0..<5 { c.oval(x + noise(x, j) % 4 - 2, 41 + j * 5, 3, 4, RGBA(0x263e2b, alpha: 180)) }
-            }
-        }
-        c.glow(92, 55, 31, p[5], 0.38)
+        return c.image
     }
-    private static func decorations(_ c: inout PixelCanvas, _ t: Int) {
-        let a = accents[t]
-        let p = rock[t]
+
+    /// Ragged top edge where a biome begins on the far wall, drawn over the one above it.
+    static let seamHeight = 12
+    static func seam(style t: Int) -> PixelImage {
+        let source = wall(style: t)
+        var img = PixelImage(width: 184, height: seamHeight)
+        let edge = t == 0 ? foliage[3] : accents[t][1]
+        for x in 0..<184 {
+            let top = noise(x / 7, t + 80) % 7 + noise(x / 2, t + 81) % 4
+            for y in top..<seamHeight { img[x, y] = source[x, panelHeight - seamHeight + y] }
+            img[x, top] = edge
+            if t == 0 { for y in top + 1..<min(seamHeight, top + 3) { img[x, y] = foliage[1] } }
+        }
+        return img
+    }
+
+    /// Repeats a drawing above and below the canvas, so what crosses an edge continues on the other side.
+    private static func wrapped(_ height: Int, _ draw: (Int) -> Void) {
+        for dy in [-height, 0, height] { draw(dy) }
+    }
+
+    private static func lantern(_ c: inout PixelCanvas, _ x: Int, _ y: Int) {
+        c.art(
+            x - 3, y - 4,
+            ["..kkk..", ".kglgk.", "kgggggk", ".kYYyk.", ".kWWYk.", ".kWWYk.", ".kYyyk.", "kgggggk", ".kkkkk."])
+    }
+
+    // MARK: Strata
+
+    /// Roots, ore, tunnels, crystals and lava embedded in the rock. A sheet covers this many
+    /// rows and repeats, mirrored now and then; every block shows its own piece, so what is
+    /// in the rock moves with it and goes away when the block is dug.
+    static let sheetRows = 20
+    /// The sheet is a little wider than the scene: the outer columns are cut by its edges.
+    static let sheetMargin = 10
+
+    /// Points of a sheet that glitter or glow, in sheet pixels.
+    static let glints: [[(x: Int, y: Int)]] = [
+        [],
+        [(11, 53), (169, 171)],
+        [(12, 38), (171, 98), (12, 158), (171, 214), (48, 84), (134, 20), (136, 150), (50, 200)],
+        [(13, 66), (170, 186), (20, 20), (160, 90), (22, 150)],
+        [(12, 66), (171, 186), (46, 120), (137, 30)],
+    ]
+
+    static func strata(style t: Int) -> PixelImage {
+        let H = sheetRows * MineScene.T
+        var c = PixelCanvas(width: 184, height: H)
+        let a = accents[t], p = rock[t]
         switch t {
         case 0:
-            for x in [9, 24, 39, 54, 132, 166, 180] {
-                let y = height(x)
+            for (x, y) in [(9, 8), (22, 92), (40, 40), (54, 150), (132, 96), (146, 10), (166, 48), (177, 140), (13, 170), (163, 196)] {
                 let d = noise(x, 22) % 8 - 4
-                let root = [
-                    (x, y + 1), (x - 2, y + 9 + d), (x + 3, y + 15), (x + 3, y + 21 + d), (x - 1 + d, y + 27),
-                    (x + 1 + 2 * d, y + 35 + d * 2),
-                ]
-                c.path(root, p[0], 4)
-                c.path(root, p[2], 3)
-                c.path(root, p[5])
-                c.path([(x + 3, y + 15), (x + 9, y + 19), (x + 10, y + 25)], p[1], 2)
-                c.path([(x + 2, y + 22), (x - 6, y + 25), (x - 8, y + 30)], p[2], 2)
-            }
-            for x in [6, 17, 26, 38, 53, 129, 165, 169, 179] {
-                let y = height(x)
-                for i in -3...3 {
-                    let h = noise(x, i) % 5 + 2
-                    c.line(x, y - 1, x + i, y - h, a[1], 2)
-                    c.line(x, y - 2, x + i, y - h, a[2])
-                    c.plot(x + i, y - h, a[3])
+                wrapped(H) { dy in
+                    let yy = y + dy
+                    let root = [
+                        (x, yy), (x - 2, yy + 9 + d), (x + 3, yy + 15), (x + 3, yy + 21 + d), (x - 1 + d, yy + 27),
+                        (x + 1 + 2 * d, yy + 35 + d * 2),
+                    ]
+                    c.path(root, p[0], 4)
+                    c.path(root, p[2], 3)
+                    c.path(root, p[5])
+                    c.path([(x + 3, yy + 15), (x + 9, yy + 19), (x + 10, yy + 25)], p[1], 2)
+                    c.path([(x + 2, yy + 22), (x - 6, yy + 25), (x - 8, yy + 30)], p[2], 2)
                 }
             }
-            for x in [16, 30, 37, 168, 175] {
-                let y = height(x)
-                let h = x % 5 + 4
-                c.fill(x - 1, y - h, 3, h, p[0])
-                c.fill(x, y - h, 2, h, RGBA(0xffdb8a))
-                c.oval(x, y - h, 4, 2, p[0])
-                c.oval(x, y - h - 1, 3, 2, RGBA(0xcf3929))
-                c.fill(x - 3, y - h, 7, 1, RGBA(0xfc7b36))
-                c.fill(x - 1, y - h - 2, 2, 1, RGBA(0xffffcf))
-                c.plot(x + 2, y - h - 1, RGBA(0xfff0ac))
-            }
         case 1:
-            for (x, y) in [(16, 33), (53, 65), (32, 87), (125, 73), (156, 53), (167, 30)] {
+            for (x, y) in [(15, 14), (50, 34), (34, 110), (128, 60), (152, 130), (170, 32), (168, 104), (14, 128), (46, 190), (134, 206), (170, 218)] {
                 c.path([(x - 7, y + 6), (x, y), (x + 6, y - 2), (x + 9, y - 6)], a[0], 3)
                 for j in -1...1 {
                     if j == 1 && x % 2 == 0 { continue }
                     ore(&c, x + j * 6, y - j * 4, a)
                 }
             }
-            // A timbered exploratory tunnel in the left wall.
-            c.fill(10, 45, 34, 32, RGBA(0x0d111d))
-            for x in [11, 37] {
-                c.fill(x, 44, 5, 33, RGBA(0x452628))
-                c.fill(x, 44, 2, 33, RGBA(0x955532))
-                c.line(x + 2, 57, x + (x == 11 ? 12 : -8), 47, RGBA(0x754027), 4)
-                for y in [52, 71] {
-                    c.fill(x, y, 5, 3, p[3])
-                    c.plot(x + 2, y + 1, p[6])
-                }
-            }
-            c.fill(8, 42, 37, 6, RGBA(0x2a181e))
-            c.fill(8, 42, 37, 4, RGBA(0x78462e))
-            c.fill(8, 42, 37, 1, RGBA(0xc27943))
-            c.fill(6, 76, 44, 2, p[4])
-            c.fill(8, 76, 42, 1, p[5])
-            c.art(
-                17, 64,
-                [
-                    "....kk..kk......", "..kkyGkkyGkk....", ".kyYGgyYGGygk...", "kiiiiiiiiiiiiik.", "kPpppppppppppPk.",
-                    ".kPpPPPPPPPpPk..", ".kpypppppppypk..", "..kPPPPPPPPPk...", "...kkkkkkkkk....", "...kik...kik....",
-                    "...kPk...kPk....", "...kkk...kkk....",
-                ])
+            // Side tunnels in the walls, with a mine cart.
+            tunnel(&c, 0, 44, p)
+            tunnel(&c, 158, 162, p)
         case 2:
-            for (x, h) in [(15, 15), (31, 17), (42, 8), (169, 18), (177, 10)] {
-                c.cluster(x, 22, h, x == 15 || x == 176 ? aqua : a, x < 92 ? 1 : -1)
-            }
-            for (x, y) in [(24, 64), (132, 89), (18, 97), (165, 51)] {
-                c.oval(x, y - 6, 13, 10, p[0])
-                c.cluster(x, y, 13, (y == 64 || y == 89) ? aqua : a)
+            for (x, y) in [(12, 44), (171, 104), (12, 164), (171, 220), (48, 90), (134, 26), (136, 156), (50, 206)] {
+                let col = (x + y) % 4 == 0 ? aqua : a
+                c.oval(x, y - 6, 12, 10, p[0])
+                c.cluster(x, y, 13, col)
                 c.fill(x - 10, y, 21, 1, p[5])
                 c.fill(x - 9, y + 1, 19, 1, p[2])
             }
         case 3:
-            for (x, sign) in [(14, 1), (55, -1), (130, 1), (173, -1)] {
-                let y = height(x) + (x == 130 ? 6 : (x == 14 ? 3 : 0))
-                let fissure = [
-                    (x, y), (x + 3 * sign, y + 8), (x - 3 * sign, y + 15), (x - 2 * sign, y + 20),
-                    (x + (x == 130 ? 4 : 11) * sign, y + 33), (x + 10 * sign, y + 42), (x + (x == 55 ? 11 : 19) * sign, y + 52),
-                    (x + 15 * sign, y + 60), (x + 16 * sign, y + 69), (x + 7 * sign, y + 78), (x + 7 * sign, y + 90),
-                ]
-                c.path(fissure, p[0], 4)
-                c.path(fissure, a[0], 3)
-                c.path(fissure, a[1], 2)
-                c.path(fissure, a[3])
-                for i in [3, 5, 7] {
-                    let (u, v) = fissure[i]
-                    let direction = i == 5 ? sign : -sign
-                    let l = noise(x, i) % 6
-                    c.path(
-                        [
-                            (u, v), (u + direction * 5, v + 2 + l), (u + direction * 8, v + 10),
-                            (u + direction * (11 + l), v + 12),
-                        ], a[1])
-                    c.glow(u, v, 17, a[1], 0.48)
+            for (x, y0, sign) in [(12, 84, 1), (56, 10, -1), (128, 60, 1), (172, 16, -1), (44, 140, 1), (150, 170, 1)] {
+                wrapped(H) { dy in
+                    let y = y0 + dy
+                    let fissure = [
+                        (x, y), (x + 3 * sign, y + 8), (x - 3 * sign, y + 15), (x - 2 * sign, y + 20),
+                        (x + 7 * sign, y + 33), (x + 6 * sign, y + 42), (x + 11 * sign, y + 52),
+                        (x + 9 * sign, y + 60), (x + 10 * sign, y + 69), (x + 3 * sign, y + 78), (x + 3 * sign, y + 90),
+                    ]
+                    c.path(fissure, p[0], 4)
+                    c.path(fissure, a[0], 3)
+                    c.path(fissure, a[1], 2)
+                    c.path(fissure, a[3])
+                    for i in [3, 5, 7] {
+                        let (u, v) = fissure[i]
+                        let direction = i == 5 ? sign : -sign
+                        let l = noise(x, i) % 6
+                        c.path(
+                            [
+                                (u, v), (u + direction * 5, v + 2 + l), (u + direction * 8, v + 10),
+                                (u + direction * (11 + l), v + 12),
+                            ], a[1])
+                        c.glow(u, v, 17, a[1], 0.48)
+                    }
                 }
             }
-            for x in [30, 162] {
-                c.oval(x, 23, 11, 3, a[0])
-                c.fill(x - 10, 22, 20, 2, a[2])
-                c.fill(x - 9, 22, 14, 1, a[4])
-                c.fill(x - 3, 24, 7, 22, a[0])
-                c.fill(x - 2, 24, 5, 20, a[1])
-                c.fill(x - 1, 24, 2, 19, a[3])
-                c.oval(x, 45, 9, 2, a[1])
-                c.oval(x, 44, 6, 1, a[3])
-                c.glow(x, 36, 28, a[1], 0.65)
+            for (x, y) in [(13, 54), (170, 174)] {
+                c.oval(x, y, 10, 3, a[0])
+                c.fill(x - 9, y - 1, 18, 2, a[2])
+                c.fill(x - 8, y - 1, 13, 1, a[4])
+                c.fill(x - 3, y + 1, 7, 22, a[0])
+                c.fill(x - 2, y + 1, 5, 20, a[1])
+                c.fill(x - 1, y + 1, 2, 19, a[3])
+                c.oval(x, y + 22, 9, 2, a[1])
+                c.oval(x, y + 21, 6, 1, a[3])
+                c.glow(x, y + 13, 24, a[1], 0.65)
             }
         default:
-            for (x, y) in [(27, 58), (156, 52)] {
-                c.oval(x, y, 16, 16, p[0])
-                c.loop(x, y, 15, a[1], 2)
-                c.loop(x, y, 13, p[5])
-                if x < 92 {
-                    c.path([(x, y + 10), (x, y - 10), (x - 7, y - 4), (x, y + 2), (x + 7, y - 4), (x, y - 10)], a[2], 2)
-                    c.path([(x - 7, y + 3), (x, y + 9), (x + 7, y + 3)], a[3])
-                } else {
-                    c.path([(x, y - 9), (x + 6, y), (x, y + 9), (x - 6, y), (x, y - 9)], a[3], 2)
-                    c.path([(x - 9, y - 7), (x - 9, y + 6), (x, y + 10), (x + 9, y + 6), (x + 9, y - 7)], a[1])
-                }
-                c.glow(x, y, 18, a[2], 0.45)
-                c.sparkle(x, y, a[4], 2)
-            }
-            for x in [5, 48, 135, 177] {
-                c.fill(x - 2, 22, 5, 76, p[1])
-                c.fill(x - 1, 22, 3, 75, p[3])
-                c.fill(x - 1, 22, 1, 73, p[5])
-                for y in stride(from: 22, to: 100, by: 24) {
+            for x in [48, 135] {
+                c.fill(x - 2, 0, 5, H, p[1])
+                c.fill(x - 1, 0, 3, H, p[3])
+                c.fill(x - 1, 0, 1, H, p[5])
+                for y in stride(from: 10, to: H, by: 24) {
                     c.fill(x - 4, y, 9, 4, p[0])
                     c.fill(x - 4, y, 9, 2, a[1])
                     c.fill(x - 4, y, 9, 1, a[3])
                 }
             }
-            for x in [32, 167] {
-                c.fill(x - 3, 15, 7, 7, p[1])
-                c.fill(x - 1, 15, 3, 7, a[2])
-                c.fill(x - 5, 20, 11, 2, a[1])
-                c.fill(x - 4, 14, 9, 3, a[1])
-                c.fill(x - 6, 13, 13, 2, a[3])
+            for (x, y) in glints[4] {
+                c.oval(x, y, 11, 11, p[0])
+                c.loop(x, y, 10, a[1], 2)
+                c.loop(x, y, 8, p[5])
+                if x == 12 || x == 137 {
+                    c.path([(x, y + 6), (x, y - 6), (x - 4, y - 2), (x, y + 2), (x + 4, y - 2), (x, y - 6)], a[2])
+                } else {
+                    c.path([(x, y - 6), (x + 4, y), (x, y + 6), (x - 4, y), (x, y - 6)], a[3], 2)
+                }
+                c.glow(x, y, 15, a[2], 0.45)
             }
         }
+        var wide = PixelCanvas(width: 184 + sheetMargin * 2, height: H)
+        wide.blit(c.image, sheetMargin, 0)
+        return wide.image
     }
 
-    // Reserve enough sky for parallax while the camera catches up with the crew.
-    static let headroom = 5
-
-    static func backgroundOffset(_ offset: Int) -> Int {
-        min(headroom, roundInt(Double(offset) * 0.55))
-    }
-
-    static func backdrop(style: Int) -> PixelImage {
-        var c = PixelCanvas(width: 184, height: 122)
-        background(&c, style)
-        let image = c.image
-        var padded = PixelCanvas(width: image.width, height: image.height + headroom)
-        for x in 0..<image.width { padded.fill(x, 0, 1, headroom, image[x, 0]) }
-        padded.blit(image, 0, headroom)
-        return padded.image
-    }
-
-    /// Transparent strata, props and soft shadows fixed to the ledges.
-    static func scenery(style t: Int) -> PixelImage {
-        var hi = PixelCanvas(width: 368, height: 244)
-        var c = PixelCanvas(width: 184, height: 122)
-        if t == 0 { oak(&hi, 43, 44) }
-        decorations(&c, t)
-        for (x, y) in lamps {
-            c.fill(x - 1, y - 6, 2, 6, RGBA(0x492319))
-            c.fill(x, y - 5, 1, 5, RGBA(0xd38937))
-            c.fill(x - 2, y - 6, 4, 2, RGBA(0x0b121d))
-            c.fill(x - 2, y - 6, 4, 1, RGBA(0xcca577))
+    /// A timbered gallery seen from the shaft, `wallWidth` pixels wide and three rows high.
+    private static func tunnel(_ c: inout PixelCanvas, _ x: Int, _ y: Int, _ p: [RGBA]) {
+        c.fill(x, y, wallWidth, 33, RGBA(0x0d111d))
+        c.glow(x + 11, y + 9, 16, RGBA(0xffa820), 0.4)
+        for (px, d) in [(x + 1, 1), (x + 20, -1)] {
+            c.fill(px, y, 5, 33, RGBA(0x452628))
+            c.fill(px, y, 2, 33, RGBA(0x955532))
+            c.line(px + 2, y + 11, px + 2 + 7 * d, y + 4, RGBA(0x754027), 3)
+            c.fill(px, y + 26, 5, 3, p[3])
+            c.plot(px + 2, y + 27, p[6])
         }
+        c.fill(x, y - 2, wallWidth, 6, RGBA(0x2a181e))
+        c.fill(x, y - 2, wallWidth, 4, RGBA(0x78462e))
+        c.fill(x, y - 2, wallWidth, 1, RGBA(0xc27943))
+        c.fill(x, y + 32, wallWidth, 2, p[4])
+        c.fill(x, y + 32, wallWidth, 1, p[5])
+        c.art(
+            x + 5, y + 20,
+            [
+                "....kk..kk......", "..kkyGkkyGkk....", ".kyYGgyYGGygk...", "kiiiiiiiiiiiiik.", "kPpppppppppppPk.",
+                ".kPpPPPPPPPpPk..", ".kpypppppppypk..", "..kPPPPPPPPPk...", "...kkkkkkkkk....", "...kik...kik....",
+                "...kPk...kPk....", "...kkk...kkk....",
+            ])
+    }
+
+    // MARK: Meadow and frame
+
+    /// Tree, tufts and mushrooms on the walls, at the size of the detailed blocks. The bottom row is the ground.
+    static let meadowHeight = 46
+    static func meadow() -> PixelImage {
+        var hi = PixelCanvas(width: 368, height: meadowHeight * 2)
+        var c = PixelCanvas(width: 184, height: meadowHeight)
+        let a = accents[0], p = rock[0], y = meadowHeight
+        oak(&hi, 27, y * 2)
+        for x in [3, 19, 162, 171, 180] {
+            for i in -3...3 {
+                let h = noise(x, i) % 5 + 2
+                c.line(x, y - 1, x + i, y - h, a[1], 2)
+                c.line(x, y - 2, x + i, y - h, a[2])
+                c.plot(x + i, y - h, a[3])
+            }
+        }
+        for x in [5, 21, 167, 176] {
+            let h = x % 5 + 4
+            c.fill(x - 1, y - h, 3, h, p[0])
+            c.fill(x, y - h, 2, h, RGBA(0xffdb8a))
+            c.oval(x, y - h, 4, 2, p[0])
+            c.oval(x, y - h - 1, 3, 2, RGBA(0xcf3929))
+            c.fill(x - 3, y - h, 7, 1, RGBA(0xfc7b36))
+            c.fill(x - 1, y - h - 2, 2, 1, RGBA(0xffffcf))
+            c.plot(x + 2, y - h - 1, RGBA(0xfff0ac))
+        }
+        hi.blit(doubleSize(c.image), 0, 0)
+        return hi.image
+    }
+
+    /// Soft darkness around the working area. It belongs to the view, not to the rock.
+    static func shade() -> PixelImage {
+        var c = PixelCanvas(width: 184, height: 122)
         for y in 0..<122 {
             for x in 0..<184 {
                 let v =
@@ -573,17 +645,7 @@ enum MineArt {
                 if v > 0 { c.plot(x, y, RGBA(0x090916).alpha(min(0.9, v))) }
             }
         }
-        let bright = accents[t]
-        for x in 0..<184 {
-            let d = min(x, 183 - x)
-            let h = max(0, 9 - d / 2) + noise(x / 4, 97) % 4
-            c.fill(x, 0, 1, h / 2, RGBA(0x0b0b17))
-            let low = max(0, 26 - d / 2) + noise(x / 6, 9) % 7
-            c.fill(x, 122 - low, 1, low, RGBA(0x090913))
-            if low > 9 { c.fill(x, 121 - low, 1, 1, bright[1].scaled(0.33)) }
-        }
-        hi.blit(doubleSize(c.image), 0, 0)
-        return hi.image
+        return c.image
     }
 
     private static func doubleSize(_ img: PixelImage) -> PixelImage {
@@ -592,53 +654,49 @@ enum MineArt {
         return p
     }
 
-    /// Ambient animation on the effects canvas. The offset follows the camera during falls.
-    static func animate(_ c: inout PixelCanvas, style t: Int, clock: Double, offset: Int) {
+    // MARK: Animated details
+
+    /// Torches the crew leaves on the walls, one every four rows on alternating sides.
+    static func torches(from first: Int, to last: Int) -> [(x: Int, row: Int)] {
+        guard first <= last else { return [] }
+        return (first...last).filter { $0 & 3 == 0 }.map { (x: $0 & 7 == 0 ? 20 : 163, row: $0) }
+    }
+
+    static func torch(_ c: inout PixelCanvas, _ x: Int, _ y: Int, clock: Double) {
+        let i = Int(clock * 50) % 320
+        let time = Double(i) * Double.pi * 2 / 320
+        let fire = palette([0xc33311, 0xf4630a, 0xffa820, 0xffd351, 0xffffac])
+        c.fill(x - 1, y - 6, 2, 7, RGBA(0x492319))
+        c.fill(x, y - 5, 1, 6, RGBA(0xd38937))
+        c.fill(x - 2, y - 6, 4, 2, RGBA(0x0b121d))
+        c.fill(x - 2, y - 6, 4, 1, RGBA(0xcca577))
+        let k = (i / 5 + x) % 4
+        let py = y - 7
+        c.glow(x, py, 22 + Int(2 * sin(time * 13 + Double(x))), fire[2], 0.63)
+        c.glow(x, py, 10, fire[1], 0.6)
+        c.oval(x, py - 1, 1, 2, fire[2])
+        c.fill(x - 1, py - 2, 2, 3, fire[4])
+        c.line(x, py - 1, x + k % 3 - 1, py - 3 - k % 2, fire[3])
+        c.plot(x + 1 - k % 2, py - 5 - k, fire[3])
+    }
+
+    /// The part of a sheet's treasures that moves: glitter on crystals and gold, running lava.
+    static func glint(_ c: inout PixelCanvas, style t: Int, index: Int, _ x: Int, _ y: Int, clock: Double) {
         let i = Int(clock * 50) % 320
         let time = Double(i) * Double.pi * 2 / 320
         let a = accents[t]
-        let fire = palette([0xc33311, 0xf4630a, 0xffa820, 0xffd351, 0xffffac])
-        for (x, y) in lamps + (t == 4 ? [(32, 19), (167, 19)] : []) {
-            let k = (i / 5 + x) % 4
-            let r = t == 4 && (x == 32 || x == 167) ? 2 : 1
-            let py = y - 7 + offset
-            c.glow(x, py, 22 + Int(2 * sin(time * 13 + Double(x))), fire[2], 0.63)
-            c.glow(x, py, 10, fire[1], 0.6)
-            c.oval(x, py - r, r, r + 1, fire[2])
-            c.fill(x - 1, py - 2, 2, 3, fire[4])
-            c.line(x, py - r, x + k % 3 - 1, py - r * 3 - k % 2, fire[3], r)
-            c.plot(x + 1 - k % 2, py - 4 - r - k, fire[3])
+        switch t {
+        case 1:
+            c.glow(x, y, 14, RGBA(0xffa820), 0.5)
+            lantern(&c, x, y)
+        case 2, 4:
+            let ph = sin(time * 3 + Double(index) * 5.5)
+            if ph > 0.65 { c.sparkle(x, y, a[4], ph > 0.9 ? 2 : 1) }
+        case 3:
+            c.glow(x, y, 17, a[2], 0.2 + 0.12 * sin(time * 6 + Double(x)))
+            if index < 2 { for j in 0..<3 { c.fill(x - 1, y - 11 + ((i / 2 + j * 6) % 18), 2, 2, a[4]) } }
+        default:
+            break
         }
-        if t == 1 {
-            c.fill(26, 46 + offset, 1, 7, RGBA(0x411f1c))
-            for (x, y) in [(79, 24 + backgroundOffset(offset)), (26, 54 + offset)] {
-                c.glow(x, y, 21, fire[2], 0.63)
-                c.glow(x, y, 9, fire[3], 0.75)
-                c.art(
-                    x - 3, y - 4,
-                    ["..kkk..", ".kglgk.", "kgggggk", ".kYYyk.", ".kWWYk.", ".kWWYk.", ".kYyyk.", "kgggggk", ".kkkkk."])
-            }
-        }
-        if t == 2 || t == 4 {
-            for j in 0..<7 {
-                let xx = [16, 32, 169, 23, 132, 165, 20][j]
-                let yy = [10, 5, 7, 55, 80, 46, 90][j]
-                let ph = sin(time * 3 + Double(j) * 5.5)
-                if ph > 0.65 && t == 2 { c.sparkle(xx, yy + offset, a[4], ph > 0.9 ? 2 : 1) }
-            }
-            if t == 4 {
-                c.glow(92, 20 + backgroundOffset(offset), 16, aqua[3], 0.18 + 0.11 * cos(time * 3))
-                c.sparkle(92, 19 + backgroundOffset(offset), aqua[4], 1)
-            }
-        }
-        if t == 3 {
-            for (x, y) in [(50, 70), (145, 73), (75, 25), (100, 32)] {
-                c.glow(x, y + offset, 17, a[2], 0.2 + 0.12 * sin(time * 6 + Double(x)))
-            }
-            for x in [30, 162] {
-                for j in 0..<3 { c.fill(x - 1, 24 + offset + ((i / 2 + j * 6) % 18), 2, 2, a[4]) }
-            }
-        }
-
     }
 }

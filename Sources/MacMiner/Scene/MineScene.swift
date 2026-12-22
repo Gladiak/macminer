@@ -7,8 +7,8 @@ import MacMinerCore
 @MainActor
 final class MineScene: SKScene {
     // Scene grid, in art pixels.
-    static let T = 12, W = 184, H = 122
-    static let OX = Int((Double(W) / 2 - Double(7 * T + 6)).rounded())
+    nonisolated static let T = 12, W = 184, H = 122
+    nonisolated static let OX = Int((Double(W) / 2 - Double(7 * T + 6)).rounded())
     static let shaft = [6, 7, 8]
     static let pixelScale: CGFloat = 2
     static let sceneSize = CGSize(width: CGFloat(W) * pixelScale, height: CGFloat(H) * pixelScale)
@@ -219,7 +219,7 @@ final class MineScene: SKScene {
     /// Snaps camera and dwarf back to the current layer (after import, offline, reopening).
     func snapCamera() {
         let d = engine.state.depth
-        camY = Double(d * Self.T - MineArt.floor)
+        camY = cameraTarget
         minerY = Double(d * Self.T - 12)
         minerVY = 0
         particles.removeAll()
@@ -228,6 +228,15 @@ final class MineScene: SKScene {
         lastFloat = -10
         lastTime = 0
     }
+
+    /// The view sinks together with the layer being dug, so it scrolls all the time instead of
+    /// jumping when the layer breaks: at that moment only the dwarves drop.
+    private var cameraTarget: Double {
+        (Double(engine.state.depth) + min(1, max(0, engine.layerProgress)) - 1) * Double(Self.T) - Double(MineArt.floor)
+    }
+
+    /// What whole art pixels leave out of the scroll, in half points.
+    private var scrollRest: Double { ((camY - camY.rounded()) * Double(Self.pixelScale) * 2).rounded() / 2 }
 
     // MARK: Coordinates
 
@@ -247,12 +256,17 @@ final class MineScene: SKScene {
         switch e {
         case let .layerBroken(depth, finds, pixels):
             let pal = Tiles.style(for: biome(depth)).palette
+            // The crew takes its terraces down one row too: a little rubble, none in a rush.
+            if chunks.count < 12 {
+                for c in [4, 5, 9, 10] {
+                    if let up = MineArt.rowsUp(column: c) { shatter(depth - up, c, pieces: 2) }
+                }
+            }
             if chunks.count < 90 {
                 for c in Self.shaft { shatter(depth, c) }
             }
             burst(cx, Double(depth * T + 6), particles.count > 200 ? 6 : 22, Array(pal[1...]), 1.4)
             burst(cx, Double(depth * T + 4), 10, [RGBA(r: 200, g: 190, b: 210, a: 150), RGBA(r: 160, g: 150, b: 170, a: 120)], 0.5)
-            shake = max(shake, 1.6)
             pending.layers += 1
             pending.pixels += pixels
             for find in finds {
@@ -272,6 +286,8 @@ final class MineScene: SKScene {
             shake = 5
             burst(cx, Double(engine.state.depth * T + 6), 40, [RGBA(0xFFB347), RGBA(0xFF6A20), RGBA(0xFFF3C4), RGBA(0x4A2F22)], 2)
             floatText("BOOM!", color: RGBA(0xFF9A3A), at: cx, Double(engine.state.depth * T - 20))
+        case let .biomeEntered(b):
+            announce(b)
         case let .dwarfJoined(d):
             say(d, "Here I am! Let's dig!")
         default:
@@ -305,19 +321,22 @@ final class MineScene: SKScene {
         }
     }
 
-    /// Each block shatters into 9 4×4 chunks that fly off and fall back.
-    private func shatter(_ r: Int, _ c: Int) {
-        let slab = MineArt.slab(biome(r), variant: Int(h(r, c, 1) * 16), surface: true)
+    /// Each block shatters into chunks (9 of 4×4, or 4 of 6×6) that fly off and fall back.
+    private func shatter(_ r: Int, _ c: Int, pieces: Int = 3) {
+        let slab = MineArt.slab(MineLayers.biome(row: r, column: c), variant: Int(h(r, c, 1) * 16), surface: true,
+                                meadow: r == MineLayers.top(column: c, depth: 0))
         var img = PixelImage(width: Self.T, height: Self.T)
         for y in 0..<Self.T {
             for x in 0..<Self.T { img[x, y] = slab[x * 2, y * 2] }
         }
-        let T = Self.T
-        for i in 0..<3 {
-            for j in 0..<3 {
-                chunks.append(Chunk(img: img, sx: i * 4, sy: j * 4, x: Double(Self.OX + c * T + i * 4), y: Double(r * T + j * 4),
-                                    vx: Double(i - 1) * 0.7 + Double(c - 7) * 0.5 + .random(in: -0.4...0.4),
-                                    vy: -1.4 - .random(in: 0...1.6) + Double(j - 1) * 0.3, life: 45 + .random(in: 0...25), s: 4))
+        let T = Self.T, s = T / pieces
+        // Terrace rubble falls into the shaft with less force.
+        let push = pieces == 3 ? Double(c - 7) * 0.5 : Double(7 - c) * 0.12, lift = pieces == 3 ? 1.0 : 0.45
+        for i in 0..<pieces {
+            for j in 0..<pieces {
+                chunks.append(Chunk(img: img, sx: i * s, sy: j * s, x: Double(Self.OX + c * T + i * s), y: Double(r * T + j * s),
+                                    vx: (Double(i - 1) * 0.7 + .random(in: -0.4...0.4)) * lift + push,
+                                    vy: (-1.4 - .random(in: 0...1.6) + Double(j - 1) * 0.3) * lift, life: 45 + .random(in: 0...25), s: s))
             }
         }
     }
@@ -372,6 +391,20 @@ final class MineScene: SKScene {
                          .removeFromParent()]))
     }
 
+    /// Name of the biome the crew has just reached.
+    private func announce(_ b: Biome) {
+        overlay.childNode(withName: "biome")?.removeFromParent()
+        let img = PixelFont.render(b.name, color: Tiles.style(for: b).ore)
+        let tex = SKTexture(cgImage: img.cgImage())
+        tex.filteringMode = .nearest
+        let n = SKSpriteNode(texture: tex, size: CGSize(width: CGFloat(img.width) * Self.pixelScale, height: CGFloat(img.height) * Self.pixelScale))
+        n.name = "biome"
+        n.position = scenePoint(Double(Self.W) / 2, 30)
+        n.alpha = 0
+        overlay.addChild(n)
+        n.run(.sequence([.fadeIn(withDuration: 0.3), .wait(forDuration: 2.6), .fadeOut(withDuration: 0.6), .removeFromParent()]))
+    }
+
     private func dwarfSay() {
         guard clock - lastSay > 2.5 else { return }
         let crew = engine.crew
@@ -424,9 +457,10 @@ final class MineScene: SKScene {
         upload()
         updateDust(dt)
         updateOverlay()
+        // The canvases are drawn at whole art pixels: the rest of the scroll moves the world.
         let sx = (Double.random(in: -0.5...0.5) * shake * 2).rounded() * 2
         let sy = (Double.random(in: -0.5...0.5) * shake * 2).rounded() * 2
-        world.position = CGPoint(x: sx, y: sy)
+        world.position = CGPoint(x: sx, y: sy + scrollRest)
     }
 
     private func step(_ dt: Double) {
@@ -465,10 +499,11 @@ final class MineScene: SKScene {
             minerY = target
             minerVY = 0
         }
-        let camTarget = Double(d * T - MineArt.floor)
+        let camTarget = cameraTarget, before = camY
         // Keep the working face on screen even when multiple layers break in one tick.
         camY = max(camY, camTarget - Double(T * 3))
         camY += (camTarget - camY) * min(1, dt * 5)
+        for i in dust.indices { dust[i].y -= camY - before }
 
         let f = dt * 60
         var i = chunks.count - 1
@@ -504,9 +539,17 @@ final class MineScene: SKScene {
         mid.clear()
         let cy = Int(camY.rounded())
         let D = engine.state.depth
-        let offset = D * T - cy - MineArt.floor
-        layers.updateTerrain(engine: engine, offset: offset, impact: hitFlash > 0.55)
-        MineArt.animate(&mid, style: biome(D).style, clock: t, offset: offset)
+        layers.updateTerrain(engine: engine, cy: cy, impact: hitFlash > 0.55)
+        layers.updateBackdrop(camera: camY, shift: scrollRest)
+        layers.glints(depth: D, cy: cy) { style, index, x, y in
+            MineArt.glint(&mid, style: style, index: index, x, y, clock: t)
+        }
+        // The crew hangs torches on the walls as it goes down; they stay there and scroll away.
+        for torch in MineArt.torches(from: max(MineArt.surfaceRow + 1, MineLayers.floorDiv(cy, T) - 1), to: D - 2) {
+            let y = torch.row * T + 9 - cy
+            MineArt.torch(&mid, torch.x, y, clock: t)
+            lights.append(Light(x: Double(torch.x), y: Double(y - 7), r: 28, col: RGBA(0xFF9A40), i: 0.55))
+        }
 
         for r in D...(D + 4) {
             let y = r * T - cy
@@ -542,18 +585,14 @@ final class MineScene: SKScene {
             }
         }
 
-        for x in [45, 136] {
-            lights.append(Light(x: Double(x), y: Double(15 + offset), r: 28, col: RGBA(0xFF9A40), i: 0.55))
-        }
-
         let crew = engine.crew
         let leadY = Int(minerY.rounded()) - cy + T
         layers.updateCrew(crew, tier: PickaxeTier.at(level: engine.level(.pickaxe)),
-                          sequence: crewSequence, leadY: leadY, offset: offset)
+                          sequence: crewSequence, leadY: leadY)
         dwarfSpots.removeAll(keepingCapacity: true)
         for dwarf in crew where MinerArt.stations.indices.contains(dwarf.id) {
             let station = MinerArt.stations[dwarf.id]
-            let y = dwarf.id == 0 ? leadY : (D - station.rowsUp) * T - cy
+            let y = leadY - station.rowsUp * T
             let x = station.x
             dwarfSpots[dwarf.id] = CGPoint(x: x, y: y + cy - T)
             mid.fill(x - 3, y, 7, 1, RGBA(0x1B1120, alpha: 180))
@@ -673,7 +712,7 @@ final class MineScene: SKScene {
             var d = dust[i]
             d.x += (d.vx + sin(d.ph + clock / 1.5)) * dt
             d.y += d.vy * dt
-            if d.y < -2 { d.y = H + 2; d.x = .random(in: 0..<W) }
+            if d.y < -2 { d.y += H + 4; d.x = .random(in: 0..<W) }
             if d.x < 0 { d.x += W }
             if d.x > W { d.x -= W }
             dust[i] = d
@@ -699,6 +738,7 @@ final class MineScene: SKScene {
             depthTag.texture = tex
             depthTag.size = CGSize(width: CGFloat(img.width) * Self.pixelScale, height: CGFloat(img.height) * Self.pixelScale)
         }
-        depthTag.position = scenePoint(Double(Self.W - 3), Double(D * Self.T) - camY + 6)
+        // Fixed beside the working face, while the rock scrolls behind it.
+        depthTag.position = scenePoint(Double(Self.W - 3), Double(MineArt.floor + Self.T))
     }
 }

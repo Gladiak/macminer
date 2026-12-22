@@ -59,4 +59,35 @@ struct ArtTests {
             #expect(face.pixels != buried.pixels)
         }
     }
+
+    @Test("Going down moves the terraces and leaves the walls where they are")
+    @MainActor func descent() {
+        for depth in [0, 1, 60, 90_000] {
+            #expect(MineLayers.top(column: 0, depth: depth) == MineArt.surfaceRow)
+            #expect(MineLayers.top(column: 14, depth: depth) == MineArt.surfaceRow)
+            for column in 2...12 {
+                #expect(MineLayers.top(column: column, depth: depth + 1) == MineLayers.top(column: column, depth: depth) + 1)
+            }
+            #expect(MineLayers.top(column: 7, depth: depth) == depth)
+        }
+    }
+
+    @Test("The backdrop only ever scrolls up, and the forest is gone after a few meters")
+    func backdrop() {
+        let camera = { (depth: Int) in Double(depth * 12 - MineArt.floor) }
+        for depth in 0..<60 {
+            #expect(MineArt.backdropY(row: 50, camera: camera(depth + 1)) < MineArt.backdropY(row: 50, camera: camera(depth)))
+        }
+        #expect(MineArt.backdropY(row: 1, camera: camera(0)) > 0)
+        #expect(MineArt.backdropY(row: 1, camera: camera(14)) < 0)
+    }
+
+    @Test("Biomes interlock just above the border and never past it", arguments: [50, 200, 500, 1000, 2000, 2250])
+    @MainActor func borders(start: Int) {
+        let above = Biome.at(depth: start - 1), below = Biome.at(depth: start)
+        #expect((-1...15).allSatisfy { MineLayers.biome(row: start, column: $0) == below })
+        #expect((-1...15).allSatisfy { MineLayers.biome(row: start - 3, column: $0) == above })
+        let mixed = (-1...15).filter { MineLayers.biome(row: start - 1, column: $0) == below }.count
+        #expect(mixed > 0 && mixed < 17)
+    }
 }
