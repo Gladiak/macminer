@@ -24,7 +24,7 @@ struct PopoverView: View {
             HUDView(model: model)
             ZStack {
                 if staticScene {
-                    LinearGradient(colors: [Color(hex: 0x2A1F3D), Color(hex: 0x140E22)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Color(hex: 0x2A2D30), Color(hex: 0x121314)], startPoint: .top, endPoint: .bottom)
                 } else {
                     SceneContainer(model: model)
                 }
@@ -56,7 +56,7 @@ struct PopoverView: View {
                         Text(t.label)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(tab == t ? Theme.text : Theme.muted)
-                        Rectangle().fill(tab == t ? Theme.gold : .clear).frame(height: 2)
+                        Rectangle().fill(tab == t ? Theme.ember : .clear).frame(height: 2)
                     }
                     .padding(.top, 8)
                     .frame(maxWidth: .infinity)
@@ -92,7 +92,8 @@ struct HUDView: View {
                 Image(systemName: e.isPaused ? "play.fill" : "pause.fill")
                     .font(.system(size: 11))
                     .frame(width: 24, height: 24)
-                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 6))
+                    .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
             }
             .buttonStyle(.plain)
             .help(e.isPaused ? "Riprendi lo scavo" : "Metti in pausa")
@@ -137,8 +138,9 @@ struct SceneOverlay: View {
                         Label("Vena di gemme ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", systemImage: "bolt.fill")
                             .font(.system(size: 10, weight: .bold))
                             .padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(Color(hex: 0x6A3D8A, opacity: 0.9), in: Capsule())
-                            .overlay(Capsule().stroke(Color(hex: 0xB07BFF)))
+                            .foregroundStyle(Color(hex: 0x1A120A))
+                            .background(Theme.brassPlate, in: Capsule())
+                            .overlay(Capsule().stroke(Color(hex: 0x5A3D1C)))
                     }
                     Spacer()
                 }
@@ -194,16 +196,16 @@ struct ToastView: View {
         HStack(spacing: 6) {
             switch toast.kind {
             case .gem(let g): PixelIcon(image: Sprites.gemIcon(g), scale: 1.5)
-            case .unlock: Image(systemName: "lock.open.fill").foregroundStyle(Theme.gold)
-            case .biome: Image(systemName: "mountain.2.fill").foregroundStyle(Theme.gold)
-            case .vein: Image(systemName: "bolt.fill").foregroundStyle(Color(hex: 0xB07BFF))
+            case .unlock: Image(systemName: "lock.open.fill").foregroundStyle(Theme.brass)
+            case .biome: Image(systemName: "mountain.2.fill").foregroundStyle(Theme.copper)
+            case .vein: Image(systemName: "bolt.fill").foregroundStyle(Theme.ember)
             case .info: Image(systemName: "info.circle.fill").foregroundStyle(Theme.muted)
             }
             Text(toast.text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(Color(hex: 0x15111C, opacity: 0.88), in: Capsule())
-        .overlay(Capsule().stroke(Theme.line))
+        .background(Color(hex: 0x111213, opacity: 0.9), in: Capsule())
+        .overlay(Capsule().stroke(Theme.bronze.opacity(0.8)))
     }
 }
 
@@ -230,13 +232,13 @@ struct WelcomeBackView: View {
                         .font(.system(size: 10)).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
                 }
                 Button("Riprendi a scavare", action: dismiss)
-                    .buttonStyle(.borderedProminent).tint(Color(hex: 0xC48A1C))
+                    .buttonStyle(.borderedProminent).tint(Theme.bronze)
                     .keyboardShortcut(.defaultAction)
             }
             .padding(14)
             .frame(width: 270)
             .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.bronze.opacity(0.7)))
         }
     }
 }

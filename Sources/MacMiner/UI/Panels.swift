@@ -45,12 +45,13 @@ struct UpgradeRow: View {
         HStack(spacing: 9) {
             PixelIcon(image: Sprites.shopIcons[spec.id]!, scale: 2)
                 .padding(3)
-                .background(Color(hex: 0x3A3150), in: RoundedRectangle(cornerRadius: 6))
+                .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
                 .opacity(unlocked ? 1 : 0.35)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(spec.name).font(.system(size: 12, weight: .bold))
-                    if unlocked { Text("Lv \(level)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.gold) }
+                    if unlocked { Text("Lv \(level)").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.copper) }
                 }
                 Text(unlocked ? Effects.describe(spec.id, level: level) : "Si sblocca a \(spec.unlockDepth) m")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -65,8 +66,17 @@ struct UpgradeRow: View {
                     if n > 1 { Text("×\(n)").font(.system(size: 9, weight: .semibold)) }
                 }
                 .frame(minWidth: 66, minHeight: 30)
-                .foregroundStyle(affordable ? Theme.bg : Theme.muted)
-                .background(affordable ? Theme.gold : Theme.raised, in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(affordable ? Color(hex: 0x1A120A) : Theme.muted)
+                .background {
+                    if affordable {
+                        RoundedRectangle(cornerRadius: 7).fill(Theme.brassPlate)
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color(hex: 0x5A3D1C), lineWidth: 1))
+                            .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.35)).frame(height: 1).padding(.horizontal, 4).padding(.top, 1) }
+                    } else {
+                        RoundedRectangle(cornerRadius: 7).fill(Theme.raised)
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line, lineWidth: 1))
+                    }
+                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -75,7 +85,8 @@ struct UpgradeRow: View {
             .accessibilityLabel("Compra \(spec.name) per \(NumberFormat.short(cost)) gemme")
         }
         .padding(7)
-        .background(Theme.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.raised.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line.opacity(0.7)))
     }
 }
 
@@ -163,10 +174,10 @@ struct OptionsView: View {
                 }
                 option("Avvia al login", nil) {
                     Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
-                        .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                        .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
                 option("Notifiche gemme rare", "Smeraldo o superiore, senza suoni") {
-                    Toggle("", isOn: $model.notifyRareGems).toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    Toggle("", isOn: $model.notifyRareGems).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
                 option("Salvataggio", "File .json, per backup o per passare a un altro Mac") { EmptyView() }
                 HStack(spacing: 6) {

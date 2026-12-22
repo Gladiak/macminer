@@ -2,7 +2,7 @@ import Foundation
 
 /// Tutti i numeri del bilanciamento in un posto solo.
 ///
-/// Modello (simulato in `docs/balance.md`):
+/// Modello (simulazioni e ritmo in `workbook.md`, §5):
 /// - Ogni acquisto, di qualsiasi potenziamento, moltiplica tutti i costi per `costInflation` (ρ).
 /// - Ogni livello di un potenziamento "di reddito" moltiplica il reddito al massimo per ρ:
 ///   così la progressione non può mai esplodere.

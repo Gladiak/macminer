@@ -2,17 +2,31 @@ import AppKit
 import SwiftUI
 import MacMinerCore
 
+/// Palette "nanica": fondi in nero tenue e grigio canna di fucile, metalli da forgia per gli accenti.
 enum Theme {
-    static let bg = Color(hex: 0x15111C)
-    static let panel = Color(hex: 0x1D1828)
-    static let raised = Color(hex: 0x262036)
-    static let line = Color(hex: 0x2F2842)
-    static let text = Color(hex: 0xEFE7D6)
-    static let muted = Color(hex: 0x9A90AD)
-    static let gold = Color(hex: 0xF3C969)
+    // Fondi e linee: nero tenue, canna di fucile, ferro
+    static let bg = Color(hex: 0x111213)
+    static let panel = Color(hex: 0x1A1C1E)
+    static let raised = Color(hex: 0x25282B)
+    static let line = Color(hex: 0x383C40)
+    static let iron = Color(hex: 0x50555B)
+    // Testi: pergamena e pietra calda
+    static let text = Color(hex: 0xECE4D4)
+    static let muted = Color(hex: 0x9C968A)
+    // Metalli e fuoco
+    static let brass = Color(hex: 0xD9AE55)
+    static let bronze = Color(hex: 0xA86F35)
+    static let copper = Color(hex: 0xC8643A)
+    static let ember = Color(hex: 0xFF8A3D)
+    static let gold = brass
     static let gem = Color(hex: 0x5EE0FF)
-    static let red = Color(hex: 0xE5675C)
+    static let red = Color(hex: 0xD9573F)
     static let green = Color(hex: 0x7BD88F)
+
+    /// Placca d'ottone battuto per bottoni e selezioni.
+    static let brassPlate = LinearGradient(colors: [Color(hex: 0xEDC873), Color(hex: 0xC8923F), Color(hex: 0x9A6A2E)],
+                                           startPoint: .top, endPoint: .bottom)
+    static let ironPlate = LinearGradient(colors: [Color(hex: 0x2E3236), Color(hex: 0x222528)], startPoint: .top, endPoint: .bottom)
 
     static let numberFont = Font.system(size: 15, weight: .bold, design: .rounded).monospacedDigit()
     static let label = Font.system(size: 10, weight: .semibold)
@@ -76,8 +90,13 @@ struct Segmented<T: Hashable & Identifiable>: View {
                         .fixedSize()
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .frame(minWidth: 34)
-                        .foregroundStyle(selection == o ? Theme.bg : Theme.text)
-                        .background(selection == o ? Theme.gold : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                        .foregroundStyle(selection == o ? Color(hex: 0x1A120A) : Theme.text)
+                        .background {
+                            if selection == o {
+                                RoundedRectangle(cornerRadius: 5).fill(Theme.brassPlate)
+                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(hex: 0x5A3D1C), lineWidth: 1))
+                            }
+                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
