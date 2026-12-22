@@ -89,7 +89,7 @@ Before trying a build that touches saves, copy `save.json` into `backups/`.
 - The popover has **fixed width and height** and **no tab scrolls**. If content doesn't fit, compact it or move it to another tab; don't add a `ScrollView`.
 - Tabs: Shop, Contracts, Crew, Settings. Shop rows share the available height: with 6 upgrades or fewer they are tall and span two lines, with 7–8 they fit on a single line.
 - Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
-- Colors only from `Theme`: soft black and gunmetal gray, dwarven metals (brass, bronze, copper), ember orange accents. **No purple in the UI** (the crystals in the scene are another matter).
+- Colors only from `Theme`, which uses the [Catppuccin Mocha](https://catppuccin.com/palette/) palette: Crust/Mantle/Base backgrounds, Surface borders, pastel accents under the dwarven token names (brass = Yellow, bronze = Peach, copper = Maroon, ember = Flamingo, gem = Sky). No hex values in views. **No purple in the UI**: no Mauve or Lavender (the crystals in the scene are another matter).
 - Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
 - With the popover closed the app must not use CPU: the scene is paused and the menu bar title updates once per second.
 

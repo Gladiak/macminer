@@ -39,7 +39,7 @@ struct PopoverView: View {
                 if let sceneImage {
                     Image(decorative: sceneImage, scale: 1).resizable().interpolation(.none)
                 } else if staticScene {
-                    LinearGradient(colors: [Color(hex: 0x2A2D30), Color(hex: 0x121314)], startPoint: .top, endPoint: .bottom)
+                    LinearGradient(colors: [Theme.raised, Theme.crust], startPoint: .top, endPoint: .bottom)
                 } else {
                     SceneContainer(model: model)
                 }
@@ -79,7 +79,7 @@ struct PopoverView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(tab == t ? Theme.text : Theme.muted)
                             if t == .contracts, ready > 0 {
-                                Text("\(ready)").font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: 0x1A120A))
+                                Text("\(ready)").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
                                     .frame(minWidth: 14, minHeight: 14)
                                     .background(Theme.ember, in: Circle())
                             }
@@ -173,9 +173,9 @@ struct SceneOverlay: View {
                         Label("Gem vein ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", systemImage: "bolt.fill")
                             .font(.system(size: 10, weight: .bold))
                             .padding(.horizontal, 7).padding(.vertical, 3)
-                            .foregroundStyle(Color(hex: 0x1A120A))
+                            .foregroundStyle(Theme.onAccent)
                             .background(Theme.brassPlate, in: Capsule())
-                            .overlay(Capsule().stroke(Color(hex: 0x5A3D1C)))
+                            .overlay(Capsule().stroke(Theme.plateEdge))
                     }
                     Spacer()
                 }
@@ -191,7 +191,7 @@ struct SceneOverlay: View {
                         .font(.system(size: 8, weight: .medium))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .foregroundStyle(Theme.text.opacity(0.75))
-                        .background(.black.opacity(0.35), in: Capsule())
+                        .background(Theme.crust.opacity(0.35), in: Capsule())
                         .padding(.bottom, 3)
                         .transition(.opacity)
                 }
@@ -205,7 +205,7 @@ struct SceneOverlay: View {
                 Text("Paused")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .padding(.horizontal, 14).padding(.vertical, 6)
-                    .background(.black.opacity(0.6), in: Capsule())
+                    .background(Theme.crust.opacity(0.6), in: Capsule())
                     .allowsHitTesting(false)
             }
             if let r = model.offlineReport {
@@ -221,13 +221,13 @@ struct HPBar: View {
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .leading) {
-                Rectangle().fill(.black.opacity(0.55))
-                Rectangle().fill(LinearGradient(colors: [Color(hex: 0xFFD36B), Color(hex: 0xE07A1F)], startPoint: .top, endPoint: .bottom))
+                Rectangle().fill(Theme.crust.opacity(0.55))
+                Rectangle().fill(Theme.barFill)
                     .frame(width: g.size.width * (1 - progress))
             }
         }
         .frame(height: 5)
-        .overlay(Rectangle().stroke(.black.opacity(0.7), lineWidth: 1))
+        .overlay(Rectangle().stroke(Theme.crust.opacity(0.7), lineWidth: 1))
         .accessibilityLabel("Layer toughness")
         .accessibilityValue("\(Int((1 - progress) * 100))%")
     }
@@ -249,7 +249,7 @@ struct ToastView: View {
             Text(toast.text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
-        .background(Color(hex: 0x111213, opacity: 0.9), in: Capsule())
+        .background(Theme.crust.opacity(0.9), in: Capsule())
         .overlay(Capsule().stroke(Theme.bronze.opacity(0.8)))
     }
 }
@@ -261,7 +261,7 @@ struct WelcomeBackView: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.55)
+            Theme.crust.opacity(0.55)
             VStack(spacing: 8) {
                 PixelIcon(image: Sprites.dwarfFaces[0], scale: 1.5)
                 Text("Welcome back!").font(.system(size: 16, weight: .bold, design: .rounded))

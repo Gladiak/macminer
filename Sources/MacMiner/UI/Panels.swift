@@ -90,7 +90,7 @@ struct UpgradeRow: View {
                             Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
                             Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
                             if let g = p.gain {
-                                Text("+\(NumberFormat.percent(g))").foregroundStyle(Color(hex: 0x8FCB6B)).fontWeight(.semibold)
+                                Text("+\(NumberFormat.percent(g))").foregroundStyle(Theme.green).fontWeight(.semibold)
                             }
                         }
                         .font(.system(size: roomy ? 11 : 10).monospacedDigit()).lineLimit(1)
@@ -121,11 +121,11 @@ struct UpgradeRow: View {
                 .fixedSize()
                 .padding(.horizontal, 8)
                 .frame(minWidth: 72, minHeight: roomy ? 28 : 20)
-                .foregroundStyle(affordable ? Color(hex: 0x1A120A) : Theme.muted)
+                .foregroundStyle(affordable ? Theme.onAccent : Theme.muted)
                 .background {
                     if affordable {
                         RoundedRectangle(cornerRadius: 6).fill(Theme.brassPlate)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(hex: 0x5A3D1C), lineWidth: 1))
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.plateEdge, lineWidth: 1))
                     } else {
                         RoundedRectangle(cornerRadius: 6).fill(Theme.raised)
                             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line, lineWidth: 1))
@@ -161,7 +161,7 @@ struct UpgradeDetail: View {
                 Text(spec.name).font(.system(size: 11, weight: .bold))
                 if e.isUnlocked(id) { Text("· \(p.stat)").font(.system(size: 10)).foregroundStyle(Theme.muted) }
                 if best {
-                    Text("Best buy!").font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: 0x1A120A))
+                    Text("Best buy!").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Theme.ember, in: RoundedRectangle(cornerRadius: 3))
                 }
@@ -174,7 +174,7 @@ struct UpgradeDetail: View {
                 HStack(spacing: 4) {
                     Text(p.note ?? "\(p.stat): \(p.before) → \(p.after)").foregroundStyle(Theme.text)
                     if let g = p.gain, let u = p.gainUnit {
-                        Text("+\(NumberFormat.percent(g)) \(u)").foregroundStyle(Color(hex: 0x8FCB6B))
+                        Text("+\(NumberFormat.percent(g)) \(u)").foregroundStyle(Theme.green)
                     }
                 }
                 .font(.system(size: 10)).lineLimit(1)
@@ -253,9 +253,9 @@ struct ContractRow: View {
                 .fixedSize()
                 .padding(.horizontal, 8)
                 .frame(minWidth: 96, minHeight: 36)
-                .foregroundStyle(done ? Color(hex: 0x1A120A) : Theme.muted)
+                .foregroundStyle(done ? Theme.onAccent : Theme.muted)
                 .background(RoundedRectangle(cornerRadius: 7).fill(done ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised)))
-                .overlay(RoundedRectangle(cornerRadius: 7).stroke(done ? Color(hex: 0x5A3D1C) : Theme.line))
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(done ? Theme.plateEdge : Theme.line))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

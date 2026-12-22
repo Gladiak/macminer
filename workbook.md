@@ -282,7 +282,7 @@ The layers render in this order.
 7. **Tilt-shift:** blurred top and bottom bands (miniature effect)
 8. **Vignette and color grading** (cool shadows, warm highlights)
 
-"Dwarven" UI: soft black and gunmetal gray backgrounds, iron borders, hammered brass buttons, copper levels, ember orange accents. No purple (user request). Pixel font in the scene, SF Pro in the popover.
+UI in the **Catppuccin Mocha** palette (https://catppuccin.com/palette/), for a softer, pastel look: Crust/Mantle/Base backgrounds, Surface borders, Text/Subtext text; the dwarven token names stay, mapped to pastel accents (brass → Yellow, bronze → Peach, copper → Maroon, ember → Flamingo, gems → Sky, Green and Red). Brass buttons are a Yellow → Peach plate. No purple: Mauve and Lavender are not used (user request). The scene keeps its own palette. Pixel font in the scene, SF Pro in the popover.
 App icon: a dwarf with a raised pickaxe in front of a floating gem, in 48×48 pixel art composited at 1024 px with lights, blurred background, rays and bokeh (`App/AppIcon.swift`).
 Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** (no tilt-shift, blur, dust or foreground, 15 fps).
 
@@ -368,6 +368,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Whole project translated to English: app UI, code comments, tests, docs             | ✅ user request    |
 | 2026-12-22 | Expansion order: Rebirth → Tavern → Forge, in a Village tab (draft in §5b)        | ✅ user request |
 | 2026-12-22 | Village answers: "Rebirth" + "Core Shards" from 500 m; Tavern levels reset; Round of ale kept; Village replaces Crew; new dwarves as proposed; Forge swap refunds half | ✅ user answer |
+| 2026-12-22 | UI palette switched to Catppuccin Mocha (pastel), scene unchanged (variant B of the preview) | ✅ user request |
 | 2026-12-22 | Adopt the approved RPG pixel art for all four dwarves, portraits, blocks and five biomes. Keep miners about one tile tall so the crew and upcoming gems stay visible. Animate full-body strikes independently of damage to preserve pacing. Group rapid reward popups on the side wall to keep the crew visible. | ✅ user request |
 
 ## 11. Notes

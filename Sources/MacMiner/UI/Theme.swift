@@ -2,31 +2,38 @@ import AppKit
 import SwiftUI
 import MacMinerCore
 
-/// "Dwarven" palette: soft black and gunmetal backgrounds, forge metals for accents.
+/// Catppuccin Mocha palette (https://catppuccin.com/palette/): pastel accents on blue-gray
+/// darks. Token names keep the dwarven metals; no mauve or lavender (no purple in the UI).
 enum Theme {
-    // Backgrounds and lines: soft black, gunmetal, iron
-    static let bg = Color(hex: 0x111213)
-    static let panel = Color(hex: 0x1A1C1E)
-    static let raised = Color(hex: 0x25282B)
-    static let line = Color(hex: 0x383C40)
-    static let iron = Color(hex: 0x50555B)
-    // Text: parchment and warm stone
-    static let text = Color(hex: 0xECE4D4)
-    static let muted = Color(hex: 0x9C968A)
-    // Metals and fire
-    static let brass = Color(hex: 0xD9AE55)
-    static let bronze = Color(hex: 0xA86F35)
-    static let copper = Color(hex: 0xC8643A)
-    static let ember = Color(hex: 0xFF8A3D)
+    // Backgrounds and lines: Crust, Mantle, Base, Surface 0-2
+    static let crust = Color(hex: 0x11111B)
+    static let bg = Color(hex: 0x181825)       // Mantle
+    static let panel = Color(hex: 0x1E1E2E)    // Base
+    static let raised = Color(hex: 0x313244)   // Surface 0
+    static let line = Color(hex: 0x45475A)     // Surface 1
+    static let iron = Color(hex: 0x585B70)     // Surface 2
+    // Text
+    static let text = Color(hex: 0xCDD6F4)     // Text
+    static let muted = Color(hex: 0xA6ADC8)    // Subtext 0
+    // Metals and fire, as pastel accents
+    static let brass = Color(hex: 0xF9E2AF)    // Yellow
+    static let bronze = Color(hex: 0xFAB387)   // Peach
+    static let copper = Color(hex: 0xEBA0AC)   // Maroon
+    static let ember = Color(hex: 0xF2CDCD)    // Flamingo
     static let gold = brass
-    static let gem = Color(hex: 0x5EE0FF)
-    static let red = Color(hex: 0xD9573F)
-    static let green = Color(hex: 0x7BD88F)
+    static let gem = Color(hex: 0x89DCEB)      // Sky
+    static let red = Color(hex: 0xF38BA8)      // Red
+    static let green = Color(hex: 0xA6E3A1)    // Green
+    /// Text and icons drawn on top of a brass plate.
+    static let onAccent = crust
+    /// Edge of brass plates.
+    static let plateEdge = Color(hex: 0xB98A6A)
 
-    /// Hammered brass plate for buttons and selections.
-    static let brassPlate = LinearGradient(colors: [Color(hex: 0xEDC873), Color(hex: 0xC8923F), Color(hex: 0x9A6A2E)],
+    /// Brass plate for buttons and selections: Yellow to Peach.
+    static let brassPlate = LinearGradient(colors: [Color(hex: 0xFCEFD0), Color(hex: 0xF9E2AF), Color(hex: 0xFAB387)],
                                            startPoint: .top, endPoint: .bottom)
-    static let ironPlate = LinearGradient(colors: [Color(hex: 0x2E3236), Color(hex: 0x222528)], startPoint: .top, endPoint: .bottom)
+    static let ironPlate = LinearGradient(colors: [Color(hex: 0x313244), Color(hex: 0x1E1E2E)], startPoint: .top, endPoint: .bottom)
+    static let barFill = LinearGradient(colors: [Color(hex: 0xF9E2AF), Color(hex: 0xFAB387)], startPoint: .top, endPoint: .bottom)
 
     static let numberFont = Font.system(size: 15, weight: .bold, design: .rounded).monospacedDigit()
     static let label = Font.system(size: 10, weight: .semibold)
@@ -92,11 +99,11 @@ struct Segmented<T: Hashable & Identifiable>: View {
                         .fixedSize()
                         .padding(.horizontal, compact ? 6 : 8).padding(.vertical, compact ? 2 : 3)
                         .frame(minWidth: compact ? 30 : 34)
-                        .foregroundStyle(selection == o ? Color(hex: 0x1A120A) : Theme.text)
+                        .foregroundStyle(selection == o ? Theme.onAccent : Theme.text)
                         .background {
                             if selection == o {
                                 RoundedRectangle(cornerRadius: 5).fill(Theme.brassPlate)
-                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(hex: 0x5A3D1C), lineWidth: 1))
+                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.plateEdge, lineWidth: 1))
                             }
                         }
                         .contentShape(Rectangle())
