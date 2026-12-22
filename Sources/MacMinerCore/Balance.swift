@@ -3,36 +3,39 @@ import Foundation
 /// Tutti i numeri del bilanciamento in un posto solo.
 ///
 /// Modello (simulazioni e ritmo in `workbook.md`, §5):
-/// - Ogni acquisto, di qualsiasi potenziamento, moltiplica tutti i costi per `costInflation` (ρ).
-/// - Ogni livello di un potenziamento "di reddito" moltiplica il reddito al massimo per ρ:
-///   così la progressione non può mai esplodere.
-/// - Il costo di un potenziamento cresce anche con il proprio livello: `(1 + livello)^ownCostPower`.
-///   Questo spinge a diversificare e fa crescere le attese tra acquisti come √tempo (mai un muro).
-/// - Il valore di una gemma è proporzionale agli HP del blocco: il reddito dipende dal DPS,
-///   non dalla profondità, quindi scendere non "rompe" l'economia.
+/// - Due monete. I **pixel** arrivano a ogni strato rotto e pagano i potenziamenti di scavo
+///   (Piccone, Squadra, Carrello, Trivella). Le **gemme** sono rare e pagano quelli speciali
+///   (Lanterna, Dinamite, Geologo, Ascensore); arrivano anche dai Contratti della gilda.
+/// - Ogni livello aggiunge una quota fissa all'effetto, e ai traguardi (`milestones`) l'effetto raddoppia.
+/// - Il costo di un potenziamento cresce solo con il **suo** livello: ripido nei primi
+///   `steepLevels` livelli (i primi acquisti arrivano in fretta e poi si diradano), più dolce dopo
+///   (niente muro nel lungo periodo).
+/// - I pixel di uno strato sono proporzionali ai suoi HP: il reddito dipende dal DPS, non dalla
+///   profondità, quindi scendere non "rompe" l'economia.
 public enum Balance {
-    /// ρ: inflazione globale dei costi per acquisto e guadagno massimo per livello.
-    public static let costInflation = 1.05
-    public static let ownCostPower = 0.5
+    /// Livelli con la crescita di costo ripida.
+    public static let steepLevels = 20
 
-    /// Danno del primo colpo di piccone. Parte da 100 (non da 1) perché ogni acquisto vale +5%:
-    /// con numeri a tre cifre anche un singolo livello cambia l'intero mostrato (100 → 105 → 110…).
-    public static let baseDamage = 100.0
+    /// Traguardi: a questi livelli l'effetto di un potenziamento raddoppia (e il piccone cambia materiale).
+    public static let milestones: [Int] = Array(stride(from: 25, through: 5000, by: 25))
 
-    /// HP del primo strato e crescita per metro. Scalati come `baseDamage`: 10 colpi a strato.
-    public static let hpBase = 1000.0
-    public static let hpGrowth = 1.03
+    /// Danno del colpo del piccone di legno.
+    public static let baseDamage = 5.0
+
+    /// HP del primo strato (2 colpi) e crescita per metro.
+    public static let hpBase = 10.0
+    public static let hpGrowth = 1.045
 
     /// Blocchi per strato (larghezza del pozzo scavato).
     public static let blocksPerLayer = 3
 
-    /// Scala del valore delle gemme rispetto agli HP del blocco.
-    public static let gemValueScale = 2.0
-
     /// Probabilità di gemma per blocco: 2% di base, fino a +18% con la Lanterna.
     public static let baseGemChance = 0.02
     public static let lanternMaxBonus = 0.18
-    public static let lanternDecay = 0.93
+    public static let lanternDecay = 0.9
+
+    /// Il valore delle gemme cresce dell'1% per metro di profondità.
+    public static let gemDepthBonusPerMeter = 0.01
 
     /// Dinamite: un'esplosione ogni 30 s.
     public static let dynamiteInterval = 30.0
@@ -50,6 +53,9 @@ public enum Balance {
     public static let veinChanceMultiplier = 3.0
     public static let veinDuration = 30.0
     public static let veinIntervalRange: ClosedRange<Double> = 480...900
+
+    /// Contratti della gilda attivi contemporaneamente.
+    public static let activeContracts = 3
 
     /// Strati spaccati singolarmente per tick (con gemme visibili); oltre si passa al calcolo in blocco.
     public static let maxDiscreteLayersPerTick = 40
@@ -78,6 +84,11 @@ public enum Balance {
 
     public static func gemChance(lanternLevel: Int) -> Double {
         baseGemChance + lanternMaxBonus * (1 - pow(lanternDecay, Double(lanternLevel)))
+    }
+
+    /// Moltiplicatore di profondità del valore delle gemme.
+    public static func gemDepthFactor(_ depth: Int) -> Double {
+        1 + gemDepthBonusPerMeter * Double(depth)
     }
 
     public static func offlineCap(elevatorLevel: Int) -> Double {

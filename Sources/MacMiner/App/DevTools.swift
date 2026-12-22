@@ -19,6 +19,7 @@ enum DevSnapshot {
         state.levels[.lantern] = 4
         state.gems = Big(args.firstIndex(of: "--gems").flatMap { Double(args[$0 + 1]) } ?? 1234)
         state.purchases = intArg("--purchases", 0)
+        state.pixels = Big(args.firstIndex(of: "--pixels").flatMap { Double(args[$0 + 1]) } ?? 25_000)
         state.totalPixels = Big(482_000_000)
         state.layerDamage = Balance.hp(depth: state.depth) * 0.8
         state.veinRemaining = 20
@@ -30,7 +31,8 @@ enum DevSnapshot {
         if args.contains("--popover") {
             let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
             model.engine.replaceState(state)
-            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true))
+            let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
+            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, initialTab: tab))
             let size = view.fittingSize
             view.frame = NSRect(origin: .zero, size: size)
             let win = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)

@@ -32,7 +32,7 @@ enum BuyMode: String, CaseIterable, Identifiable {
 }
 
 struct Toast: Identifiable, Equatable {
-    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, info }
+    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, info }
     let id = UUID()
     let kind: Kind
     let text: String
@@ -178,6 +178,8 @@ final class AppModel {
             showToast(.vein, "Vena di gemme! Probabilità ×\(Int(Balance.veinChanceMultiplier))")
         case let .dwarfJoined(d):
             showToast(.info, "\(d.name) si unisce alla squadra!")
+        case let .contractCompleted(c):
+            showToast(.contract, "Contratto completato: \(c.title)")
         default:
             break
         }
@@ -196,6 +198,10 @@ final class AppModel {
     }
 
     // MARK: Negozio
+
+    func claim(_ contractID: Int) {
+        if engine.claimContract(contractID) { onBarChange?() }
+    }
 
     func purchaseCount(_ id: UpgradeID) -> Int {
         switch buyMode {

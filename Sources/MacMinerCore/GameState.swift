@@ -8,11 +8,13 @@ public struct GameState: Codable, Sendable, Equatable {
     public var maxDepth: Int = 0
     /// Danno già inflitto allo strato corrente.
     public var layerDamage: Big = .zero
+    /// Pixel spendibili.
+    public var pixels: Big = .zero
     public var totalPixels: Big = .zero
     public var gems: Big = .zero
     public var totalGems: Big = .zero
     public var levels: [UpgradeID: Int] = [:]
-    /// Acquisti totali (guidano l'inflazione dei costi).
+    /// Livelli comprati in totale (statistica e Contratti).
     public var purchases: Int = 0
     public var layersBroken: Int = 0
     public var manualHits: Int = 0
@@ -21,6 +23,10 @@ public struct GameState: Codable, Sendable, Equatable {
     public var dynamiteTimer: Double = 0
     public var veinRemaining: Double = 0
     public var nextVeinIn: Double = 600
+    /// Contratti della gilda attivi, contatore per generarne di nuovi, contratti riscossi.
+    public var contracts: [Contract] = []
+    public var contractSerial: Int = 0
+    public var contractsDone: Int = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -32,10 +38,17 @@ public struct GameState: Codable, Sendable, Equatable {
 
     public func level(_ id: UpgradeID) -> Int { levels[id, default: 0] }
 
+    /// Saldo nella moneta data.
+    public func balance(_ c: Currency) -> Big { c == .pixels ? pixels : gems }
+
+    /// Gemme trovate in totale (numero di ritrovamenti).
+    public var gemFinds: Int { gemsFound.values.reduce(0, +) }
+
     // I dizionari con chiavi enum si codificano come oggetti JSON leggibili.
     enum CodingKeys: String, CodingKey {
-        case seed, depth, maxDepth, layerDamage, totalPixels, gems, totalGems, levels, purchases
+        case seed, depth, maxDepth, layerDamage, pixels, totalPixels, gems, totalGems, levels, purchases
         case layersBroken, manualHits, playTime, gemsFound, dynamiteTimer, veinRemaining, nextVeinIn
+        case contracts, contractSerial, contractsDone
         case createdAt, lastSaved
     }
 
@@ -45,6 +58,7 @@ public struct GameState: Codable, Sendable, Equatable {
         depth = try c.decode(Int.self, forKey: .depth)
         maxDepth = try c.decode(Int.self, forKey: .maxDepth)
         layerDamage = try c.decode(Big.self, forKey: .layerDamage)
+        pixels = try c.decodeIfPresent(Big.self, forKey: .pixels) ?? .zero
         totalPixels = try c.decode(Big.self, forKey: .totalPixels)
         gems = try c.decode(Big.self, forKey: .gems)
         totalGems = try c.decodeIfPresent(Big.self, forKey: .totalGems) ?? gems
@@ -61,6 +75,9 @@ public struct GameState: Codable, Sendable, Equatable {
         dynamiteTimer = try c.decode(Double.self, forKey: .dynamiteTimer)
         veinRemaining = try c.decode(Double.self, forKey: .veinRemaining)
         nextVeinIn = try c.decode(Double.self, forKey: .nextVeinIn)
+        contracts = try c.decodeIfPresent([Contract].self, forKey: .contracts) ?? []
+        contractSerial = try c.decodeIfPresent(Int.self, forKey: .contractSerial) ?? 0
+        contractsDone = try c.decodeIfPresent(Int.self, forKey: .contractsDone) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -71,6 +88,9 @@ public struct GameState: Codable, Sendable, Equatable {
         try c.encode(depth, forKey: .depth)
         try c.encode(maxDepth, forKey: .maxDepth)
         try c.encode(layerDamage, forKey: .layerDamage)
+        // I campi aggiunti in v3 si scrivono solo se diversi dal valore iniziale: così lo stato
+        // di un salvataggio precedente si ricodifica identico e il suo checksum resta valido.
+        if !pixels.isZero { try c.encode(pixels, forKey: .pixels) }
         try c.encode(totalPixels, forKey: .totalPixels)
         try c.encode(gems, forKey: .gems)
         try c.encode(totalGems, forKey: .totalGems)
@@ -83,6 +103,9 @@ public struct GameState: Codable, Sendable, Equatable {
         try c.encode(dynamiteTimer, forKey: .dynamiteTimer)
         try c.encode(veinRemaining, forKey: .veinRemaining)
         try c.encode(nextVeinIn, forKey: .nextVeinIn)
+        if !contracts.isEmpty { try c.encode(contracts, forKey: .contracts) }
+        if contractSerial != 0 { try c.encode(contractSerial, forKey: .contractSerial) }
+        if contractsDone != 0 { try c.encode(contractsDone, forKey: .contractsDone) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

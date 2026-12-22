@@ -30,10 +30,14 @@ Principi:
 
 ## 3. Valute
 
-| Valuta         | Come si ottiene          | A cosa serve                                                                                 |
-| -------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
-| **Pixel** (px) | Ogni strato rotto        | Punteggio principale, mostrato come px/s in menu bar; traguardi; base del prestigio (fase 2) |
-| **Gemme** 💎   | Drop casuale dai blocchi | **Unica valuta per i potenziamenti** (come da richiesta)                                     |
+Due monete (decisione dell'utente del 2026-12-22, rivede la scelta iniziale "pixel non spendibili"):
+
+| Valuta         | Come si ottiene                                    | A cosa serve                                                    |
+| -------------- | -------------------------------------------------- | --------------------------------------------------------------- |
+| **Pixel** (px) | Ogni strato rotto (HP dello strato × Carrello)     | Potenziamenti di scavo: Piccone, Squadra, Carrello, Trivella    |
+| **Gemme** 💎   | Ritrovamenti casuali nei blocchi, Contratti        | Potenziamenti speciali: Lanterna, Dinamite, Geologo, Ascensore  |
+
+Una gemma vale sempre un numero intero: `valore del tipo × (1 + 1% per metro) × Geologo`, arrotondato.
 
 Tipi di gemma (bozza): il valore indica quante gemme vale un ritrovamento.
 
@@ -83,30 +87,45 @@ Tipi di gemma (bozza): il valore indica quante gemme vale un ritrovamento.
 
 ## 5. Potenziamenti e bilanciamento endless
 
-Modello definitivo, scelto con simulazioni (giocatore che compra sempre il miglior rapporto guadagno/costo) e fissato in `Sources/MacMinerCore/Balance.swift`. Un test (`endlessPacing`) controlla il ritmo a ogni modifica.
+Modello rifatto il 2026-12-22 perché il gioco era lentissimo: la simulazione dava **3 acquisti nella prima ora** e una gemma ogni ~3 minuti. Inoltre ogni livello valeva +5%, impercettibile. Numeri in `Sources/MacMinerCore/Balance.swift` e `Upgrades.swift`; il test `pacing` controlla il ritmo a ogni modifica.
 
-**Idea chiave: inflazione globale.** Ogni acquisto, di qualunque potenziamento, rende tutto più caro di ρ = 1,05. Ogni livello di un potenziamento "di reddito" moltiplica il reddito al massimo per ρ. Così il gioco non esplode e non si blocca: avanza per sempre, sempre più piano.
+**Regole**
+- **Effetti a scalini:** `effetto = (1 + passo × livello) × 2^traguardi`. I traguardi cadono ogni 25 livelli (25, 50, 75…): lì l'effetto raddoppia e il piccone cambia materiale (Legno → Pietra → Ferro → Oro → Diamante → Ossidiana).
+- **Costi per singolo potenziamento**, senza inflazione globale: `costo = base × g^min(liv, 20) × g_tardo^max(0, liv − 20)`. La crescita è ripida nei primi 20 livelli (~×1,75), così gli acquisti arrivano subito e poi si diradano, e più dolce dopo (~×1,25), così nel lungo periodo non c'è un muro.
+- `HP(d) = 10 × 1,045^d`; il piccone di legno fa 5 danni (2 colpi per strato).
+- Pixel per strato = HP × Carrello, quindi px/s = DPS × Carrello e il reddito non dipende dalla profondità.
+- `P(gemma per blocco) = 2% + 18% × (1 − 0,9^Lanterna)`, ×3 durante una vena di gemme.
+- Dinamite: ogni 30 s un'esplosione che vale `6 s × (1 + liv − 1) × 2^traguardi` di scavo.
 
-- `costo = base × ρ^acquisti_totali × (1 + livello)^0,5 × extra^livello`
-- `HP(d) = 1000 × 1,03^d`; danno base del piccone 100 (10 colpi a strato). Scala ×100 scelta perché un +5% a livello si veda anche negli interi: i px/s partono da 100 e ogni acquisto li cambia (100 → 105 → 110…). Salvataggi v1 migrati a v2 (danno sullo strato e pixel totali ×100).
-- Valore delle gemme ∝ HP dello strato, quindi il reddito di gemme è ∝ DPS e non dipende dalla profondità.
-- `P(gemma per blocco) = 2% + 18% × (1 − 0,93^Lanterna)`, ×3 durante una vena di gemme (30 s, ogni 8–15 min).
-- Pixel per strato = HP × Carrello, quindi px/s = DPS × Carrello.
-- Colpo manuale = max(danno a colpo, 25% del DPS).
-- Fino a 40 strati rotti uno per uno per tick, poi in blocco (somma geometrica degli HP).
+| Potenziamento   | Moneta | Effetto (passo per livello)             | Base   | g / g tardo | Sblocco |
+| --------------- | ------ | --------------------------------------- | ------ | ----------- | ------- |
+| Piccone         | px     | danno a colpo, +0,75 (×5 danni)         | 50     | 1,75 / 1,25 | —       |
+| Squadra di nani | px     | colpi/s, +0,3; nani a Lv 1, 4, 10       | 140    | 1,77 / 1,26 | —       |
+| Carrello        | px     | pixel per strato, +0,5                  | 350    | 1,79 / 1,27 | —       |
+| Lanterna        | 💎     | probabilità di gemma (tetto 20%)        | 3      | 1,6 / 1,35  | —       |
+| Trivella        | px     | danno, +0,1                             | 15.000 | 1,81 / 1,28 | 100 m   |
+| Dinamite        | 💎     | secondi di scavo per esplosione         | 8      | 1,6 / 1,35  | 200 m   |
+| Geologo         | 💎     | valore delle gemme, +0,25; più rare    | 15     | 1,7 / 1,4   | 350 m   |
+| Ascensore       | 💎     | limite offline: 8 h + 2 h a livello     | 20     | 2 / 2       | 500 m   |
 
-| Potenziamento   | Effetto per livello                                                           | Base 💎 | Extra | Sblocco |
-| --------------- | ----------------------------------------------------------------------------- | ------- | ----- | ------- |
-| Piccone         | danno a colpo ×ρ; materiale nuovo ogni 10 livelli                             | 3       | —     | —       |
-| Squadra di nani | colpi/s ×ρ; nuovi nani a Lv 1, 4, 10                                          | 5       | —     | —       |
-| Carrello        | gemme e pixel ×ρ                                                              | 8       | —     | —       |
-| Lanterna        | probabilità di gemma (con tetto al 20%); luce più ampia                       | 15      | ×1,15 | —       |
-| Trivella        | danno ×ρ                                                                      | 10      | —     | 100 m   |
-| Dinamite        | scavo medio ×ρ, con un'esplosione ogni 30 s                                   | 15      | —     | 200 m   |
-| Geologo         | gemme ×ρ e più gemme rare                                                     | 20      | —     | 350 m   |
-| Ascensore       | limite offline: 8 h + 2 h a livello                                           | 25      | ×1,6  | 500 m   |
+**Chiarezza degli effetti.** Ogni riga della Bottega mostra prima → dopo e il guadagno in % di pixel/s o gemme/s. Sotto c'è una barra di dettaglio con la conseguenza concreta: "Colpi per strato: 3 → 2", "Si unisce Ilsa!", "Una gemma ogni ~40 blocchi → ~30". Mostra anche il prossimo traguardo. Il consiglio **Conviene!** indica il miglior aumento di reddito per costo, separatamente per pixel e per gemme.
 
-Ritmo simulato: dopo 1 ora ≈ 24 m (ma ~90 m col giocatore greedy del test), 1 giorno ≈ 400–500 m, 7 giorni ≈ 1.500–2.000 m, 1 anno ≈ 23.000 m. L'attesa tra un acquisto e l'altro passa da ~3 min a ~50 min in un anno. Il DPS arriva a ~1e295 dopo un anno: per questo i numeri usano il tipo `Big` (mantissa × 10^esponente) invece di `Double`.
+**Contratti della gilda.** Ce ne sono sempre 3 attivi, di tipo diverso: rompi N strati, raggiungi X m, trova N gemme, compra N livelli, dai N colpi col mouse. I bersagli sono calcolati sulla velocità attuale, per circa 2–4 minuti di gioco (la profondità tiene conto degli strati che si induriscono). Il premio è di `2 + contratti/3` gemme e `30 + 6 × contratti` secondi di produzione in pixel (cresce fino a 40 contratti). Hanno una scheda tutta loro, con un pallino quando ce n'è uno da riscuotere.
+
+**Ritmo simulato** (giocatore che compra sempre "Conviene!" e riscuote i contratti, senza mai cliccare):
+
+| Tempo  | Profondità | Acquisti | Attesa tra acquisti |
+| ------ | ---------- | -------- | ------------------- |
+| 11 s   | —          | primo    | —                   |
+| 5 min  | 120 m      | 43       | ~16 s               |
+| 1 h    | 229 m      | 89       | ~2,5 min            |
+| 4 h    | 335 m      | 165      | ~6,5 min            |
+| 1 g    | 474 m      | 294      | ~30 min             |
+| 7 g    | 615 m      | 422      | ~2 h                |
+
+Prima del rifacimento, dopo 1 h si era a 87 m con 3 acquisti. Nel lungo periodo il ritmo rallenta molto: il prestigio (fase 2) servirà a ripartire.
+
+Salvataggi **v3**: i livelli, le gemme e i record restano. I pixel spendibili partono da zero. Se con i nuovi HP lo strato attuale fosse troppo duro, si risale fino a uno strato che si rompe in ~10 s. I campi nuovi si scrivono solo se diversi dal valore iniziale, così il checksum dei file v1/v2 resta valido.
 
 ## 6. Biomi
 
@@ -206,6 +225,12 @@ Qualità: **Alta** (tutti gli strati), **Bilanciata** (senza tilt-shift e pulvis
 | 2026-12-22 | Icona dell'app HD-2D "epica": nano, piccone alzato, gemma sospesa                  | ✅ richiesta utente |
 | 2026-12-22 | UI in nero tenue / canna di fucile con metalli nanici (ottone, bronzo, rame)       | ✅ richiesta utente |
 | 2026-12-22 | Ogni acquisto visibile: danno/HP ×100 (px/s interi da 100), valori/s a 3 cifre     | ✅ richiesta utente |
+| 2026-12-22 | Economia a due monete: pixel per lo scavo, gemme per gli speciali                  | ✅ richiesta utente |
+| 2026-12-22 | Effetti a scalini con raddoppio ogni 25 livelli; costi per singolo potenziamento   | ✅ richiesta utente |
+| 2026-12-22 | Bottega con prima → dopo, conseguenza concreta, traguardo e consiglio "Conviene!"  | ✅ richiesta utente |
+| 2026-12-22 | Contratti della gilda (3 obiettivi brevi) in una scheda propria                     | ✅ richiesta utente |
+| 2026-12-22 | Popover senza scroll: pannello fisso, una riga per potenziamento, dettaglio in basso | ✅ richiesta utente |
+| 2026-12-22 | Fix: i salvataggi v1/v2 risultavano "manomessi" dopo l'aggiunta di campi nuovi     | ✅                  |
 
 ## 11. Appunti
 

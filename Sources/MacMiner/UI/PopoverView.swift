@@ -3,12 +3,13 @@ import SwiftUI
 import MacMinerCore
 
 enum PopoverTab: String, CaseIterable, Identifiable {
-    case shop, stats, options
+    case shop, contracts, stats, options
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .shop: "Potenziamenti"
-        case .stats: "Statistiche"
+        case .shop: "Bottega"
+        case .contracts: "Contratti"
+        case .stats: "Squadra"
         case .options: "Opzioni"
         }
     }
@@ -17,7 +18,16 @@ enum PopoverTab: String, CaseIterable, Identifiable {
 struct PopoverView: View {
     let model: AppModel
     var staticScene = false
-    @State private var tab: PopoverTab = .shop
+    @State private var tab: PopoverTab
+
+    init(model: AppModel, staticScene: Bool = false, initialTab: PopoverTab = .shop) {
+        self.model = model
+        self.staticScene = staticScene
+        _tab = State(initialValue: initialTab)
+    }
+
+    /// Altezza fissa del pannello sotto la scena: ogni scheda deve starci senza scorrere.
+    static let panelHeight: CGFloat = 300
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,11 +46,12 @@ struct PopoverView: View {
             Group {
                 switch tab {
                 case .shop: ShopView(model: model)
+                case .contracts: ContractsView(model: model)
                 case .stats: StatsView(model: model)
                 case .options: OptionsView(model: model)
                 }
             }
-            .frame(height: 250)
+            .frame(height: Self.panelHeight)
         }
         .frame(width: MineScene.sceneSize.width)
         .background(Theme.panel)
@@ -48,14 +59,26 @@ struct PopoverView: View {
         .environment(\.colorScheme, .dark)
     }
 
+    /// Contratti completati da riscuotere.
+    private var ready: Int {
+        model.engine.state.contracts.filter { $0.isComplete(model.engine.state) }.count
+    }
+
     private var tabBar: some View {
         HStack(spacing: 0) {
             ForEach(PopoverTab.allCases) { t in
                 Button { tab = t } label: {
                     VStack(spacing: 4) {
-                        Text(t.label)
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(tab == t ? Theme.text : Theme.muted)
+                        HStack(spacing: 4) {
+                            Text(t.label)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(tab == t ? Theme.text : Theme.muted)
+                            if t == .contracts, ready > 0 {
+                                Text("\(ready)").font(.system(size: 9, weight: .heavy)).foregroundStyle(Color(hex: 0x1A120A))
+                                    .frame(minWidth: 14, minHeight: 14)
+                                    .background(Theme.ember, in: Circle())
+                            }
+                        }
                         Rectangle().fill(tab == t ? Theme.ember : .clear).frame(height: 2)
                     }
                     .padding(.top, 8)
@@ -78,7 +101,7 @@ struct HUDView: View {
     var body: some View {
         let e = model.engine
         HStack(alignment: .top, spacing: 0) {
-            stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixel", NumberFormat.short(e.state.totalPixels))
+            stat(icon: PixelIcon(image: Sprites.pixelIcon, scale: 1.5), "Pixel", NumberFormat.short(e.state.pixels))
             stat(icon: PixelIcon(image: Sprites.menuPick(RGBA(0xC9BFD8)), scale: 0.75), "Al secondo",
                  e.isPaused ? "—" : NumberFormat.rate(e.pixelsPerSecond) + "/s")
             stat(icon: PixelIcon(image: Sprites.gemIcon, scale: 1.5), "Gemme", NumberFormat.short(e.state.gems), color: Theme.gem)
@@ -199,6 +222,7 @@ struct ToastView: View {
             case .unlock: Image(systemName: "lock.open.fill").foregroundStyle(Theme.brass)
             case .biome: Image(systemName: "mountain.2.fill").foregroundStyle(Theme.copper)
             case .vein: Image(systemName: "bolt.fill").foregroundStyle(Theme.ember)
+            case .contract: Image(systemName: "scroll.fill").foregroundStyle(Theme.brass)
             case .info: Image(systemName: "info.circle.fill").foregroundStyle(Theme.muted)
             }
             Text(toast.text).font(.system(size: 11, weight: .semibold)).lineLimit(1)

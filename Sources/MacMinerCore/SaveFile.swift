@@ -3,7 +3,7 @@ import Foundation
 /// Il file di salvataggio (anche per export/import).
 public struct SaveFile: Codable, Sendable {
     public static let appName = "MacMiner"
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public var app: String
     public var version: Int
@@ -100,13 +100,23 @@ public enum SaveCodec {
     }
 
     /// Migrazioni dei salvataggi di versioni precedenti, applicate dopo il controllo del checksum.
-    /// - v1 → v2: danno e HP scalati ×100 (`Balance.baseDamage`), quindi anche il danno sullo
-    ///   strato corrente e i pixel totali. Gemme e livelli non cambiano.
+    /// - v1 → v2: danno e HP scalati ×100, quindi anche il danno sullo strato corrente e i pixel totali.
+    /// - v2 → v3: economia a due monete (vedi sotto).
     static func migrate(_ state: GameState, from version: Int) -> GameState {
         var s = state
         if version < 2 {
             s.layerDamage = s.layerDamage * 100
             s.totalPixels = s.totalPixels * 100
+        }
+        if version < 3 {
+            // Nuova economia a due monete: livelli, gemme e record restano; i pixel spendibili
+            // partono da zero. Se con i livelli attuali lo strato corrente fosse troppo duro
+            // (HP ricalcolati), si risale finché uno strato si rompe in circa 10 s.
+            s.layerDamage = .zero
+            s.contracts = []
+            let dps = Effects.damagePerSwing(pickaxe: s.level(.pickaxe)) * Effects.drillMultiplier(s.level(.drill))
+                * Effects.swingsPerSecond(squad: s.level(.squad))
+            while s.depth > 0 && Balance.hp(depth: s.depth) > dps * 10 { s.depth -= 1 }
         }
         return s
     }

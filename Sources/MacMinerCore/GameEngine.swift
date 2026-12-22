@@ -13,6 +13,8 @@ public enum GameEvent: Sendable {
     case biomeEntered(Biome)
     case purchased(UpgradeID, count: Int)
     case dwarfJoined(Dwarf)
+    case contractCompleted(Contract)
+    case contractClaimed(Contract, pixels: Big, gems: Big)
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -35,6 +37,7 @@ public final class GameEngine {
 
     public init(state: GameState) {
         self.state = state
+        refillContracts()
     }
 
     // MARK: Eventi
@@ -65,9 +68,8 @@ public final class GameEngine {
     /// Pixel al secondo: (DPS / HP) strati/s × (HP × carrello) pixel per strato.
     public var pixelsPerSecond: Big { dps * Effects.cartMultiplier(level(.cart)) }
 
-    public var gemValueMultiplier: Big {
-        Effects.cartMultiplier(level(.cart)) * Effects.geologistMultiplier(level(.geologist)) * Balance.gemValueScale
-    }
+    /// Strati rotti al secondo alla profondità attuale.
+    public var layersPerSecond: Double { (dps / currentHP).doubleValue }
 
     public var isVeinActive: Bool { state.veinRemaining > 0 }
 
@@ -75,10 +77,19 @@ public final class GameEngine {
         min(0.9, Balance.gemChance(lanternLevel: level(.lantern)) * (isVeinActive ? Balance.veinChanceMultiplier : 1))
     }
 
+    /// Ritrovamenti di gemme attesi al secondo.
+    public var expectedFindsPerSecond: Double {
+        layersPerSecond * Double(Balance.blocksPerLayer) * gemChance
+    }
+
     /// Gemme attese al secondo (statistica).
     public var expectedGemsPerSecond: Big {
-        let avg = GemType.averageValue(depth: state.depth, geologist: level(.geologist))
-        return dps / Balance.hpBase * gemValueMultiplier * (Double(Balance.blocksPerLayer) * gemChance * avg)
+        Big(expectedFindsPerSecond) * averageGemValue(depth: state.depth, geologist: level(.geologist))
+    }
+
+    func averageGemValue(depth: Int, geologist: Int) -> Big {
+        Big(GemType.averageValue(depth: depth, geologist: geologist) * Balance.gemDepthFactor(depth))
+            * Effects.geologistMultiplier(geologist)
     }
 
     public var currentHP: Big { Balance.hp(depth: state.depth) }
@@ -101,8 +112,10 @@ public final class GameEngine {
         return GemType.pick(WorldHash.unit(depth, column, 77, seed: state.seed), depth: depth, geologist: level(.geologist))
     }
 
+    /// Valore di un ritrovamento: sempre un numero intero di gemme (almeno 1).
     public func gemValue(_ type: GemType, depth: Int) -> Big {
-        Balance.hp(depth: depth) / Balance.hpBase * gemValueMultiplier * type.value
+        let v = Big(type.value * Balance.gemDepthFactor(depth)) * Effects.geologistMultiplier(level(.geologist))
+        return Big.max(.one, (v - Big(0.5)).ceiled)
     }
 
     // MARK: Simulazione
@@ -149,6 +162,7 @@ public final class GameEngine {
         state.manualHits += 1
         emit(.manualHit(damage: damage))
         applyDamage(damage)
+        checkContracts()
     }
 
     func applyDamage(_ damage: Big) {
@@ -179,9 +193,11 @@ public final class GameEngine {
                 state.gemsFound[g, default: 0] += 1
             }
         }
+        state.pixels += pixels
         state.totalPixels += pixels
         state.layersBroken += 1
         advanceDepth(by: 1)
+        checkContracts()
         emit(.layerBroken(depth: d, finds: finds, pixels: pixels))
     }
 
@@ -193,15 +209,17 @@ public final class GameEngine {
         guard n > 0 else { return (0, .zero, .zero) }
         let hpSum = Balance.hpSum(from: d, count: n)
         let pixels = hpSum * Effects.cartMultiplier(level(.cart))
-        let avg = GemType.averageValue(depth: d, geologist: level(.geologist))
-        let gems = hpSum / Balance.hpBase * gemValueMultiplier
-            * (Double(Balance.blocksPerLayer) * Balance.gemChance(lanternLevel: level(.lantern)) * avg)
+        let finds = Double(n * Balance.blocksPerLayer) * Balance.gemChance(lanternLevel: level(.lantern))
+        let gems = (Big(finds) * averageGemValue(depth: d + n / 2, geologist: level(.geologist))).ceiled
         state.layerDamage = damage - hpSum
+        state.pixels += pixels
         state.totalPixels += pixels
         state.gems += gems
         state.totalGems += gems
+        state.gemsFound[.quartz, default: 0] += Int(finds.rounded())
         state.layersBroken += n
         advanceDepth(by: n)
+        checkContracts()
         return (n, pixels, gems)
     }
 
@@ -223,23 +241,33 @@ public final class GameEngine {
     }
 
     public func cost(_ id: UpgradeID, count: Int = 1) -> Big {
-        UpgradeSpec.spec(id).cost(level: level(id), purchases: state.purchases, count: count)
+        UpgradeSpec.spec(id).cost(level: level(id), count: count)
+    }
+
+    public func canAfford(_ id: UpgradeID, count: Int = 1) -> Bool {
+        isUnlocked(id) && state.balance(UpgradeSpec.spec(id).currency) >= cost(id, count: count)
     }
 
     public func maxAffordable(_ id: UpgradeID) -> Int {
-        UpgradeSpec.spec(id).maxAffordable(level: level(id), purchases: state.purchases, budget: state.gems)
+        let spec = UpgradeSpec.spec(id)
+        return spec.maxAffordable(level: level(id), budget: state.balance(spec.currency))
     }
 
     @discardableResult
     public func buy(_ id: UpgradeID, count: Int = 1) -> Bool {
         guard count > 0, isUnlocked(id) else { return false }
+        let spec = UpgradeSpec.spec(id)
         let price = cost(id, count: count)
-        guard state.gems >= price else { return false }
+        guard state.balance(spec.currency) >= price else { return false }
         let before = level(id)
-        state.gems -= price
+        switch spec.currency {
+        case .pixels: state.pixels -= price
+        case .gems: state.gems -= price
+        }
         state.levels[id] = before + count
         state.purchases += count
         emit(.purchased(id, count: count))
+        checkContracts()
         if id == .squad {
             for d in Dwarf.crew where d.joinsAtSquadLevel > before && d.joinsAtSquadLevel <= before + count {
                 emit(.dwarfJoined(d))
@@ -272,5 +300,46 @@ public final class GameEngine {
     /// Sostituisce la partita (import o reset).
     public func replaceState(_ new: GameState) {
         state = new
+        refillContracts()
     }
+
+    // MARK: Contratti della gilda
+
+    /// Completa la lista dei contratti attivi.
+    func refillContracts() {
+        while state.contracts.count < Balance.activeContracts {
+            state.contractSerial += 1
+            let c = Contract.make(serial: state.contractSerial, excluding: Set(state.contracts.map(\.kind)),
+                                  state: state, dps: dps, gemChance: Balance.gemChance(lanternLevel: level(.lantern)))
+            state.contracts.append(c)
+        }
+    }
+
+    private func checkContracts() {
+        for i in state.contracts.indices where !state.contracts[i].announced && state.contracts[i].isComplete(state) {
+            state.contracts[i].announced = true
+            emit(.contractCompleted(state.contracts[i]))
+        }
+    }
+
+    /// Riscuote un contratto completato e ne propone uno nuovo.
+    @discardableResult
+    public func claimContract(_ id: Int) -> Bool {
+        guard let i = state.contracts.firstIndex(where: { $0.id == id }), state.contracts[i].isComplete(state) else { return false }
+        let c = state.contracts.remove(at: i)
+        let pixels = (pixelsPerSecond * c.rewardPixelSeconds).ceiled
+        let gems = Big(Double(c.rewardGems))
+        state.pixels += pixels
+        state.totalPixels += pixels
+        state.gems += gems
+        state.totalGems += gems
+        state.contractsDone += 1
+        emit(.contractClaimed(c, pixels: pixels, gems: gems))
+        refillContracts()
+        checkContracts()
+        return true
+    }
+
+    /// Premio in pixel che darebbe ora il contratto.
+    public func pixelReward(_ c: Contract) -> Big { (pixelsPerSecond * c.rewardPixelSeconds).ceiled }
 }
