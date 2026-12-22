@@ -36,6 +36,15 @@ enum DevSnapshot {
                 state.expeditionRemaining = p.count > 1 ? Double(p[1]) ?? x.length : x.length
             }
         }
+        // --shift 25:600 → a 25 min shift with 600 s left (0 = over).
+        if let i = args.firstIndex(of: "--shift"), i + 1 < args.count {
+            let p = args[i + 1].split(separator: ":")
+            if let s = p.first.flatMap({ Int($0) }).flatMap(WorkShift.init(rawValue:)) {
+                state.shiftSerial = 1
+                state.shiftLength = s.length
+                state.shiftRemaining = p.count > 1 ? Double(p[1]) ?? s.length : s.length
+            }
+        }
         // --inlays ruby:3,quartz:2 fills the sockets in order; --found N sets every gem's finds.
         if let i = args.firstIndex(of: "--found"), i + 1 < args.count, let n = Int(args[i + 1]) {
             for g in GemType.allCases { state.gemsFound[g] = max(0, n >> g.rawValue) }
@@ -51,12 +60,22 @@ enum DevSnapshot {
         if let i = args.firstIndex(of: "--ale"), i + 1 < args.count, let sec = Double(args[i + 1]) { state.aleRemaining = sec; state.aleCooldown = Tavern.aleCooldown }
         state.pixels = Big(args.firstIndex(of: "--pixels").flatMap { Double(args[$0 + 1]) } ?? 25_000)
         state.totalPixels = Big(482_000_000)
-        state.layerDamage = Balance.hp(depth: state.depth) * 0.8
+        state.layerDamage = Balance.hp(depth: state.depth) * (Guardian.isAt(state.depth) ? Guardian.toughness * 0.45 : 0.8)
+        state.bestDepth = intArg("--best", 0)
         state.veinRemaining = 20
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let engine = GameEngine(state: state)
+
+        if args.contains("--menu-bar") {
+            menuBar(output: output)
+            return
+        }
+        if args.contains("--guardians") {
+            guardians(output: output)
+            return
+        }
 
         if args.contains("--popover") {
             let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
@@ -72,7 +91,10 @@ enum DevSnapshot {
                 model.recap = LookRecap(elapsed: 2 * 3600 + 10 * 60, meters: 18, pixels: e.pixelsPerSecond * 7800,
                                         gems: e.expectedGemsPerSecond * 7800, contractsReady: e.contractsReady,
                                         rebirthReady: e.canRebirth, purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
-                                        expeditionBack: e.isExpeditionBack, auto: args.contains("--auto") ? autoReport(state) : nil)
+                                        expeditionBack: e.isExpeditionBack, shiftOver: e.isShiftOver, auto: args.contains("--auto") ? autoReport(state) : nil)
+            }
+            if let r = Relic(rawValue: intArg("--relic", 0) - 1) {
+                model.toast = Toast(kind: .relic(r), text: "New relic: \(r.name)", detail: r.effect)
             }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
@@ -99,6 +121,61 @@ enum DevSnapshot {
         }
         guard let last else { print("snapshot: no texture"); return }
         if count == 1 { AppIcon.writePNG(last, to: output) }
+    }
+
+    /// Sheet of the guardians (eyes open, shut, angry) and of the relics.
+    private static func guardians(output: URL) {
+        let side = GuardianArt.size + 8
+        var c = PixelCanvas(width: side * 4, height: side * 3 + 20)
+        c.clear(RGBA(0x2A2D3A))
+        for (i, g) in Guardian.allCases.enumerated() {
+            for (j, e) in [GuardianArt.Eyes.open, .shut, .angry].enumerated() {
+                c.blit(GuardianArt.draw(g, eyes: e), i * side + 4, j * side + 4)
+            }
+        }
+        for r in Relic.allCases {
+            c.blit(GuardianArt.relics[r]!, r.rawValue * 28 + 4, side * 3 + 4)
+            c.blit(GuardianArt.shadows[r]!, r.rawValue * 28 + 17, side * 3 + 4)
+        }
+        let rep = NSBitmapImageRep(cgImage: c.image.cgImage(scale: 4))
+        try? rep.representation(using: .png, properties: [:])?.write(to: output)
+    }
+
+    /// The menu bar item in every state (columns: beard empty, half, full with the icon alone; rows: lamp off, on),
+    /// for a light and a dark menu bar, 4 pixels per point.
+    private static func menuBar(output: URL) {
+        let cell = NSSize(width: 100, height: 30), scale: CGFloat = 4
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: cell.width * 3, height: cell.height * 4))
+        for (row, (dark, lit)) in [(false, false), (false, true), (true, false), (true, true)].enumerated() {
+            let strip = NSBox(frame: NSRect(x: 0, y: cell.height * CGFloat(3 - row), width: root.frame.width, height: cell.height))
+            strip.boxType = .custom
+            strip.borderWidth = 0
+            strip.contentViewMargins = .zero
+            strip.fillColor = NSColor(white: dark ? 0.13 : 0.96, alpha: 1)
+            strip.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            root.addSubview(strip)
+            for (column, step) in [0, MenuBarIcon.steps / 2, MenuBarIcon.steps].enumerated() {
+                let button = NSButton(frame: NSRect(x: cell.width * CGFloat(column) + 8, y: 4, width: column == 2 ? 34 : 88, height: 22))
+                button.isBordered = false
+                button.imagePosition = .imageLeading
+                button.image = MenuBarIcon.image(step: step, lit: lit)
+                button.attributedTitle = NSAttributedString(string: column == 2 ? "" : " 4.82K/s", attributes: [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium),
+                    .foregroundColor: NSColor.labelColor])
+                let lamp = MenuBarLamp(frame: button.bounds)
+                lamp.isLit = lit
+                button.addSubview(lamp)
+                strip.contentView?.addSubview(button)
+            }
+        }
+        let win = NSWindow(contentRect: root.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        win.contentView = root
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(root.frame.width * scale), pixelsHigh: Int(root.frame.height * scale),
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = root.frame.size
+        root.cacheDisplay(in: root.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: output)
     }
 
     /// Two hours of "Auto Spend best" from `state`, for the sample summary.

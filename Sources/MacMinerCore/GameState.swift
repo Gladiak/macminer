@@ -48,6 +48,13 @@ public struct GameState: Codable, Sendable, Equatable {
     public var expeditionLength: Double = 0
     public var expeditionRemaining: Double = 0
     public var expeditionSerial: Int = 0
+    /// Work shifts (v8): length of the one under way or over (0 = none), seconds left, shifts started,
+    /// full shifts done and seconds worked overall.
+    public var shiftLength: Double = 0
+    public var shiftRemaining: Double = 0
+    public var shiftSerial: Int = 0
+    public var shiftsDone: Int = 0
+    public var shiftSeconds: Double = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -79,6 +86,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case dwarfLevels, hires, aleRemaining, aleCooldown
         case sockets, bestPickaxeLevel
         case expeditionLength, expeditionRemaining, expeditionSerial
+        case shiftLength, shiftRemaining, shiftSerial, shiftsDone, shiftSeconds
         case createdAt, lastSaved
     }
 
@@ -125,6 +133,11 @@ public struct GameState: Codable, Sendable, Equatable {
         expeditionLength = try c.decodeIfPresent(Double.self, forKey: .expeditionLength) ?? 0
         expeditionRemaining = try c.decodeIfPresent(Double.self, forKey: .expeditionRemaining) ?? 0
         expeditionSerial = try c.decodeIfPresent(Int.self, forKey: .expeditionSerial) ?? 0
+        shiftLength = try c.decodeIfPresent(Double.self, forKey: .shiftLength) ?? 0
+        shiftRemaining = try c.decodeIfPresent(Double.self, forKey: .shiftRemaining) ?? 0
+        shiftSerial = try c.decodeIfPresent(Int.self, forKey: .shiftSerial) ?? 0
+        shiftsDone = try c.decodeIfPresent(Int.self, forKey: .shiftsDone) ?? 0
+        shiftSeconds = try c.decodeIfPresent(Double.self, forKey: .shiftSeconds) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -173,6 +186,11 @@ public struct GameState: Codable, Sendable, Equatable {
         if expeditionLength != 0 { try c.encode(expeditionLength, forKey: .expeditionLength) }
         if expeditionRemaining != 0 { try c.encode(expeditionRemaining, forKey: .expeditionRemaining) }
         if expeditionSerial != 0 { try c.encode(expeditionSerial, forKey: .expeditionSerial) }
+        if shiftLength != 0 { try c.encode(shiftLength, forKey: .shiftLength) }
+        if shiftRemaining != 0 { try c.encode(shiftRemaining, forKey: .shiftRemaining) }
+        if shiftSerial != 0 { try c.encode(shiftSerial, forKey: .shiftSerial) }
+        if shiftsDone != 0 { try c.encode(shiftsDone, forKey: .shiftsDone) }
+        if shiftSeconds != 0 { try c.encode(shiftSeconds, forKey: .shiftSeconds) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

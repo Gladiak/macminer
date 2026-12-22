@@ -116,6 +116,40 @@ struct Segmented<T: Hashable & Identifiable>: View {
     }
 }
 
+/// Like `Segmented`, but every option switches on and off by itself.
+struct MultiSegmented<T: Hashable & Identifiable>: View {
+    let options: [T]
+    @Binding var selection: Set<T>
+    let label: (T) -> String
+    /// The full name, for the tooltip and VoiceOver.
+    let name: (T) -> String
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { o in
+                let on = selection.contains(o)
+                Button { selection.formSymmetricDifference([o]) } label: {
+                    Text(label(o))
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .frame(minWidth: 34)
+                        .foregroundStyle(on ? Theme.onAccent : Theme.text)
+                        .background { if on { RoundedRectangle(cornerRadius: 5).fill(Theme.brassPlate) } }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(name(o))
+                .accessibilityLabel(name(o))
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
+    }
+}
+
 /// One spacing scale for the whole popover.
 enum Space {
     /// Margin between the panel edge and its content.

@@ -43,7 +43,7 @@ final class MineScene: SKScene {
     private var gradeSprite: SKSpriteNode!
     private var vignetteSprite: SKSpriteNode!
     private let overlay = SKNode()
-    private let depthTag = SKSpriteNode()
+    private let depthLine = SKSpriteNode()
     private var dustNodes: [SKSpriteNode] = []
 
     // Visual state
@@ -78,7 +78,7 @@ final class MineScene: SKScene {
     private var lastFloat: Double = -10
     private var dwarfSpots: [Int: CGPoint] = [:]
     private var engineListener: UUID?
-    private var shownDepthTag = ""
+    private var shownDepth = -1
     private var useTilt = true, useBlur = true, useDust = true, useFg = true
 
     init(engine: GameEngine) {
@@ -176,8 +176,9 @@ final class MineScene: SKScene {
 
         overlay.zPosition = 10
         addChild(overlay)
-        depthTag.anchorPoint = CGPoint(x: 1, y: 0.5)
-        overlay.addChild(depthTag)
+        depthLine.anchorPoint = CGPoint(x: 0, y: 1)
+        depthLine.alpha = 0.6
+        overlay.addChild(depthLine)
     }
 
     private func applyQuality() {
@@ -286,6 +287,12 @@ final class MineScene: SKScene {
             shake = 5
             burst(cx, Double(engine.state.depth * T + 6), 40, [RGBA(0xFFB347), RGBA(0xFF6A20), RGBA(0xFFF3C4), RGBA(0x4A2F22)], 2)
             floatText("BOOM!", color: RGBA(0xFF9A3A), at: cx, Double(engine.state.depth * T - 20))
+        case let .guardianFelled(g, depth, _, _):
+            let look = GuardianArt.look(g)
+            flash = 1
+            shake = 4
+            for r in depth...(depth + 2) { for c in Self.shaft { shatter(r, c) } }
+            for r in 0..<3 { burst(cx, Double((depth + r) * T + 6), 26, [look.glow, RGBA(0xFFFFFF), RGBA(0x8D9494), RGBA(0x515862)], 1.8) }
         case let .biomeEntered(b):
             announce(b)
         case let .dwarfJoined(d):
@@ -444,7 +451,11 @@ final class MineScene: SKScene {
 
     // MARK: Update
 
+    /// Frames drawn so far: `AppModel` checks that they go on while the popover is open.
+    private(set) var framesDrawn = 0
+
     override func update(_ currentTime: TimeInterval) {
+        framesDrawn &+= 1
         let dt = lastTime == 0 ? 1.0 / 60 : min(0.05, currentTime - lastTime)
         lastTime = currentTime
         clock += dt
@@ -551,7 +562,16 @@ final class MineScene: SKScene {
             lights.append(Light(x: Double(torch.x), y: Double(y - 7), r: 28, col: RGBA(0xFF9A40), i: 0.55))
         }
 
-        for r in D...(D + 4) {
+        if let g = layers.updateGuardian(depth: D, cy: cy, hit: hitFlash, clock: t), g.awake {
+            let look = GuardianArt.look(g.kind)
+            lights.append(Light(x: Double(Self.W / 2), y: Double(g.y + 17), r: 30, col: RGBA(0xFFD89A), i: 0.4))
+            for e in look.eyes {
+                lights.append(Light(x: Double(OX + Self.shaft[0] * T + e.x / 2), y: Double(g.y + e.y / 2), r: 13, col: look.glow,
+                                    i: 0.55 + 0.15 * sin(t * 2.2) + hitFlash * 0.4))
+            }
+        }
+        let covered = MineLayers.guardianRows(depth: D)
+        for r in D...(D + 4) where !covered.contains(r) {
             let y = r * T - cy
             for c in Self.shaft {
                 guard let g = engine.gem(atDepth: r, column: c - Self.shaft[0]) else { continue }
@@ -568,22 +588,24 @@ final class MineScene: SKScene {
         let dmg = engine.layerProgress
         let styleD = Tiles.style(for: biome(D))
         let hot = styleD.glow ?? RGBA(0xFFCF8A)
-        for c in Self.shaft {
-            let x = OX + c * T, y = D * T - cy + (hitFlash > 0.55 ? 1 : 0)
-            let pts = crackPoints(D, c)
-            let n = Int(pow(dmg, 0.8) * Double(pts.count))
-            if hitFlash > 0 { mid.fill(x, y, T, T, RGBA(r: 255, g: 245, b: 220, a: UInt8(hitFlash * 0.22 * 255))) }
+        let fighting = engine.guardian != nil
+        // A guardian cracks all over, three layers tall.
+        for c in Self.shaft { for row in D...(fighting ? D + 2 : D) {
+            let x = OX + c * T, y = row * T - cy + (hitFlash > 0.55 ? 1 : 0)
+            let pts = crackPoints(row, c)
+            let n = Int(pow(dmg, fighting ? 1.3 : 0.8) * Double(pts.count))
+            if hitFlash > 0, !fighting { mid.fill(x, y, T, T, RGBA(r: 255, g: 245, b: 220, a: UInt8(hitFlash * 0.22 * 255))) }
             for (px, py) in pts.prefix(n) where px + 1 < T && py + 1 < T { mid.plot(x + px + 1, y + py + 1, styleD.palette[4]) }
             for (px, py) in pts.prefix(n) { mid.plot(x + px, y + py, RGBA(0x07050B)) }
             if dmg > 0.7 {
                 let a = (dmg - 0.7) / 0.3 * (0.55 + 0.45 * sin(t * 14 + Double(c)))
                 for k in stride(from: 0, to: n, by: 3) { mid.plot(x + pts[k].0, y + pts[k].1, hot.alpha(a)) }
-                if c == 7 { lights.append(Light(x: Double(x + 6), y: Double(y + 6), r: 10 + 8 * dmg, col: hot, i: a * 0.6)) }
+                if c == 7, row == D { lights.append(Light(x: Double(x + 6), y: Double(y + 6), r: 10 + 8 * dmg, col: hot, i: a * 0.6)) }
             }
             if dmg > 0.85, Double.random(in: 0...1) < 0.08 {
                 burst(Double(x) + 2 + .random(in: 0...8), Double(y + cy + 2), 1, [styleD.palette[3], styleD.palette[2]], 0.3)
             }
-        }
+        } }
 
         let crew = engine.crew
         let leadY = Int(minerY.rounded()) - cy + T
@@ -727,18 +749,36 @@ final class MineScene: SKScene {
         }
     }
 
+    /// The depth: a thin dashed line across the scene with small figures at its right end.
+    /// It stays still on the screen, exactly where the dig has got to within the layer, while the rock scrolls behind it.
     private func updateOverlay() {
-        let D = engine.state.depth
-        let text = "\(D) m"
-        if text != shownDepthTag {
-            shownDepthTag = text
-            let img = PixelFont.render(text, color: RGBA(0xFFF3D6))
-            let tex = SKTexture(cgImage: img.cgImage())
-            tex.filteringMode = .nearest
-            depthTag.texture = tex
-            depthTag.size = CGSize(width: CGFloat(img.width) * Self.pixelScale, height: CGFloat(img.height) * Self.pixelScale)
+        let depth = engine.state.depth
+        guard depth != shownDepth else { return }
+        shownDepth = depth
+        let img = Self.depthLineImage(depth)
+        let tex = SKTexture(cgImage: img.cgImage())
+        tex.filteringMode = .nearest
+        depthLine.texture = tex
+        // One image pixel is one point: half the size of the rest of the pixel art.
+        depthLine.size = CGSize(width: img.width, height: img.height)
+        depthLine.position = scenePoint(0, Double(MineArt.floor + Self.T))
+        depthLine.position.y += CGFloat(Self.depthLineRow)
+    }
+
+    /// Row of the dashes in the image: halfway up the figures.
+    private static let depthLineRow = 4
+
+    private static func depthLineImage(_ depth: Int) -> PixelImage {
+        let color = RGBA(0xFFF3D6), margin = 6, gap = 5
+        let label = PixelFont.render("\(depth) m", color: color)
+        var img = PixelImage(width: Int(sceneSize.width), height: label.height)
+        let left = img.width - margin - label.width
+        for y in 0..<label.height {
+            for x in 0..<label.width { img[left + x, y] = label[x, y] }
         }
-        // Fixed beside the working face, while the rock scrolls behind it.
-        depthTag.position = scenePoint(Double(Self.W - 3), Double(MineArt.floor + Self.T))
+        for x in 0..<(left - gap) where x % 6 < 3 {
+            img[x, depthLineRow] = RGBA(r: color.r, g: color.g, b: color.b, a: 130)
+        }
+        return img
     }
 }

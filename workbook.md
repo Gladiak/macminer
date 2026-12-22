@@ -2,14 +2,14 @@
 
 > Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Status:** 🟢 v1.0.0, first playable version, fully in English. Overview in `README.md`, conventions in `AGENTS.md`.
+**Status:** 🟢 v1.1.0 (work shifts, guardians and relics, new menu bar icon). Overview in `README.md`, conventions in `AGENTS.md`.
 **Name:** _macMiner_ (working title)
 
 ---
 
 ## 1. Vision
 
-An idle game for macOS that lives **only in the menu bar**. A pickaxe-shaped icon shows the **pixels mined per second**; clicking it opens a popover with the **HD-2D style mine** and the **upgrade** shop, paid for in **gems** found at random while digging. The game keeps going with the popover closed and with the app quit (offline progress).
+An idle game for macOS that lives **only in the menu bar**. A dwarf-shaped icon shows the **pixels mined per second**; clicking it opens a popover with the **HD-2D style mine** and the **upgrade** shop, paid for in **gems** found at random while digging. The game keeps going with the popover closed and with the app quit (offline progress).
 
 **Inspiration:** _Pixel Miner_ (Pebble, WearGa, 2015). The store page only gives the pitch: _"Become the greatest miner in the Pixelverse. How deep can you go?"_. It doesn't list the mechanics, so the ones described here are our own interpretation. From the reference we take the core idea: **depth as progression**.
 
@@ -277,9 +277,9 @@ Gem types finally matter: the Smith inlays gems in the pickaxe, and every type g
 
 MacMiner works while you work: you open it now and then, collect, and close it (§9, answer 16). Pacing is measured **per opening**.
 
-- **Menu bar dot.** An orange dot next to the pickaxe when something waits: a finished contract or a Rebirth. Hidden while the popover is open; no extra CPU (the title already updates once a second).
+- **Menu bar lamp.** The icon is a dwarf with a gem beard. The helmet lamp lights orange when something waits: a finished contract, Maggra or a Rebirth. Off while the popover is open. The beard fills with the current layer, in 12 steps; when layers last under 10 s it stays full, because at one update per second it would only flicker. No extra CPU: the item already updates once a second.
 - **Since you last looked.** Opening the popover after at least 10 minutes shows a small card over the scene: meters, pixels and gems gained, purchases waiting, contracts done, Rebirth and ale ready, and a Spend best button. It closes by itself after 12 s. After a real absence (app closed, Mac asleep) the Welcome back report is shown instead.
-- **Spend best.** One click in the Shop header (and in the card): claims finished contracts, hires specialists, then buys the best purchase in each currency while it is affordable and stops to save up when it is not, the same rule as "Best buy!". Pixels go to upgrades and dwarf training, gems to upgrades and inlays; the Elevator and the Round of ale stay manual. It is `GameEngine.spendBest()`, the same greedy player the pacing simulations use.
+- **Spend best.** One click in the Shop header (and in the card) plays one round of the automatic player described below, plus the pack of a finished work shift; it also works with the game paused (`autoSpend(byHand: true)`). Until 2026-12-22 the button left Core Shards, ale, Elevator and expeditions to the player. `GameEngine.spendBest()` is the part that only looks at income: the greedy player of the pacing simulations.
 - **Auto Spend best** (Settings, off by default; `AutoSpend.swift`, `GameEngine.autoSpend()`). While the popover is closed and the game is not paused, a round every 10 s runs everything:
   - contracts and Maggra's pack, Core Shards (cheapest node first), specialists;
   - the best purchases in each currency across Shop, Tavern and Forge (the "Best buy" rule);
@@ -287,7 +287,7 @@ MacMiner works while you work: you open it now and then, collect, and close it (
   - the Elevator and Bofrik's training, which only help offline, when they cost at most 5 min of income;
   - Maggra on the short scout, the best one per hour when she never waits.
 
-  The **Rebirth stays manual**: it resets the run. With the option on, the menu bar dot only means a Rebirth, Maggra's notification is not sent, and the "Since you last looked" card says what was done. Opening the popover stops it. Simulated (test `autoPacing`): 500 m after 9 h 10 min, against 11 h 18 min for a player who presses Spend best all the time. Saving up for specialists was tried too and changed nothing.
+  The **Rebirth stays manual**: it resets the run. With the option on, the menu bar lamp only means a Rebirth, Maggra's notification is not sent, and the "Since you last looked" card says what was done. Opening the popover stops it. Simulated (test `autoPacing`): 500 m after 9 h 10 min, against 11 h 18 min for a player who presses Spend best all the time. Saving up for specialists was tried too and changed nothing.
 - **Round of ale:** 30 min of ×2 pixels for 12 min of income, every 2 h (was 10 min every hour, which rewarded opening often).
 - **Simulated (test `companionPacing`):** a player who opens every 2 h, presses Spend best and drinks a round finds 26–65 purchases waiting on day 1, 7–27 on day 2 and 3–8 on day 3, plus 1–2 contracts almost every time; the ale is always ready again. The test asks for at least 3 purchases per opening on days 1–3. By day 4 openings find 2–5: the late run flattens until the next Rebirth.
 
@@ -310,7 +310,7 @@ The companion loop in its purest form: send someone away, come back later for th
   Short ones pay more per hour for those who open often; the long one covers a night or a workday.
 - **The loot is rare gems only** (Sapphire, Emerald, Amethyst, Diamond; weights 50 / 30 / 15 / 5, shifted toward rare by the Geologist and Ilsa as in the mine). They count for the collection, so expeditions are the steady way to raise the rare grades at the Forge, and they are worth their gem value at the **deepest point ever reached**, so after a Rebirth the loot does not shrink. They give no pixels and no shards: an income bonus would compound like the Tavern's first draft did.
 - **Time:** an expedition counts real time, also with the app closed or the Mac asleep, with no offline cap. One expedition at a time; the pack waits until it is opened.
-- **Signals:** the menu bar dot also lights when Maggra is back; the "Since you last looked" card says so; Spend best opens the pack. Starting a new expedition stays a choice of the player, unless Auto Spend best is on.
+- **Signals:** the menu bar lamp also lights when Maggra is back; the "Since you last looked" card says so; Spend best opens the pack. Starting a new expedition stays a choice of the player, unless Auto Spend best is on.
 - Randomness is deterministic (`WorldHash`, with the game's seed and the expedition's serial number).
 
 ### Technical notes
@@ -319,6 +319,68 @@ The companion loop in its purest form: send someone away, come back later for th
 - All new formulas go in `Balance.swift` / a new `Village.swift` in MacMinerCore, with tests.
 - `UpgradePreview` gets the same treatment for dwarves and inlays: before → after and gain in %.
 - The `pacing` test learns to Rebirth (greedy: rebirth from 500 m when the shards on offer are at least double the lifetime shards, or after 2 h without purchases).
+
+## 5c. Where the game can grow (proposals)
+
+**Status: proposals of 2026-12-22. A and B are done, the others are not decided.** Numbers are first guesses to be simulated. The choice is question 17 in §9.
+
+**What is missing today**
+
+1. Every run is the same shaft: after a Rebirth you only go through it faster.
+2. Depth has no events: 300 m and 310 m feel alike.
+3. "Spend best" and "Auto Spend best" answer the only recurring question, what to buy. New features must bring choices the greedy rule can't make.
+4. The game lives next to your work but knows nothing about it.
+
+**Rule learned from the Tavern (§5b):** any income multiplier is reinvested and compounds. Rewards here are gems, finds, relics with a cap or cosmetics, never open-ended multipliers.
+
+### A. Work shifts (small): done
+
+The one idea only a menu bar game can have. Built on 2026-12-22, save v8.
+
+- **Two lengths:** 25 and 50 minutes, started from the top of the Contracts tab or the right-click menu. One at a time.
+- **Pay:** one rare gem every 12.5 minutes (2 and 4), picked and valued like Maggra's. No pixels and no multiplier.
+- **No penalty:** opening the popover changes nothing, and ending early pays what was earned so far.
+- **Timer:** the beard of the menu bar icon follows the shift, the lamp lights at the end, and a silent notification is sent if notifications are on, also with Auto Spend best.
+- **Auto Spend best leaves the pack alone:** the end of a shift is a signal for the player. The Spend best button collects it.
+- **Clock:** it stops with the pause and runs while the Mac sleeps, without the offline cap. It continues through a Rebirth.
+- **Pacing:** with back-to-back 50-minute shifts for the first 8 hours, 500 m comes after 10 h 04 min instead of 11 h 18 min (11% sooner). `shiftPacing` fails beyond 15%.
+- Records shows full shifts and total time. Shifts per week was dropped: it needs a history in the save.
+
+### B. Guardians and relics (medium): done
+
+Built on 2026-12-22 (`Guardians.swift`, `GuardianArt.swift`).
+
+- **Where:** at every multiple of 100 m, in every run. Stone Troll in the Bedrock, Crystal Golem, Lava Wyrm, Core Warden, by biome.
+- **Toughness:** 15 layers of HP, and 15 layers of pixels, so income does not stop. Clicks count double. Damage left over when it falls goes on as normal damage.
+- **Reward:** 2 rare gems each time, valued like Maggra's; the first time, one of ten relics (100–1,000 m).
+- **Relics change a rule** and never multiply the income: clicks ×2, veins twice as long, ale at the start of a run, explosions as contract hits, explosions ×3 on guardians, +1 gem per expedition, +1 per full shift, full refund of sockets, half the training and half the gems kept in a Rebirth. The full list is in `MANUAL.md`.
+- **Nothing new in the save:** a relic is owned when the deepest point ever reached is past its guardian. Players who were already deeper get theirs at once.
+- **Scene:** a face as wide as the shaft and three layers tall, asleep in the rock until the crew stands on it. It blinks, glares at each blow and cracks all over. No gems show in its rows. Name and time left stand above the layer bar.
+- **Bulk digging** (time away, very high damage) stops at the same guardians: `GameEngine.breakable`.
+- **Simulated (test `guardianPacing`, idle player):** 50 s at 100 m, 5 min at 200, 12 min at 300, 27 min at 400, 1 h 27 min at 500. The test asks for less than 2 h each.
+- **Effect on the pacing:** 500 m after 11 h 03 min instead of 11 h 33 min with Tavern and Forge, because the rare gems and relics outweigh the stops. Spend best all the time 10 h 48 min, Auto Spend best 8 h 42 min, back-to-back shifts 9 h 42 min. The second run takes 50 min. These replace the figures given in §5b and in A above.
+
+### C. Forks in the shaft (medium)
+
+At each biome border the crew finds two tunnels and you choose one until the next border: "Gem gallery: more gems, fewer pixels", "Soft rock: thinner layers, no veins", "Old ruins: a second guardian, a better relic". If you don't choose, the crew takes the main shaft with no bonus and no penalty. Runs become different, and the choice depends on what you need: gems for the Forge or depth for shards.
+
+### D. The Museum (medium)
+
+A new Village building run by a Gemologist. While digging the crew finds fossils, coins and old dwarven tools, a few for each biome. A complete set gives a small capped bonus and fills a display case. It is the long-term collection for players who have finished the shard tree.
+
+### E. New mines (large)
+
+After the first descent to 1,000 m the Guild Hall offers other mountains for a Rebirth: a frozen mine where layers are harder but gems are whole clusters, a sunken one where pumps must keep up. Each has its own biomes, rule and record. It is the second layer of prestige, and it needs new art.
+
+### F. Smaller additions
+
+- **Rebirth challenges:** a run with a rule ("no Dynamite", "only Quartz") for a one-time shard prize.
+- **The surface camp:** the buildings you own appear on the meadow and grow, visible at the start of each run.
+- **Merchant:** now and then an offer to trade one gem type of the collection for another.
+- **Skins** for pickaxes and dwarves, earned with records.
+- **Shortcuts actions and a widget:** pour the ale or read the depth from macOS.
+
+**Suggested order:** A, then B, then C. A is small and unique to this game. B gives depth its landmarks and C needs them. D and E come once these have shown what players enjoy.
 
 ## 6. Biomes
 
@@ -416,6 +478,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 14. **New dwarves:** Grenna Ashforge (Smith), Odo Lanternwick (Lamplighter), Maggra Deepdelve (Scout), as proposed.
 15. **Forge swap:** emptying a socket gives back half the gems.
 16. **Open (2026-12-22): pacing with all three features.** With Tavern and Forge the idle player reaches 500 m after ~11.5 h instead of the planned day, and at one day buys something only every ~25–30 min (target: under 10 min). Options: (a) keep it, a faster game; (b) raise the Rebirth threshold back toward a day (e.g. 550 m); (c) slow the base curve (HP growth). *Author's answer (2026-12-22):* (a), keep it faster. MacMiner is a companion game: it works while you work, you open it now and then, collect and close it. The first Rebirth inside the first workday is right. Pacing is measured per opening, not per minute: what waits when you come back after 1–3 h (test `companionPacing`), and the "one purchase every 10 min" target is dropped. Next: the companion pack (menu bar signal, summary on opening, Spend best, a longer Round of ale), then Expeditions.
+17. **Open (2026-12-22): what comes next.** Proposals in §5c: A work shifts, B guardians and relics, C forks in the shaft, D the Museum, E new mines, F smaller additions. Suggested order: A, B, C. *Author's answer:* A first, then B (both done). C to F still open.
 
 ## 10. Decision log
 
@@ -470,6 +533,15 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | No borders that appear on hover, selection or focus, anywhere in the popover: the state shows with the fill, a chip, a dot or the text color | ✅ user request |
 | 2026-12-22 | "Auto Spend best" option in Settings (off by default): with the popover closed the game buys, trains, hires, inlays, claims, drinks and sends expeditions by itself (§5b). It reverses "the ale, the Elevator and new expeditions are left to the player" only when it is on; the Rebirth stays manual | ✅ user request; Rebirth manual confirmed by the user ("Resta manuale"); thresholds by Claude, from simulations |
 | 2026-12-22 | First public GitHub release is **1.0.0**, and the app reports the same version. The v1.1–v1.5 labels in this document are development milestones, all included in it | ✅ user request; app version aligned by Claude |
+| 2026-12-22 | New menu bar icon instead of the pixel pickaxe: a dwarf with a gem beard that fills with the layer and a helmet lamp that replaces the orange dot. Smooth shapes rather than pixel art: at 18 pt a 16-pixel grid was too coarse | ✅ user choice ("4 Barba di gemma") among 20 proposals |
+| 2026-12-22 | Menu bar text: pixels/s, gems and depth switch on and off one by one, instead of three fixed modes; the old setting carries over | ✅ user request ("add the meters, as you do with the gems"); independent switches by Claude |
+| 2026-12-22 | `MANUAL.md`, the player's manual, in English like the rest of the project | ✅ user request |
+| 2026-12-22 | Work shifts of 25 and 50 minutes that pay rare gems, with the beard as timer; Auto Spend best does not collect them; save v8 | ✅ user choice (idea A of §5c); details by Claude |
+| 2026-12-22 | Depth in the scene: a very thin dashed line with small figures at its right end replaces the large figures. Still on the screen, at the exact depth of the dig | ✅ user request; position by Claude |
+| 2026-12-22 | The Spend best button plays the same round as Auto Spend best: also Core Shards, ale, Elevator and Bofrik when cheap, short scout | ✅ user request |
+| 2026-12-22 | Guardians every 100 m and ten relics (idea B of §5c); relics derived from the deepest point, so old saves receive those already passed; the crew's names left Records to make room for the shelf (they are in the Tavern) | ✅ user request; design by Claude |
+| 2026-12-22 | Scene watchdog: after a long idle the scene sometimes stayed still while the game went on. Cause not reproduced (likely SpriteKit not resuming its display link); the app now restarts the view when the popover appears and whenever frames stop for 0.8 s | ✅ user report; fix by Claude |
+| 2026-12-22 | Release **1.1.0**, not 1.0.1: it adds features, and its saves (v8) do not open in 1.0.0 | ✅ user request |
 
 ## 11. Notes
 

@@ -1,16 +1,18 @@
 import Foundation
 
-/// What "Spend best" did: purchases by name, contracts claimed, and what it is saving for.
+/// What "Spend best" did, by hand or automatic: purchases by name, contracts claimed, and what it is saving for.
 public struct SpendReport: Sendable, Equatable {
     /// Purchases by name, in the order of their first purchase.
     public var bought: [(name: String, count: Int)] = []
     public var contractsClaimed = 0
     /// Maggra's pack, if "Spend best" opened it.
     public var expedition: ExpeditionLoot?
+    /// The pack of a finished work shift.
+    public var shift: ExpeditionLoot?
     /// The best next purchase that could not be afforded, with the amount still missing.
     public var savingFor: (name: String, missing: Big, gems: Bool)?
 
-    /// Only "Auto Spend best" pours a round and sends Maggra away.
+    /// Rounds of ale poured and expeditions sent.
     public var rounds = 0
     public var expeditionsSent = 0
 
@@ -31,12 +33,13 @@ public struct SpendReport: Sendable, Equatable {
         rounds += o.rounds
         expeditionsSent += o.expeditionsSent
         expedition = o.expedition ?? expedition
+        shift = o.shift ?? shift
         savingFor = o.savingFor
     }
 
     public static func == (a: SpendReport, b: SpendReport) -> Bool {
         a.bought.map(\.name) == b.bought.map(\.name) && a.bought.map(\.count) == b.bought.map(\.count)
-            && a.contractsClaimed == b.contractsClaimed && a.expedition == b.expedition
+            && a.contractsClaimed == b.contractsClaimed && a.expedition == b.expedition && a.shift == b.shift
             && a.rounds == b.rounds && a.expeditionsSent == b.expeditionsSent
     }
 }
@@ -47,20 +50,22 @@ extension GameEngine {
     public var contractsReady: Int { state.contracts.filter { $0.isComplete(state) }.count }
 
     /// Something to collect: the menu bar shows a dot.
-    public var needsAttention: Bool { contractsReady > 0 || canRebirth || isExpeditionBack }
+    public var needsAttention: Bool { contractsReady > 0 || canRebirth || isExpeditionBack || isShiftOver }
 
-    /// Claims the completed contracts and Maggra's pack, then buys the best purchase in each currency for as long as it is
+    /// Claims the completed contracts, Maggra's pack and the work shift's, then buys the best purchase in each currency for as long as it is
     /// affordable, and stops to save up when it is not (the "Best buy!" rule). Pixels go to upgrades and
     /// dwarf training, gems to upgrades and Forge inlays; specialists are hired as soon as possible.
-    /// The Elevator and the Round of ale are left to the player.
+    /// This is the part of `autoSpend` that only looks at income; the simulations use it as the greedy player.
     /// `tavern` and `forge` exist for the simulations that compare the game without those features;
-    /// `pixels: false` leaves upgrades and training alone while pixels are being saved ("Auto Spend best").
+    /// `shift: false` leaves the pack of a finished work shift where it is;
+    /// `pixels: false` leaves upgrades and training alone while pixels are being saved.
     @discardableResult
-    public func spendBest(tavern: Bool = true, forge: Bool = true, claimContracts: Bool = true, pixels: Bool = true) -> SpendReport {
+    public func spendBest(tavern: Bool = true, forge: Bool = true, claimContracts: Bool = true, pixels: Bool = true, shift: Bool = true) -> SpendReport {
         var r = SpendReport()
         if claimContracts {
             for c in state.contracts where c.isComplete(state) { if claimContract(c.id) { r.contractsClaimed += 1 } }
             r.expedition = claimExpedition()
+            if shift, isShiftOver { r.shift = endShift() }
         }
         if tavern {
             for h in Hire.allCases where canHire(h) && (forge || h != .smith) { hire(h); r.add(h.name) }
@@ -109,6 +114,6 @@ extension GameEngine {
 
     /// What "Spend best" would buy right now, without buying it.
     public func spendPreview() -> SpendReport {
-        GameEngine(state: state).spendBest()
+        GameEngine(state: state).autoSpend(byHand: true)
     }
 }

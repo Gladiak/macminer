@@ -1,6 +1,6 @@
 import Foundation
 
-/// "Auto Spend best": runs the whole mine while the popover is closed. Design and numbers: workbook §5b.
+/// "Spend best": runs the whole mine, at a click or by itself while the popover is closed. Design and numbers: workbook §5b.
 public enum AutoSpend {
     /// Seconds between two rounds.
     public static let interval = 10.0
@@ -23,12 +23,14 @@ extension GameEngine {
         !isAleActive && state.aleCooldown <= 0 && !aleCost.isZero && bestPixelPayback >= Tavern.aleDuration
     }
 
-    /// One round of the automatic player: contracts and Maggra's pack, Core Shards, specialists and ale, the best
+    /// One round of "Spend best", the button and the automatic player alike: contracts and Maggra's pack, Core Shards, specialists and ale, the best
     /// purchases in each currency, the offline upgrades when they are small change, and a new expedition.
     /// The Rebirth is never automatic: it resets the run.
+    /// `byHand` (the button) works with the game paused and also collects the pack of a finished work shift, which
+    /// the automatic player leaves there with the lamp on: it is a signal for the player.
     @discardableResult
-    public func autoSpend() -> SpendReport {
-        guard !isPaused else { return SpendReport() }
+    public func autoSpend(byHand: Bool = false) -> SpendReport {
+        guard byHand || !isPaused else { return SpendReport() }
         var r = SpendReport()
         // Cheapest node first, as in the Rebirth simulation.
         while let node = ShardNode.allCases.filter({ canBuy($0) }).min(by: {
@@ -36,7 +38,8 @@ extension GameEngine {
         }), buy(node) { r.add(node.name) }
 
         if isSavingForAle, drinkAle() { r.rounds += 1 }
-        r.merge(spendBest(pixels: !isSavingForAle))
+        r.merge(spendBest(pixels: !isSavingForAle, shift: byHand))
+        if isSavingForAle { r.savingFor = ("a round of ale", aleCost - state.pixels, false) }
 
         if cost(.elevator) <= expectedGemsPerSecond * AutoSpend.offlineBuySeconds, buy(.elevator) {
             r.add(UpgradeSpec.spec(.elevator).name)

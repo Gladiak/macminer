@@ -57,8 +57,8 @@ struct SpendBestButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Claims finished contracts, then buys the best upgrades, dwarf training and inlays it can afford")
-        .accessibilityLabel("Spend best: claim contracts and buy the best purchases")
+        .help("Claims contracts and packs, buys the best things it can afford in the Shop and the Village, pours the ale and sends Maggra on a short scout")
+        .accessibilityLabel("Spend best: claim, buy the best purchases, pour the ale and send Maggra")
     }
 }
 
@@ -169,20 +169,74 @@ struct ContractsView: View {
     var body: some View {
         let e = model.engine
         VStack(alignment: .leading, spacing: 7) {
+            ShiftCard(model: model)
             HStack(spacing: 6) {
                 Image(systemName: "scroll.fill").foregroundStyle(Theme.bronze)
                 Text("Guild Contracts").font(.system(size: 12, weight: .bold))
                 Spacer()
                 Text("claimed: \(e.state.contractsDone)").font(.system(size: 10)).foregroundStyle(Theme.muted)
             }
-            Text("Goals that take a few minutes. Complete them to claim gems and pixels; a new one arrives right away.")
-                .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            .help("Goals that take a few minutes. Complete them to claim gems and pixels; a new one arrives right away.")
             ForEach(e.state.contracts) { c in
                 // Three or four (Fourth Contract): they share the height.
                 ContractRow(model: model, contract: c)
             }
         }
         .padding(.horizontal, Space.edge).padding(.top, 10).padding(.bottom, 8)
+    }
+}
+
+/// The work shift: start one, see how it goes, collect the pack.
+struct ShiftCard: View {
+    let model: AppModel
+
+    var body: some View {
+        let e = model.engine
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title(e)).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                if e.isOnShift {
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Theme.bg)
+                            Capsule().fill(Theme.barFill).frame(width: max(5, g.size.width * e.shiftProgress))
+                        }
+                    }
+                    .frame(height: 6)
+                } else {
+                    Text(subtitle(e)).font(.system(size: 10)).foregroundStyle(e.isShiftOver ? Theme.brass : Theme.muted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if e.isShiftOver {
+                Button("Collect") { model.endShift() }.buttonStyle(PlateButtonStyle(kind: .primary))
+            } else if e.isOnShift {
+                Button(e.shiftFinds > 0 ? "End, take \(e.shiftFinds)" : "End") { model.endShift() }
+                    .buttonStyle(PlateButtonStyle())
+                    .help("Ends the shift now. You keep the gems earned so far: one every 12 and a half minutes.")
+            } else {
+                ForEach(WorkShift.allCases) { s in
+                    Button("\(s.minutes) min") { model.startShift(s) }
+                        .buttonStyle(PlateButtonStyle(kind: .primary))
+                        .help("\(e.finds(of: s)) rare gems at the end")
+                        .accessibilityLabel("Start a shift of \(s.minutes) minutes, \(e.finds(of: s)) rare gems")
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 44)
+        .background(Theme.raised.opacity(e.isShiftOver ? 1 : 0.5), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line.opacity(0.7)))
+    }
+
+    private func title(_ e: GameEngine) -> String {
+        if e.isShiftOver { return "Shift over!" }
+        if e.isOnShift { return "On shift · \(NumberFormat.duration(e.state.shiftRemaining)) left" }
+        return "Work shift"
+    }
+
+    private func subtitle(_ e: GameEngine) -> String {
+        e.isShiftOver ? "The crew has \(e.shiftFinds) rare gems for you" : "You work, the crew finds rare gems"
     }
 }
 
@@ -216,7 +270,7 @@ struct ContractRow: View {
                     Text(done ? "Claim" : "Reward").font(.system(size: 9, weight: .heavy)).foregroundStyle(done ? Theme.onAccent : Theme.muted)
                     HStack(spacing: 2) {
                         PixelIcon(image: Sprites.gemIcon, scale: 1.1)
-                        Text("+\(c.rewardGems)").font(.system(size: 11, weight: .bold, design: .rounded))
+                        Text("+\(e.gemReward(c))").font(.system(size: 11, weight: .bold, design: .rounded))
                         PixelIcon(image: Sprites.nugget, scale: 1).padding(.leading, 2)
                         Text("+" + NumberFormat.short(e.pixelReward(c))).font(.system(size: 10, weight: .semibold, design: .rounded))
                     }
@@ -247,14 +301,8 @@ struct OptionsView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                option("Menu bar", "What to show next to the pickaxe") {
-                    Segmented(options: BarMode.allCases, selection: $model.barMode) {
-                        switch $0 {
-                        case .icon: "Icon"
-                        case .pixels: "px/s"
-                        case .pixelsAndGems: "px/s + ◆"
-                        }
-                    }
+                option("Menu bar", "Next to the dwarf: any you like, or none") {
+                    MultiSegmented(options: BarStat.allCases, selection: $model.barStats, label: { $0.label }, name: { $0.name })
                 }
                 option("Graphics quality", "Full HD-2D or battery saver") {
                     Segmented(options: GraphicsQuality.allCases, selection: $model.quality) { $0.label }
@@ -268,7 +316,7 @@ struct OptionsView: View {
                     Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
                         .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
-                option("Notifications", "Emerald or better, Maggra back; no sound") {
+                option("Notifications", "Rare gems, Maggra back, shift over; no sound") {
                     Toggle("", isOn: $model.notifyRareGems).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
                 option("Save file", "A .json file, for backups or moving to another Mac") { EmptyView() }

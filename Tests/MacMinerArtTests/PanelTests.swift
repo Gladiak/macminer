@@ -50,6 +50,8 @@ struct PanelTests {
         #expect(m.engine.state.contracts.count == (late ? 4 : 3))
         #expect(height(ShopView(model: m)) <= PopoverView.panelHeight)
         #expect(height(ContractsView(model: m)) <= PopoverView.panelHeight)
+        m.engine.startShift(.short)
+        #expect(height(ContractsView(model: m)) <= PopoverView.panelHeight, "on shift")
         #expect(height(VillageView(model: m, page: .constant(nil))) <= PopoverView.panelHeight)
         #expect(height(OptionsView(model: m)) <= PopoverView.panelHeight)
     }

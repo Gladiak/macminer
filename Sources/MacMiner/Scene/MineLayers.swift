@@ -28,6 +28,8 @@ final class MineLayers {
     private let far = SKNode()
     private let terrain = SKNode()
     private let meadow = SKSpriteNode()
+    private let guardian = SKSpriteNode()
+    private var faces: [Int: SKTexture] = [:]
     private let shade = SKSpriteNode()
     private var panels: [SKSpriteNode] = []
     private var blocks: [Block] = []
@@ -98,6 +100,12 @@ final class MineLayers {
                 blocks.append(Block(column: column, line: line, node: block, detail: detail))
             }
         }
+        guardian.anchorPoint = CGPoint(x: 0, y: 1)
+        guardian.size = CGSize(width: GuardianArt.size, height: GuardianArt.size)
+        guardian.color = .white
+        guardian.zPosition = 0.3
+        guardian.isHidden = true
+        world.addChild(guardian)
         meadow.texture = texture(MineArt.meadow())
         meadow.size = CGSize(width: MineScene.sceneSize.width, height: CGFloat(MineArt.meadowHeight) * scale)
         meadow.anchorPoint = .zero
@@ -138,15 +146,51 @@ final class MineLayers {
             lastDepth = depth
             lastRow = first
         }
+        let covered = Self.guardianRows(depth: depth)
         for block in blocks where MineScene.shaft.contains(block.column) {
             let row = first + block.line
             block.node.position.y = -CGFloat(block.line * T + (impact && row == depth ? 1 : 0)) * scale
             guard row >= depth else { continue }
+            guard !covered.contains(row) else {
+                block.detail.isHidden = true
+                continue
+            }
             // A vein or an upgrade can change a find without changing the depth.
             let type = engine.gem(atDepth: row, column: block.column - MineScene.shaft[0])
             block.detail.isHidden = type == nil
             if let type { block.detail.texture = gems[type] }
         }
+    }
+
+    /// Rows of the shaft the next guardian fills: they show no gems.
+    static func guardianRows(depth: Int) -> Range<Int> {
+        let row = Guardian.next(from: depth)
+        return row..<(row + 3)
+    }
+
+    /// The next guardian sits in the rock at its depth and comes into view as the crew goes down.
+    /// `hit` (0…1) is the flash of the last blow. Returns its top edge in art pixels, nil when out of view.
+    func updateGuardian(depth: Int, cy: Int, hit: Double, clock: Double) -> (kind: Guardian, y: Int, awake: Bool)? {
+        let row = Guardian.next(from: depth), y = row * MineScene.T - cy
+        // Parked just below the screen when far away: hidden nodes count in the bounds of the effect node.
+        guard y < MineScene.H, let kind = Guardian.at(row) else {
+            guardian.isHidden = true
+            guardian.position = .zero
+            return nil
+        }
+        let fighting = row == depth
+        // Asleep until the crew stands on its head; then it blinks now and then and glares at every blow.
+        let eyes: GuardianArt.Eyes = !fighting ? .shut : hit > 0.4 ? .angry
+            : clock.truncatingRemainder(dividingBy: 4.7) < 0.16 ? .shut : .open
+        let key = kind.rawValue * 3 + (eyes == .open ? 0 : eyes == .shut ? 1 : 2)
+        if faces[key] == nil { faces[key] = texture(GuardianArt.draw(kind, eyes: eyes)) }
+        guardian.texture = faces[key]
+        guardian.colorBlendFactor = fighting ? CGFloat(hit) * 0.18 : 0
+        let push = fighting && hit > 0.55 ? 1 : 0, scale = MineScene.pixelScale
+        guardian.position = CGPoint(x: CGFloat(MineScene.OX + MineScene.shaft[0] * MineScene.T) * scale,
+                                    y: MineScene.sceneSize.height - CGFloat(y + push) * scale)
+        guardian.isHidden = false
+        return (kind, y + push, eyes != .shut)
     }
 
     private func assign(first: Int, depth: Int) {

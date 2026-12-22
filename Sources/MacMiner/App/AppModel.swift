@@ -6,16 +6,53 @@ import UniformTypeIdentifiers
 import UserNotifications
 import MacMinerCore
 
-/// What the menu bar item shows.
-enum BarMode: String, CaseIterable, Identifiable {
-    case icon, pixels, pixelsAndGems
+/// What the menu bar item shows next to the dwarf: any combination, in this order (none: the icon alone).
+enum BarStat: String, CaseIterable, Identifiable {
+    case pixels, gems, depth
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .icon: "Icon only"
-        case .pixels: "Pixels/s"
-        case .pixelsAndGems: "Pixels/s + gems"
+        case .pixels: "px/s"
+        case .gems: "◆"
+        case .depth: "m"
         }
+    }
+    var name: String {
+        switch self {
+        case .pixels: "Pixels per second"
+        case .gems: "Gems"
+        case .depth: "Depth in meters"
+        }
+    }
+
+    /// The saved choice. Until 1.0.0 it was one of three modes, under the key "barMode".
+    static func saved(in defaults: UserDefaults) -> Set<BarStat> {
+        if let raw = defaults.stringArray(forKey: "barStats") { return Set(raw.compactMap(BarStat.init)) }
+        switch defaults.string(forKey: "barMode") {
+        case "icon": return []
+        case "pixelsAndGems": return [.pixels, .gems]
+        default: return [.pixels]
+        }
+    }
+
+    /// The menu bar text and what VoiceOver says for it.
+    @MainActor static func title(_ stats: Set<BarStat>, engine e: GameEngine) -> (text: String, spoken: String) {
+        var text: [String] = [], spoken: [String] = []
+        for stat in allCases where stats.contains(stat) {
+            switch stat {
+            case .pixels:
+                let rate = NumberFormat.rate(e.pixelsPerSecond)
+                text.append(e.isPaused ? "paused" : rate + "/s")
+                spoken.append(e.isPaused ? "paused" : rate + " pixels per second")
+            case .gems:
+                text.append("◆ " + NumberFormat.short(e.state.gems))
+                spoken.append(NumberFormat.short(e.state.gems) + " gems")
+            case .depth:
+                text.append("\(e.state.depth) m")
+                spoken.append("\(e.state.depth) meters deep")
+            }
+        }
+        return (text.joined(separator: "  "), spoken.joined(separator: ", "))
     }
 }
 
@@ -42,15 +79,18 @@ struct LookRecap: Equatable {
     let purchasesWaiting: Int
     let aleReady: Bool
     let expeditionBack: Bool
+    let shiftOver: Bool
     /// What "Auto Spend best" did meanwhile (nil when it is off).
     let auto: SpendReport?
 }
 
 struct Toast: Identifiable, Equatable {
-    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, info }
+    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, relic(Relic), info }
     let id = UUID()
     let kind: Kind
     let text: String
+    /// A second, smaller line.
+    var detail: String?
 }
 
 /// App state around the engine: timing, saves, settings, notifications.
@@ -67,7 +107,7 @@ final class AppModel {
     var buyMode: BuyMode = .one
     var loadError: String?
 
-    var barMode: BarMode { didSet { defaults.set(barMode.rawValue, forKey: "barMode"); onBarChange?() } }
+    var barStats: Set<BarStat> { didSet { defaults.set(barStats.map(\.rawValue).sorted(), forKey: "barStats"); onBarChange?() } }
     var quality: GraphicsQuality { didSet { defaults.set(quality.rawValue, forKey: "quality"); scene?.quality = quality } }
     var notifyRareGems: Bool { didSet { defaults.set(notifyRareGems, forKey: "notifyRare"); if notifyRareGems { requestNotifications() } } }
     /// "Auto Spend best": the engine plays by itself while the popover is closed.
@@ -98,6 +138,9 @@ final class AppModel {
     @ObservationIgnored var onRequestClosePopover: (() -> Void)?
     @ObservationIgnored private(set) var scene: MineScene?
     @ObservationIgnored private(set) var skView: SKView?
+    /// Holds the scene's view, so that a stuck one can be replaced.
+    @ObservationIgnored private let sceneHost = NSView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
+    @ObservationIgnored private var watchdog = SceneWatchdog()
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastTick = Date()
@@ -107,7 +150,7 @@ final class AppModel {
 
     init(store: SaveStore = SaveStore(directory: SaveStore.defaultDirectory)) {
         self.store = store
-        barMode = BarMode(rawValue: UserDefaults.standard.string(forKey: "barMode") ?? "") ?? .pixels
+        barStats = BarStat.saved(in: .standard)
         quality = GraphicsQuality(rawValue: UserDefaults.standard.string(forKey: "quality") ?? "") ?? .high
         notifyRareGems = UserDefaults.standard.object(forKey: "notifyRare") as? Bool ?? false
 
@@ -162,13 +205,44 @@ final class AppModel {
             autoReport.merge(engine.autoSpend())
         }
         if now.timeIntervalSince(lastSave) >= 30 { save() }
+        if isPopoverOpen { watchScene(now) }
         onBarChange?()
     }
 
     private func popoverChanged() {
         startTimer()
         skView?.isPaused = !isPopoverOpen
-        if isPopoverOpen { scene?.snapCamera() }
+        if isPopoverOpen {
+            scene?.snapCamera()
+            watchdog.opened(at: Date())
+        }
+    }
+
+    /// Called once the popover is on screen: the view was told to run before it had a window.
+    func popoverShown() { restartScene() }
+
+    private func watchScene(_ now: Date) {
+        guard let scene, let window = skView?.window else { return }
+        switch watchdog.check(frames: scene.framesDrawn, visible: window.occlusionState.contains(.visible), at: now) {
+        case .none: break
+        case .restart: restartScene()
+        case .rebuild: rebuildScene()
+        }
+    }
+
+    private func restartScene() {
+        guard isPopoverOpen, let skView else { return }
+        skView.isPaused = true
+        skView.isPaused = false
+        scene?.isPaused = false
+    }
+
+    /// A new view for the same scene.
+    private func rebuildScene() {
+        skView?.presentScene(nil)
+        skView?.removeFromSuperview()
+        skView = nil
+        _ = makeSceneView()
     }
 
     // MARK: Companion
@@ -191,7 +265,7 @@ final class AppModel {
                           pixels: s.totalPixels - look.pixels, gems: s.totalGems - look.gems,
                           contractsReady: e.contractsReady, rebirthReady: e.canRebirth,
                           purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
-                          expeditionBack: e.isExpeditionBack,
+                          expeditionBack: e.isExpeditionBack, shiftOver: e.isShiftOver,
                           auto: autoSpend ? autoReport : nil)
         recapTask?.cancel()
         recapTask = Task { [weak self] in
@@ -201,18 +275,21 @@ final class AppModel {
         }
     }
 
-    /// "Spend best": claims contracts and buys the best purchases, then says what it did.
+    /// "Spend best": one round of the automatic player, then says what it did.
     func spendBest() {
-        let r = engine.spendBest()
+        let r = engine.autoSpend(byHand: true)
         recap = nil
-        if r.purchases > 0 || r.contractsClaimed > 0 || r.expedition != nil {
+        if r.purchases > 0 || r.rounds > 0 || r.expeditionsSent > 0 || r.contractsClaimed > 0 || r.expedition != nil || r.shift != nil {
             var parts: [String] = []
             if r.purchases > 0 {
                 parts.append("Bought \(r.purchases): " + r.bought.prefix(2).map { $0.count > 1 ? "\($0.name) ×\($0.count)" : $0.name }.joined(separator: ", ")
                              + (r.bought.count > 2 ? "…" : ""))
             }
             if let loot = r.expedition { parts.append("Maggra's pack: +\(NumberFormat.short(loot.gems)) gems") }
+            if let loot = r.shift { parts.append("Shift: +\(NumberFormat.short(loot.gems)) gems") }
             if r.contractsClaimed > 0 { parts.append("\(r.contractsClaimed) \(r.contractsClaimed == 1 ? "contract" : "contracts")") }
+            if r.rounds > 0 { parts.append("ale poured") }
+            if r.expeditionsSent > 0 { parts.append("Maggra sent") }
             showToast(.info, parts.joined(separator: " · "))
             save()
             onBarChange?()
@@ -230,20 +307,24 @@ final class AppModel {
 
     // MARK: Scene
 
-    func makeSceneView() -> SKView {
-        if let skView { return skView }
+    func makeSceneView() -> NSView {
+        if skView != nil { return sceneHost }
         let v = SKView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
         v.ignoresSiblingOrder = false
         v.focusRingType = .none
         v.allowsTransparency = false
         v.preferredFramesPerSecond = quality.framesPerSecond
-        let s = MineScene(engine: engine)
+        let s = scene ?? MineScene(engine: engine)
         s.quality = quality
         v.presentScene(s)
         v.isPaused = !isPopoverOpen
+        v.autoresizingMask = [.width, .height]
+        v.frame = sceneHost.bounds
+        sceneHost.addSubview(v)
+        s.isPaused = false
         scene = s
         skView = v
-        return v
+        return sceneHost
     }
 
     // MARK: Events
@@ -275,9 +356,18 @@ final class AppModel {
         case .expeditionReturned:
             showToast(.info, "Maggra is back with a pack!")
             notifyExpedition()
-        case let .expeditionClaimed(loot):
+        case let .shiftOver(s):
+            showToast(.info, "Shift over! \(engine.finds(of: s)) rare gems for you")
+            notifyShift(s)
+        case let .expeditionClaimed(loot), let .shiftClaimed(loot):
             showToast(.gem(loot.found.keys.max { $0.rawValue < $1.rawValue } ?? .sapphire),
                       "\(Self.describe(loot)) · +\(NumberFormat.short(loot.gems))")
+        case let .guardianFelled(g, _, relic, loot):
+            if let relic {
+                showToast(.relic(relic), "New relic: \(relic.name)", detail: relic.effect, seconds: 6)
+            } else {
+                showToast(.info, "\(g.name) felled! \(Self.describe(loot))")
+            }
         case .aleStarted:
             showToast(.info, "A round for everyone! Pixels ×2")
         case .rebirthAvailable:
@@ -289,13 +379,15 @@ final class AppModel {
         }
     }
 
-    func showToast(_ kind: Toast.Kind, _ text: String) {
+    func showToast(_ kind: Toast.Kind, _ text: String, detail: String? = nil, seconds: Double = 2.6) {
+        // A new relic stays readable for its whole time.
+        if case .relic = toast?.kind, detail == nil { return }
         // Common gems don't cover a more important toast that's still visible.
         if case .gem(let g) = kind, !g.isRare, let current = toast, !current.kind.isGem { return }
-        toast = Toast(kind: kind, text: text)
+        toast = Toast(kind: kind, text: text, detail: detail)
         toastTask?.cancel()
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.6))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             self?.toast = nil
         }
@@ -475,6 +567,16 @@ final class AppModel {
         if engine.claimExpedition() != nil { save(); onBarChange?() }
     }
 
+    func startShift(_ s: WorkShift) {
+        if engine.startShift(s) { save(); onBarChange?() }
+    }
+
+    func endShift() {
+        engine.endShift()
+        save()
+        onBarChange?()
+    }
+
     /// "Sapphire ×3, Diamond" for toasts.
     static func describe(_ loot: ExpeditionLoot) -> String {
         GemType.allCases.reversed().compactMap { g in loot.found[g].map { $0 > 1 ? "\(g.name) ×\($0)" : g.name } }.joined(separator: ", ")
@@ -515,6 +617,16 @@ final class AppModel {
         let c = UNMutableNotificationContent()
         c.title = "Maggra is back!"
         c.body = "Her pack of rare gems is waiting in the Village."
+        c.sound = nil
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+    }
+
+    /// The end of a shift is what the player is waiting for: sent also with "Auto Spend best" on.
+    private func notifyShift(_ s: WorkShift) {
+        guard notifyRareGems, canNotify, !isPopoverOpen else { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Shift over!"
+        c.body = "\(s.minutes) minutes done. The crew has \(engine.finds(of: s)) rare gems for you."
         c.sound = nil
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }

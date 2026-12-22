@@ -19,9 +19,10 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 | `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Theme`                     |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects                                            |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font                                       |
-| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions)        |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians) |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
+| `MANUAL.md`                    | Player's manual: every feature, number and tip                               |
 | `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `scene-*.png`), made with `--snapshot` |
 
 `MacMinerCore` does not import AppKit, SwiftUI or SpriteKit: all game logic lives there and can be tested without a UI.
@@ -51,7 +52,12 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--tab shop\|contracts\|stats\|options` | Popover tab to show (`stats` is the Village)                             |
 | `--village tavern\|forge\|expeditions\|guildHall\|shards\|records` | Village panel to open                         |
 | `--expedition short\|deep\|night:SEC` | An expedition under way with SEC seconds left (0 = back)                  |
+| `--shift 25\|50:SEC`                    | A work shift under way with SEC seconds left (0 = over)                  |
+| `--guardians`                          | Sheet of the guardians and relics                                        |
+| `--relic N`                            | …with the "New relic" notice (1–10)                                      |
+| `--best N`                             | Deepest point of earlier runs (decides the relics owned)                 |
 | `--dwarves 6,4,2,0 --hired --ale SEC`  | Tavern state: training levels by dwarf, all hires, ale flowing           |
+| `--menu-bar`                           | Renders the menu bar item in every state, light and dark                 |
 | `--recap`                              | Shows the "Since you last looked" card                                   |
 | `--auto`                               | …with what "Auto Spend best" did in two hours                            |
 | `--found N --inlays ruby:3,quartz:2`   | Forge state: gems found (N quartz, halved for each rarer type), inlays by socket |
@@ -76,6 +82,8 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 - Every game formula lives in `Balance.swift`, `Upgrades.swift` or `Contracts.swift`, never in views.
 - After a balance change run `swift test`. The `pacing` test simulates a player who never clicks and checks the pacing (first purchase, purchases at 5 min and 1 h, depth at 1 h, 1 day, 7 days).
   - If the test's bounds need to change, that is a design decision: update the pacing table in `workbook.md` §5 and record it in the §10 log.
+- Layers have two toughnesses: `Balance.hp(depth:)` is the plain one, `GameEngine.layerHP(_:)` includes the guardians (every 100 m, ×15). Anything that breaks layers uses the second.
+- "Spend best" and "Auto Spend best" are the same round, `autoSpend(byHand:)`. New things to buy or collect go there.
 - Numbers that can grow without limit use `Big` (mantissa × 10^exponent), not `Double`. To display them use `NumberFormat` (`short`, `rate`, `multiplier`, `percent`, `duration`), which uses English formatting with a decimal point ("1.23K", "×1.50", "7.4%").
 - Randomness in the engine is deterministic: use `WorldHash` with the game's seed, not `random()`. Purely visual scene effects may be random.
 
@@ -103,13 +111,17 @@ Before trying a build that touches saves, copy `save.json` into `backups/`.
 - Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
 - Colors only from `Theme`, which uses the [Catppuccin Mocha](https://catppuccin.com/palette/) palette: Crust/Mantle/Base backgrounds, Surface borders, pastel accents under the dwarven token names (brass = Yellow, bronze = Peach, copper = Maroon, ember = Flamingo, gem = Sky). No hex values in views. **No purple in the UI**: no Mauve or Lavender (the crystals in the scene are another matter).
 - In the scene everything in the rock (blocks, strata, torches, biome borders) has a fixed world position and only the camera moves. Nothing may jump back when a layer breaks; only the crew and its terraces go down with the depth. Hidden nodes must stay near the screen: the tilt-shift effect node renders the bounds of all its children.
+- The depth in the scene is a thin dashed line with small figures at its right end (`updateOverlay`). It is drawn at one point per pixel, half the size of the other pixel art, and stays still on the screen at the exact depth of the dig.
 - Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
-- With the popover closed the app must not use CPU: the scene is paused and the menu bar title updates once per second.
+- With the popover open `SceneWatchdog` checks that the scene keeps drawing, and restarts or rebuilds the `SKView` if it stops. Don't keep other references to `skView`: it can be replaced.
+- With the popover closed the app must not use CPU: the scene is paused and the menu bar item updates once per second.
+- The menu bar icon (`MenuBarIcon`) is a dwarf with a gem beard, a template image: the beard fills with the layer (always full when layers last under 10 s) or, during a work shift, with the time of the shift, and the helmet lamp lights orange when something waits. The light is a separate view (`MenuBarLamp`), because a template image has no color.
 
 ## Documentation and decisions
 
 - Every design or product choice goes in the **Decision log** in `workbook.md` (§10), with date and origin (for example "user request").
 - Open questions go in `workbook.md` §9. The author answers by editing the document.
+- `MANUAL.md` quotes numbers from the code. When a feature or a balance number changes, update it too.
 - If you change the UI, regenerate the images in `docs/screenshots/` with the same commands as in the README.
 
 ## Git

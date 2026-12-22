@@ -110,7 +110,7 @@ struct VillageView: View {
                                                       : "\(s.shards) to spend · +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems",
                         highlight: waiting(.shards)) { page = .shards }
             VillageCard(art: .records, title: "Records",
-                        status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · stats and gems",
+                        status: "Deepest \(s.deepestEver) m · \(s.rebirths) \(s.rebirths == 1 ? "Rebirth" : "Rebirths") · relics \(e.relicsFound)/\(Relic.allCases.count)",
                         highlight: false) { page = .records }
         }
         .padding(.horizontal, Space.edge).padding(.vertical, 8)
@@ -534,7 +534,7 @@ private struct SocketInfo: View {
                 Button { model.emptySocket(socket) } label: {
                     HStack(spacing: 3) {
                         Text("Empty").font(.system(size: 10, weight: .semibold))
-                        Text("+\(NumberFormat.short((Forge.spent(set) * 0.5).floored))").font(.system(size: 10).monospacedDigit()).opacity(0.75)
+                        Text("+\(NumberFormat.short((Forge.spent(set) * model.engine.refundShare).floored))").font(.system(size: 10).monospacedDigit()).opacity(0.75)
                         PixelIcon(image: Sprites.gemIcon, scale: 1)
                     }
                     .padding(.horizontal, 8).padding(.vertical, 2)
@@ -655,7 +655,7 @@ private struct ExpeditionRow: View {
             Image(systemName: expedition == .night ? "moon.stars.fill" : expedition == .deep ? "mountain.2.fill" : "figure.walk")
                 .font(.system(size: 13)).foregroundStyle(Theme.bronze)
         } detail: {
-            Text("\(expedition.finds) rare gems · \(String(format: "%.3g", Double(expedition.finds) / (expedition.length / 3600))) an hour")
+            Text("\(model.engine.finds(of: expedition)) rare gems · \(String(format: "%.3g", Double(model.engine.finds(of: expedition)) / (expedition.length / 3600))) an hour")
                 .foregroundStyle(Theme.muted)
         } trailing: {
             Button("Send") { model.startExpedition(expedition) }
@@ -693,7 +693,7 @@ private struct ExpeditionStatus: View {
             } else {
                 let done = 1 - e.state.expeditionRemaining / expedition.length
                 ProgressBar(fraction: done).padding(.horizontal, 40)
-                Text("Back in \(NumberFormat.duration(e.state.expeditionRemaining)) with \(expedition.finds) rare gems")
+                Text("Back in \(NumberFormat.duration(e.state.expeditionRemaining)) with \(e.finds(of: expedition)) rare gems")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted)
             }
         }
@@ -886,6 +886,43 @@ private struct ShardTile: View {
 // MARK: - Records
 
 /// Statistics, the crew and the gem collection (formerly the Crew tab).
+/// The relics of the guardians in a row; a click tells what one does.
+private struct RelicShelf: View {
+    let model: AppModel
+    @State private var chosen: Relic?
+
+    var body: some View {
+        let e = model.engine
+        let shown = chosen ?? Relic.allCases.last { e.has($0) } ?? .knuckle
+        VStack(spacing: 5) {
+            HStack(spacing: 0) {
+                ForEach(Relic.allCases) { r in
+                    Button { chosen = r } label: {
+                        PixelIcon(image: e.has(r) ? GuardianArt.relics[r]! : GuardianArt.shadows[r]!, scale: 1.75)
+                            .frame(maxWidth: .infinity).frame(height: 28)
+                            .background(Theme.line.opacity(r == shown ? 0.55 : 0), in: RoundedRectangle(cornerRadius: 5))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(e.has(r) ? "\(r.name): \(r.effect)" : "Relic at \(r.depth) m, not found yet")
+                }
+            }
+            HStack(spacing: 5) {
+                if e.has(shown) {
+                    Text(shown.name).fontWeight(.bold)
+                    Text(shown.effect).foregroundStyle(Theme.brass)
+                } else {
+                    Text("Relic at \(shown.depth) m").fontWeight(.bold)
+                    Text("Held by the \(Guardian.at(shown.depth)?.name ?? "guardian")").foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 0)
+                Text("\(e.relicsFound)/\(Relic.allCases.count)").foregroundStyle(Theme.muted).monospacedDigit()
+            }
+            .font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.85)
+        }
+    }
+}
+
 struct RecordsView: View {
     let model: AppModel
 
@@ -896,27 +933,16 @@ struct RecordsView: View {
         VStack(spacing: Space.gap) {
             HStack(spacing: 18) {
                 column([("Deepest", "\(s.deepestEver) m"), ("Rebirths", "\(s.rebirths)"), ("Total pixels", NumberFormat.short(s.totalPixels)),
-                        ("Layers dug", "\(s.layersBroken)"), ("Play time", NumberFormat.duration(s.playTime))])
+                        ("Layers dug", "\(s.layersBroken)"), ("Play time", NumberFormat.duration(s.playTime)),
+                        ("Full shifts", "\(s.shiftsDone)")])
                 column([("This run", "\(s.maxDepth) m"), ("Lifetime shards", "\(s.lifetimeShards)"), ("Total gems", NumberFormat.short(s.totalGems)),
-                        ("Manual hits", "\(s.manualHits)"),
-                        ("Gems/s (est.)", !gemRate.isZero && gemRate.doubleValue < 0.001 ? "< 0.001" : NumberFormat.rate(gemRate))])
+                        ("Hits landed", "\(s.manualHits)"),
+                        ("Gems/s (est.)", !gemRate.isZero && gemRate.doubleValue < 0.001 ? "< 0.001" : NumberFormat.rate(gemRate)),
+                        ("Time on shift", NumberFormat.duration(s.shiftSeconds))])
             }
             .modifier(GroupPlate())
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
-                ForEach(Dwarf.crew) { d in
-                    let on = e.level(.squad) >= d.joinsAtSquadLevel
-                    HStack(spacing: 7) {
-                        PixelIcon(image: Sprites.dwarfFaces[d.id], scale: 1)
-                            .saturation(on ? 1 : 0).opacity(on ? 1 : 0.4)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(d.name).font(.system(size: 10.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(on ? d.role : "Crew Lv \(d.joinsAtSquadLevel)").font(.system(size: 9.5)).foregroundStyle(Theme.muted)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-            }
+            RelicShelf(model: model)
             .modifier(GroupPlate())
 
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 6) {

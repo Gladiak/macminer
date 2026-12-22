@@ -134,7 +134,7 @@ extension GameEngine {
 
     public func canInlay(_ gem: GemType, socket: Int) -> Bool {
         guard isForgeOpen, socket < socketCount, findsMissing(gem, socket: socket) == 0 else { return false }
-        let refund = inlay(at: socket).map { $0.gem == gem ? Big.zero : Forge.spent($0) * 0.5 } ?? .zero
+        let refund = inlay(at: socket).map { $0.gem == gem ? Big.zero : (Forge.spent($0) * refundShare).floored } ?? .zero
         return state.gems + refund >= inlayCost(gem, socket: socket)
     }
 

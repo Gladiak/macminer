@@ -2,13 +2,15 @@ import AppKit
 import SwiftUI
 import MacMinerCore
 
-/// The menu bar item (pickaxe + pixels/s) and the popover with the game.
+/// The menu bar item (dwarf + pixels/s) and the popover with the game.
 @MainActor
 final class StatusBarController: NSObject, NSPopoverDelegate {
     private let model: AppModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
-    private var lastTitle = ""
+    private let lamp = MenuBarLamp()
+    private var lastTitle: String?
+    private var lastIcon: NSImage?
     private var eventMonitor: Any?
 
     init(model: AppModel) {
@@ -16,7 +18,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         super.init()
 
         if let button = item.button {
-            button.image = Sprites.menuPick(RGBA(0x000000)).nsImage(pointScale: 1, template: true)
+            lamp.frame = button.bounds
+            lamp.autoresizingMask = [.width, .height]
+            button.addSubview(lamp)
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(clicked(_:))
@@ -59,6 +63,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         model.prepareRecap()
         model.isPopoverOpen = true
     }
+    func popoverDidShow(_ notification: Notification) { model.popoverShown() }
     func popoverDidClose(_ notification: Notification) {
         model.isPopoverOpen = false
         model.markLooked()
@@ -71,6 +76,19 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         m.addItem(withTitle: "Open the mine", action: #selector(openFromMenu), keyEquivalent: "").target = self
         m.addItem(withTitle: model.engine.isPaused ? "Resume digging" : "Pause", action: #selector(pauseFromMenu), keyEquivalent: "").target = self
         m.addItem(.separator())
+        let e = model.engine
+        if e.currentShift == nil {
+            for s in WorkShift.allCases {
+                let i = m.addItem(withTitle: "Start a \(s.minutes) min shift", action: #selector(startShiftFromMenu(_:)), keyEquivalent: "")
+                i.target = self
+                i.tag = s.rawValue
+            }
+        } else {
+            let title = e.isShiftOver ? "Collect \(e.shiftFinds) rare gems from the shift"
+                : "End the shift (\(NumberFormat.duration(e.state.shiftRemaining)) left)"
+            m.addItem(withTitle: title, action: #selector(endShiftFromMenu), keyEquivalent: "").target = self
+        }
+        m.addItem(.separator())
         m.addItem(withTitle: "Export save…", action: #selector(exportFromMenu), keyEquivalent: "").target = self
         m.addItem(withTitle: "Import save…", action: #selector(importFromMenu), keyEquivalent: "").target = self
         m.addItem(.separator())
@@ -82,36 +100,35 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     @objc private func openFromMenu() { togglePopover() }
     @objc private func pauseFromMenu() { model.togglePause() }
+    @objc private func startShiftFromMenu(_ sender: NSMenuItem) {
+        if let s = WorkShift(rawValue: sender.tag) { model.startShift(s) }
+    }
+    @objc private func endShiftFromMenu() { model.endShift() }
     @objc private func exportFromMenu() { model.exportSave() }
     @objc private func importFromMenu() { model.importSave() }
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func updateTitle() {
         let e = model.engine
-        var text: String
-        switch model.barMode {
-        case .icon: text = ""
-        case .pixels: text = e.isPaused ? "paused" : NumberFormat.rate(e.pixelsPerSecond) + "/s"
-        case .pixelsAndGems:
-            text = (e.isPaused ? "paused" : NumberFormat.rate(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
+        let (text, spoken) = BarStat.title(model.barStats, engine: e)
+        guard let button = item.button else { return }
+        // The lamp lights when something waits to be collected; off while the popover is open.
+        // "Auto Spend best" collects everything but the Rebirth and the pack of a work shift.
+        let lit = (model.autoSpend ? e.canRebirth || e.isShiftOver : e.needsAttention) && !popover.isShown
+        let icon = MenuBarIcon.image(step: MenuBarIcon.step(for: e), lit: lit)
+        if icon !== lastIcon {
+            lastIcon = icon
+            button.image = icon
+            lamp.isLit = lit
         }
-        // A dot when something waits to be collected (contracts, Rebirth); hidden while the popover is open.
-        // "Auto Spend best" collects everything but the Rebirth.
-        let dot = (model.autoSpend ? e.canRebirth : e.needsAttention) && !popover.isShown
-        let key = text + (dot ? "•" : "")
-        guard key != lastTitle, let button = item.button else { return }
+        let tip = e.isOnShift ? "On shift: \(NumberFormat.duration(e.state.shiftRemaining)) left" : e.isShiftOver ? "Shift over!" : nil
+        if button.toolTip != tip { button.toolTip = tip }
+        let key = text + (lit ? "•" : "")
+        guard key != lastTitle else { return }
         lastTitle = key
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize - 1, weight: .medium)
-        let title = NSMutableAttributedString(string: text.isEmpty ? "" : " " + text, attributes: [.font: font])
-        if dot {
-            title.append(NSAttributedString(string: " ●", attributes: [
-                .font: NSFont.systemFont(ofSize: 8, weight: .bold), .foregroundColor: NSColor.systemOrange,
-                .baselineOffset: 2,
-            ]))
-        }
-        button.attributedTitle = title
-        var value = text.isEmpty ? "" : "\(text) pixels per second"
-        if dot { value += value.isEmpty ? "Something to collect" : ", something to collect" }
+        button.attributedTitle = NSAttributedString(string: text.isEmpty ? "" : " " + text, attributes: [.font: font])
+        let value = [spoken, lit ? "something to collect" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
         button.setAccessibilityValue(value.isEmpty ? nil : value)
     }
 }

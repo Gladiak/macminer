@@ -254,13 +254,6 @@ enum Sprites {
     @MainActor static let mapIcon = PixelImage(rows: ["............", "............", ".kkkkkkkkkk.", ".kNNmNNNmNk.", ".kUNmNNNmNk.", ".kUUmrNrmNk.", ".kNUmNrNmUk.", ".kNNmrNrmUk.", ".kNNmNNNmNk.", ".kkkkkkkkkk.", "............", "............"], palette: Pal.base.merging(["N": RGBA(0xEFE3C2), "m": RGBA(0xB8A47E)]) { $1 })
     @MainActor static let mugIcon = PixelImage(rows: ["............", "..kkkkkkk...", ".kwwwNwwwk..", ".kNwwwwNwk..", ".kYTYYYYykkk", ".kYTYYYYyk.k", ".kYTYYYYyk.k", ".kYTYYYYykkk", ".kYTYYYYyk..", ".kyyyyyyyk..", "..kkkkkkk...", "............"], palette: Pal.base)
 
-    /// 16×16 pickaxe for the menu bar (template image).
-    static let menuPickRows = ["................", "......####......", "...##########...", ".#####.##.#####.", "###....##....###",
-                               "##.....##.....##", "#......##......#", ".......##.......", ".......##.......", ".......##.......",
-                               ".......##.......", ".......##.......", ".......##.......", ".......##.......", ".......##.......", "................"]
-
-    static func menuPick(_ color: RGBA) -> PixelImage { PixelImage(rows: menuPickRows, palette: ["#": color]) }
-
     /// Small gem set in the blocks (5×4).
     static func embeddedGem(_ g: GemType) -> PixelImage {
         let (m, d) = Pal.gem(g)

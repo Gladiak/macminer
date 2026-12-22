@@ -73,9 +73,9 @@ struct PopoverView: View {
         .focusEffectDisabled()
     }
 
-    /// Completed contracts waiting to be claimed.
+    /// Completed contracts and a finished shift waiting to be claimed.
     private var ready: Int {
-        model.engine.state.contracts.filter { $0.isComplete(model.engine.state) }.count
+        model.engine.contractsReady + (model.engine.isShiftOver ? 1 : 0)
     }
 
     private var tabBar: some View {
@@ -163,8 +163,8 @@ struct HUDView: View {
 struct SceneContainer: NSViewRepresentable {
     let model: AppModel
 
-    func makeNSView(context: Context) -> SKView { model.makeSceneView() }
-    func updateNSView(_ nsView: SKView, context: Context) {}
+    func makeNSView(context: Context) -> NSView { model.makeSceneView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 /// UI drawn over the scene: layer health bar, event, toasts, welcome back.
@@ -178,27 +178,38 @@ struct SceneOverlay: View {
         return meters > 0 && meters <= 25 ? (Biome.at(depth: end), meters) : nil
     }
 
+    /// The line above the layer bar: the guardian being fought, one at most 10 m below, or the next biome.
+    private func below(_ e: GameEngine) -> (text: String, icon: String)? {
+        if let g = e.guardian {
+            let left = e.layerSecondsLeft
+            return ("\(g.name)\(left.isFinite ? " · \(NumberFormat.duration(left)) left" : "") · clicks count double", "shield.fill")
+        }
+        let depth = Guardian.next(from: e.state.depth), meters = depth - e.state.depth
+        if meters <= 10, let g = Guardian.at(depth) { return ("\(g.name) in \(meters) m", "arrow.down") }
+        return upcomingBiome(e).map { ("\($0.biome.name) in \($0.meters) m", "arrow.down") }
+    }
+
+    /// An event under way, at the top of the scene.
+    private func pill(_ text: String, _ icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.system(size: 10, weight: .bold))
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .foregroundStyle(Theme.onAccent)
+            .background(Theme.brassPlate, in: Capsule())
+            .overlay(Capsule().stroke(Theme.plateEdge))
+    }
+
     var body: some View {
         let e = model.engine
         ZStack {
             VStack {
-                HStack {
+                HStack(spacing: 5) {
                     if e.isVeinActive {
-                        Label("Gem vein ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", systemImage: "bolt.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 7).padding(.vertical, 3)
-                            .foregroundStyle(Theme.onAccent)
-                            .background(Theme.brassPlate, in: Capsule())
-                            .overlay(Capsule().stroke(Theme.plateEdge))
+                        pill("Gems ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", "bolt.fill")
                     }
-                    if e.isAleActive {
-                        Label("Ale ×2 · \(NumberFormat.duration(e.state.aleRemaining))", systemImage: "mug.fill")
-                            .font(.system(size: 10, weight: .bold))
-                            .padding(.horizontal, 7).padding(.vertical, 3)
-                            .foregroundStyle(Theme.onAccent)
-                            .background(Theme.brassPlate, in: Capsule())
-                            .overlay(Capsule().stroke(Theme.plateEdge))
-                    }
+                    if e.isAleActive { pill("Ale ×2 · \(NumberFormat.duration(e.state.aleRemaining))", "mug.fill") }
+                    if e.isOnShift { pill("Shift · \(NumberFormat.duration(e.state.shiftRemaining))", "timer") }
                     Spacer()
                 }
                 .padding(8)
@@ -208,12 +219,12 @@ struct SceneOverlay: View {
                         .id(t.id)
                 }
                 Spacer()
-                if let next = upcomingBiome(e) {
-                    Label("\(next.biome.name) in \(next.meters) m", systemImage: "arrow.down")
+                if let news = below(e) {
+                    Label(news.text, systemImage: news.icon)
                         .font(.system(size: 8, weight: .medium))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .foregroundStyle(Theme.text.opacity(0.75))
-                        .background(Theme.crust.opacity(0.35), in: Capsule())
+                        .background(Theme.crust.opacity(e.guardian == nil ? 0.35 : 0.75), in: Capsule())
                         .padding(.bottom, 3)
                         .transition(.opacity)
                 }
@@ -273,9 +284,14 @@ struct ToastView: View {
             case .biome: Image(systemName: "mountain.2.fill").foregroundStyle(Theme.copper)
             case .vein: Image(systemName: "bolt.fill").foregroundStyle(Theme.ember)
             case .contract: Image(systemName: "scroll.fill").foregroundStyle(Theme.brass)
+            case .relic(let r): PixelIcon(image: GuardianArt.relics[r]!, scale: 2)
             case .info: Image(systemName: "info.circle.fill").foregroundStyle(Theme.muted)
             }
-            Text(toast.text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(toast.text).font(.system(size: 11, weight: .semibold))
+                if let d = toast.detail { Text(d).font(.system(size: 10)).foregroundStyle(Theme.brass) }
+            }
+            .lineLimit(1)
         }
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(Theme.crust.opacity(0.9), in: Capsule())
@@ -310,7 +326,7 @@ struct RecapCard: View {
             HStack(spacing: 8) {
                 Text(waiting).font(.system(size: 10)).foregroundStyle(Theme.brass).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
-                if recap.auto == nil, recap.purchasesWaiting > 0 || recap.contractsReady > 0 || recap.expeditionBack { SpendBestButton(model: model) }
+                if recap.shiftOver || recap.auto == nil, recap.shiftOver || recap.purchasesWaiting > 0 || recap.contractsReady > 0 || recap.expeditionBack { SpendBestButton(model: model) }
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -327,12 +343,14 @@ struct RecapCard: View {
             n(a.expeditionsSent, "expedition", "expeditions")
             n(a.rounds, "round of ale", "rounds of ale")
             if recap.rebirthReady { parts.append("Rebirth ready") }
+            if recap.shiftOver { parts.append("shift over") }
             return parts.isEmpty ? "Auto: saving up for the next buy" : "Auto: " + parts.joined(separator: " · ")
         }
         if recap.purchasesWaiting > 0 { parts.append("\(recap.purchasesWaiting) \(recap.purchasesWaiting == 1 ? "purchase" : "purchases") waiting") }
         if recap.contractsReady > 0 { parts.append("\(recap.contractsReady) \(recap.contractsReady == 1 ? "contract" : "contracts") done") }
         if recap.expeditionBack { parts.append("Maggra is back") }
         if recap.rebirthReady { parts.append("Rebirth ready") }
+        if recap.shiftOver { parts.append("shift over") }
         if recap.aleReady { parts.append("ale ready") }
         return parts.isEmpty ? "Saving up for the next buy" : parts.joined(separator: " · ")
     }

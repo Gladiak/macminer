@@ -876,6 +876,220 @@ struct AutoSpendTests {
     }
 }
 
+@Suite("Guardians") @MainActor
+struct GuardianTests {
+    func engine(depth: Int, best: Int = 0) -> GameEngine {
+        var s = GameState(seed: 81)
+        s.depth = depth; s.maxDepth = depth; s.bestDepth = best
+        return GameEngine(state: s)
+    }
+
+    @Test func oneEveryHundredMeters() {
+        #expect(Guardian.at(0) == nil && Guardian.at(99) == nil && Guardian.at(150) == nil)
+        #expect(Guardian.at(100) == .troll && Guardian.at(200) == .golem && Guardian.at(500) == .wyrm && Guardian.at(1000) == .warden)
+        #expect(Guardian.next(from: 0) == 100 && Guardian.next(from: 100) == 100 && Guardian.next(from: 101) == 200)
+        let e = engine(depth: 100)
+        #expect((e.currentHP / Balance.hp(depth: 100)).doubleValue.rounded() == Guardian.toughness)
+    }
+
+    @Test func fallsOnceForTheRelicAndAlwaysForTheGems() {
+        let e = engine(depth: 100)
+        var felled: [(Int, Relic?)] = []
+        e.addListener { if case let .guardianFelled(_, depth, relic, loot) = $0 { felled.append((depth, relic)); #expect(loot.found.values.reduce(0, +) == Guardian.finds) } }
+        #expect(!e.has(.knuckle))
+        e.applyDamage(e.currentHP * 1.0001)
+        #expect(e.state.depth == 101 && e.has(.knuckle) && e.relicsFound == 1)
+        let again = engine(depth: 100, best: 300)
+        again.addListener { if case let .guardianFelled(_, depth, relic, _) = $0 { felled.append((depth, relic)) } }
+        #expect(again.relicsFound == 2, "the one at the deepest point still stands")
+        again.applyDamage(again.currentHP * 1.0001)
+        #expect(felled.map(\.0) == [100, 100] && felled.map(\.1) == [.knuckle, nil])
+    }
+
+    @Test func clicksCountTwiceAndDoNotSpill() {
+        let e = engine(depth: 100)
+        e.manualHit()
+        #expect(e.state.layerDamage.isApproximately(e.manualHitDamage * 2))
+        let f = engine(depth: 100)
+        let left = f.currentHP * 0.001
+        f.applyDamage(f.currentHP - left)
+        f.applyDamage(left * 3, guardianFactor: 2)
+        #expect(f.state.depth == 101)
+        #expect(f.state.layerDamage.isApproximately(left * 2.5, tolerance: 1e-3), "half of the first layer went to the guardian")
+    }
+
+    /// Breaking in bulk (time away, huge explosions) meets the same guardians as breaking one by one.
+    @Test func bulkStopsAtGuardians() {
+        let e = engine(depth: 95)
+        let toGuardian = Balance.hpSum(from: 95, count: 5)
+        #expect(e.breakable(toGuardian * 1.001).layers == 5)
+        #expect(e.breakable(toGuardian + e.layerHP(100) * 0.99).guardians.isEmpty)
+        let past = e.breakable(toGuardian + e.layerHP(100) + Balance.hp(depth: 101) * 1.5)
+        #expect(past.layers == 7 && past.guardians == [100])
+        let far = e.breakable(Balance.hpSum(from: 95, count: 400) * 40)
+        #expect(far.guardians == [100, 200, 300, 400, 500])
+        #expect(far.hp.isApproximately((95..<(95 + far.layers)).reduce(Big.zero) { $0 + e.layerHP($1) }))
+        let g = engine(depth: 95)
+        g.markSaved(Date().addingTimeInterval(-8 * 3600))
+        g.applyOffline()
+        #expect(g.state.depth >= 95)
+    }
+
+    @Test func relicsChangeTheirRule() {
+        let none = engine(depth: 10), all = engine(depth: 10, best: 1001)
+        #expect(none.relicsFound == 0 && all.relicsFound == Relic.allCases.count)
+        #expect((all.manualHitDamage / none.manualHitDamage).doubleValue == 2)
+        #expect(all.finds(of: Expedition.short) == 4 && none.finds(of: Expedition.short) == 3)
+        #expect(all.finds(of: WorkShift.short) == 3 && none.finds(of: WorkShift.short) == 2)
+        #expect(all.refundShare == 1 && none.refundShare == 0.5)
+
+        var s = GameState(seed: 82)
+        s.depth = 600; s.maxDepth = 600; s.gems = Big(101); s.dwarfLevels = [0: 9, 1: 1]
+        let plain = GameEngine(state: s)
+        plain.rebirth()
+        #expect(plain.state.gems.isZero && plain.state.dwarfLevels.isEmpty && plain.isAleActive, "600 m holds the horn only")
+        s.bestDepth = 1001
+        let rich = GameEngine(state: s)
+        rich.rebirth()
+        #expect(rich.state.gems.doubleValue == 50 && rich.state.dwarfLevels == [0: 4])
+
+        // Long Fuse: the explosion counts as a hit.
+        var d = GameState(seed: 83)
+        d.bestDepth = 401; d.maxDepth = 200; d.depth = 200; d.levels[.dynamite] = 1
+        let boom = GameEngine(state: d)
+        for _ in 0..<31 { boom.tick(1) }
+        #expect(boom.state.manualHits == 1)
+    }
+
+    /// How long the crew takes on each guardian, playing "Spend best" all the time.
+    @Test func guardianPacing() {
+        let e = GameEngine(state: GameState(seed: 11))
+        var t = 0.0, met: [Int: Double] = [:], fights: [String] = [], longest = 0.0
+        while t < 86400, e.state.maxDepth <= 500 {
+            if e.guardian != nil, met[e.state.depth] == nil { met[e.state.depth] = t }
+            let d = e.state.depth
+            e.tick(10); t += 10
+            e.spendBest()
+            if let start = met[d], e.state.depth != d {
+                fights.append("\(d) m \(NumberFormat.duration(t - start))")
+                longest = max(longest, t - start)
+            }
+        }
+        print("GUARDIANS \(fights.joined(separator: " · "))")
+        #expect(e.relicsFound == 5)
+        #expect(longest < 2 * 3600, "an event, not a wall")
+    }
+}
+
+@Suite("Work shifts") @MainActor
+struct ShiftTests {
+    func engine() -> GameEngine {
+        var s = GameState(seed: 71)
+        s.depth = 100; s.maxDepth = 100; s.bestDepth = 600
+        return GameEngine(state: s)
+    }
+
+    @Test func aFullShiftPaysRareGems() {
+        let e = engine()
+        #expect(WorkShift.short.finds == 2 && WorkShift.long.finds == 4)
+        #expect(e.startShift(.short))
+        #expect(!e.startShift(.long), "one shift at a time")
+        for _ in 0..<149 { e.tick(10) }
+        #expect(e.isOnShift && !e.isShiftOver)
+        e.tick(10)
+        #expect(e.isShiftOver && e.needsAttention && e.shiftProgress == 1)
+        let before = e.state.gems, found = e.state.gemsFound
+        let loot = e.endShift()
+        #expect(loot?.found.values.reduce(0, +) == 2)
+        #expect(loot?.found[.quartz] == nil && loot?.found[.ruby] == nil, "rare gems only")
+        #expect(e.state.gems.isApproximately(before + (loot?.gems ?? .zero)))
+        #expect(e.state.gemsFound != found)
+        #expect(e.state.shiftsDone == 1 && e.state.shiftSeconds == 1500 && e.currentShift == nil)
+    }
+
+    @Test func endingEarlyKeepsWhatWasEarned() {
+        let e = engine()
+        e.startShift(.long)
+        e.tick(700)
+        #expect(e.endShift() == nil && e.currentShift == nil, "too early for a gem, but no penalty")
+        e.startShift(.long)
+        for _ in 0..<80 { e.tick(10) }
+        #expect(e.endShift()?.found.values.reduce(0, +) == 1)
+        #expect(e.state.shiftsDone == 0 && e.state.shiftSeconds == 1500)
+    }
+
+    @Test func pausesWithTheGameAndCountsWhileAway() {
+        let e = engine()
+        e.startShift(.short)
+        e.isPaused = true
+        e.tick(600)
+        #expect(e.state.shiftRemaining == 1500)
+        e.isPaused = false
+        let now = Date()
+        e.markSaved(now.addingTimeInterval(-3600))
+        e.applyOffline(now: now)
+        #expect(e.isShiftOver)
+    }
+
+    /// The button plays the same round as the automatic player, also with the game paused.
+    @Test func theButtonPlaysTheAutomaticRound() {
+        var s = GameState(seed: 74)
+        s.depth = 480; s.maxDepth = 480; s.bestDepth = 480
+        s.pixels = Big(1e15); s.gems = Big(1e6); s.shards = 10; s.lifetimeShards = 10
+        s.hires = Set(Hire.allCases)
+        let hand = GameEngine(state: s), auto = GameEngine(state: s)
+        let r = hand.autoSpend(byHand: true)
+        #expect(r == auto.autoSpend() && hand.state == auto.state)
+        #expect(r.expeditionsSent == 1 && hand.state.shards < 10 && hand.level(.elevator) == auto.level(.elevator))
+        let paused = GameEngine(state: s)
+        paused.isPaused = true
+        #expect(paused.autoSpend().purchases == 0 && paused.autoSpend(byHand: true).purchases > 0)
+    }
+
+    @Test func spendBestCollectsAndAutoLeavesTheSignal() {
+        let e = engine()
+        e.startShift(.short)
+        for _ in 0..<150 { e.tick(10) }
+        #expect(e.autoSpend().shift == nil && e.isShiftOver)
+        #expect(e.autoSpend(byHand: true).shift != nil && e.currentShift == nil)
+    }
+
+    @Test func survivesRebirthSavingAndV7Loads() throws {
+        var s = GameState(seed: 72)
+        s.depth = 600; s.maxDepth = 600
+        let e = GameEngine(state: s)
+        e.startShift(.long)
+        e.tick(60)
+        e.rebirth()
+        let st = try SaveCodec.decode(SaveCodec.encode(e.state)).get().state
+        #expect(st.shiftLength == 3000 && st.shiftRemaining == 2940 && st.shiftSerial == 1)
+
+        var old = GameState(seed: 73)
+        old.expeditionSerial = 3
+        let json = try #require(String(data: try SaveCodec.encode(old), encoding: .utf8))
+        #expect(!json.contains("\"shift"))
+        let v7 = json.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 7")
+        #expect(try SaveCodec.decode(Data(v7.utf8)).get().state.expeditionSerial == 3)
+    }
+
+    /// Eight long shifts every day must not turn into a second income: at most a little faster than without.
+    @Test func shiftPacing() {
+        func run(shifts: Bool) -> (reach: Double, finds: Int, shifts: Int) {
+            let e = GameEngine(state: GameState(seed: 11))
+            var t = 0.0
+            while t < 2 * 86400, e.state.maxDepth < Rebirth.minDepth {
+                e.tick(10); t += 10
+                e.spendBest()
+                if shifts, t < 8 * 3600, e.currentShift == nil { e.startShift(.long) }
+            }
+            return (t, e.state.gemFinds, e.state.shiftsDone)
+        }
+        let without = run(shifts: false), with = run(shifts: true)
+        print("SHIFTS 500 m after \(NumberFormat.duration(with.reach)) (without: \(NumberFormat.duration(without.reach))) · shifts \(with.shifts) · finds \(with.finds) vs \(without.finds)")
+        #expect(with.reach > without.reach * 0.85, "a treat, not a second income")
+    }
+}
+
 @Suite("Expeditions") @MainActor
 struct ExpeditionTests {
     func engine(deepest: Int = 600, scout: Bool = true) -> GameEngine {

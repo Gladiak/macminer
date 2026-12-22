@@ -36,7 +36,7 @@ public enum Expedition: Int, CaseIterable, Codable, Sendable, Identifiable {
     static let lootWeights: [GemType: Double] = [.sapphire: 50, .emerald: 30, .amethyst: 15, .diamond: 5]
 }
 
-/// What an expedition brought back.
+/// What an expedition brought back, or a work shift earned.
 public struct ExpeditionLoot: Sendable, Equatable {
     public let found: [GemType: Int]
     public let gems: Big
@@ -64,14 +64,18 @@ extension GameEngine {
 
     /// The pack of the expedition under way, decided by the seed and the expedition's number.
     public func expeditionLoot() -> ExpeditionLoot? {
-        guard let x = currentExpedition else { return nil }
+        currentExpedition.map { rareLoot(count: finds(of: $0), serial: state.expeditionSerial, salt: 55) }
+    }
+
+    /// `count` rare gems picked by the seed, valued at the deepest point ever reached.
+    func rareLoot(count: Int, serial: Int, salt: UInt64) -> ExpeditionLoot {
         let w = expeditionWeights()
         let total = w.reduce(0) { $0 + $1.1 }
         var found: [GemType: Int] = [:]
         var gems = Big.zero
         let depth = state.deepestEver
-        for i in 0..<x.finds {
-            var u = WorldHash.unit(state.expeditionSerial, i, 55, seed: state.seed) * total
+        for i in 0..<count {
+            var u = WorldHash.unit(serial, i, salt, seed: state.seed) * total
             var pick = GemType.sapphire
             for (g, wi) in w {
                 u -= wi

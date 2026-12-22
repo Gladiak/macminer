@@ -28,6 +28,11 @@ public enum GameEvent: Sendable {
     case expeditionStarted(Expedition)
     case expeditionReturned
     case expeditionClaimed(ExpeditionLoot)
+    case shiftStarted(WorkShift)
+    case shiftOver(WorkShift)
+    case shiftClaimed(ExpeditionLoot)
+    /// `relic` only the first time.
+    case guardianFelled(Guardian, depth: Int, relic: Relic?, loot: ExpeditionLoot)
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -86,7 +91,7 @@ public final class GameEngine {
             + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0) + forgeGemChance
     }
     /// Pixels a broken layer at `depth` gives.
-    func pixelsPerLayer(depth: Int) -> Big { Balance.hp(depth: depth) * pixelMultiplier }
+    func pixelsPerLayer(depth: Int) -> Big { layerHP(depth) * pixelMultiplier }
     /// Pixels per point of damage: Minecart, shards, Round of ale.
     var pixelMultiplier: Big { Effects.cartMultiplier(level(.cart)) * shardBonus * aleMultiplier }
 
@@ -113,7 +118,8 @@ public final class GameEngine {
 
     /// Expected gem finds per second.
     public var expectedFindsPerSecond: Double {
-        layersPerSecond * Double(Balance.blocksPerLayer) * gemChance
+        // At the pace of normal layers: a guardian is a pause, not a new speed.
+        (dps / Balance.hp(depth: state.depth)).doubleValue * Double(Balance.blocksPerLayer) * gemChance
     }
 
     /// Expected gems per second (stat).
@@ -125,7 +131,7 @@ public final class GameEngine {
         Big(GemType.averageValue(depth: depth, geologist: rarityLevel) * Balance.gemDepthFactor(depth)) * gemValueMultiplier
     }
 
-    public var currentHP: Big { Balance.hp(depth: state.depth) }
+    public var currentHP: Big { layerHP(state.depth) }
 
     public var layerProgress: Double {
         min(1, max(0, (state.layerDamage / currentHP).doubleValue))
@@ -171,13 +177,16 @@ public final class GameEngine {
                 // On average the explosion is worth (multiplier − 1) × base DPS over the whole interval.
                 let extra = Effects.dynamiteMultiplier(level(.dynamite)) - .one
                 emit(.explosion)
-                applyDamage(baseDPS * extra * Balance.dynamiteInterval)
+                if has(.fuse) { state.manualHits += 1 }
+                applyDamage(baseDPS * extra * Balance.dynamiteInterval, guardianFactor: has(.fang) ? Relic.fangFactor : 1)
+                checkContracts()
             }
         }
     }
 
     private func tickEvents(_ dt: Double) {
         advanceExpedition(by: dt)
+        advanceShift(by: dt)
         if state.aleCooldown > 0 { state.aleCooldown = max(0, state.aleCooldown - dt) }
         if state.aleRemaining > 0 {
             state.aleRemaining -= dt
@@ -195,23 +204,34 @@ public final class GameEngine {
         } else {
             state.nextVeinIn -= dt
             if state.nextVeinIn <= 0 {
-                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1)
+                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1) * (has(.echo) ? 2 : 1)
                 emit(.veinStarted)
             }
         }
     }
 
+    /// Damage of a click, before the bonus against guardians.
+    public var manualHitDamage: Big {
+        Big.max(damagePerSwing, dps * Balance.manualHitDPSFraction) * (has(.knuckle) ? 2 : 1)
+    }
+
     /// Manual hit (click on the scene).
     public func manualHit() {
         guard !isPaused else { return }
-        let damage = Big.max(damagePerSwing, dps * Balance.manualHitDPSFraction)
+        let damage = manualHitDamage
         state.manualHits += 1
         emit(.manualHit(damage: damage))
-        applyDamage(damage)
+        applyDamage(damage, guardianFactor: Guardian.clickFactor)
         checkContracts()
     }
 
-    func applyDamage(_ damage: Big) {
+    /// `guardianFactor` multiplies the damage only while a guardian stands: what is left over is normal damage.
+    func applyDamage(_ damage: Big, guardianFactor: Double = 1) {
+        var damage = damage
+        if guardianFactor > 1, guardian != nil {
+            let left = currentHP - state.layerDamage
+            damage = damage * guardianFactor <= left ? damage * guardianFactor : left + (damage - left / guardianFactor)
+        }
         state.layerDamage += damage
         var broken = 0
         while state.layerDamage >= currentHP {
@@ -242,18 +262,27 @@ public final class GameEngine {
         state.pixels += pixels
         state.totalPixels += pixels
         state.layersBroken += 1
+        let deepest = state.deepestEver
         advanceDepth(by: 1)
         checkContracts()
         emit(.layerBroken(depth: d, finds: finds, pixels: pixels))
+        fell(d, deepest: deepest)
+    }
+
+    /// The guardian at `depth`, if there was one, leaves its gems and maybe a relic. `deepest`: the record before it fell.
+    private func fell(_ depth: Int, deepest: Int) {
+        guard let g = Guardian.at(depth) else { return }
+        let loot = guardianLoot(depth)
+        collect(loot)
+        emit(.guardianFelled(g, depth: depth, relic: deepest <= depth ? Relic.at(depth) : nil, loot: loot))
     }
 
     /// Breaks in bulk the layers covered by `damage` (which includes the damage on the current layer).
     @discardableResult
     private func breakInBulk(damage: Big) -> (layers: Int, pixels: Big, gems: Big) {
         let d = state.depth
-        let n = Balance.layersBreakable(damage: damage, from: d)
+        let (n, hpSum, guardians) = breakable(damage)
         guard n > 0 else { return (0, .zero, .zero) }
-        let hpSum = Balance.hpSum(from: d, count: n)
         let pixels = hpSum * pixelMultiplier
         let finds = Double(n * Balance.blocksPerLayer) * baseGemChance
         let gems = (Big(finds) * averageGemValue(depth: d + n / 2)).ceiled
@@ -269,8 +298,10 @@ public final class GameEngine {
             state.gemsFound[g, default: 0] += Int((finds * w / total).rounded())
         }
         state.layersBroken += n
+        let deepest = state.deepestEver
         advanceDepth(by: n)
         checkContracts()
+        for g in guardians { fell(g, deepest: deepest) }
         return (n, pixels, gems)
     }
 
@@ -358,6 +389,7 @@ public final class GameEngine {
         state.aleRemaining = max(0, ale - elapsed)
         state.aleCooldown = max(0, state.aleCooldown - elapsed)
         advanceExpedition(by: elapsed)  // real time, no offline cap
+        advanceShift(by: elapsed)
         state.nextVeinIn = max(0, state.nextVeinIn - credited)
         return OfflineReport(elapsed: elapsed, credited: credited, capped: elapsed > cap,
                              pixels: state.totalPixels - pixelsBefore, gems: state.gems - gemsBefore, layers: r.layers)
@@ -460,12 +492,13 @@ public final class GameEngine {
         s.maxDepth = s.depth
         s.layerDamage = .zero
         s.pixels = .zero
-        s.gems = .zero
+        s.gems = has(.heart) ? (s.gems * 0.5).floored : .zero
         s.bestPickaxeLevel = max(s.bestPickaxeLevel, s.level(.pickaxe))
         let head = 5 * s.shardLevel(.headStart)
         s.levels = head > 0 ? [.pickaxe: head, .squad: head, .cart: head] : [:]
         s.contracts = []
-        s.dwarfLevels = [:]
+        s.dwarfLevels = has(.banner) ? s.dwarfLevels.mapValues { $0 / 2 }.filter { $0.value > 0 } : [:]
+        if has(.horn) { s.aleRemaining = Tavern.aleDuration }
         s.dynamiteTimer = 0
         s.veinRemaining = 0
         s.nextVeinIn = 600
@@ -500,19 +533,58 @@ public final class GameEngine {
     @discardableResult
     public func claimExpedition() -> ExpeditionLoot? {
         guard isExpeditionBack, let loot = expeditionLoot() else { return nil }
-        state.gems += loot.gems
-        state.totalGems += loot.gems
-        for (g, n) in loot.found { state.gemsFound[g, default: 0] += n }
+        collect(loot)
         state.expeditionLength = 0
         state.expeditionRemaining = 0
         emit(.expeditionClaimed(loot))
         return loot
     }
 
+    /// The gems join the purse and the collection.
+    private func collect(_ loot: ExpeditionLoot) {
+        state.gems += loot.gems
+        state.totalGems += loot.gems
+        for (g, n) in loot.found { state.gemsFound[g, default: 0] += n }
+    }
+
+    // MARK: Work shifts (lengths and pay in Shifts.swift)
+
+    private func advanceShift(by dt: Double) {
+        guard state.shiftRemaining > 0 else { return }
+        state.shiftRemaining = max(0, state.shiftRemaining - dt)
+        if state.shiftRemaining <= 0, let s = currentShift { emit(.shiftOver(s)) }
+    }
+
+    @discardableResult
+    public func startShift(_ s: WorkShift) -> Bool {
+        guard currentShift == nil else { return false }
+        state.shiftSerial += 1
+        state.shiftLength = s.length
+        state.shiftRemaining = s.length
+        emit(.shiftStarted(s))
+        return true
+    }
+
+    /// Ends the shift, over or not, and collects what it earned so far (nil: not even one gem yet).
+    @discardableResult
+    public func endShift() -> ExpeditionLoot? {
+        guard currentShift != nil else { return nil }
+        let loot = shiftLoot()
+        if isShiftOver { state.shiftsDone += 1 }
+        state.shiftSeconds += state.shiftLength - state.shiftRemaining
+        state.shiftLength = 0
+        state.shiftRemaining = 0
+        if let loot {
+            collect(loot)
+            emit(.shiftClaimed(loot))
+        }
+        return loot
+    }
+
     // MARK: Forge (bonuses and prices in Forge.swift)
 
     /// Inlays `gem` in `socket`: raises its grade if the socket already holds that gem, otherwise
-    /// empties the socket (half the gems back) and sets the gem at grade 1.
+    /// empties the socket (half the gems back, or all of them with the Ember Tongs) and sets the gem at grade 1.
     @discardableResult
     public func inlay(_ gem: GemType, socket: Int) -> Bool {
         guard canInlay(gem, socket: socket) else { return false }
@@ -525,11 +597,11 @@ public final class GameEngine {
         return true
     }
 
-    /// Takes the gem out of `socket`: half the gems spent on it come back.
+    /// Takes the gem out of `socket`: a share of the gems spent on it comes back.
     @discardableResult
     public func emptySocket(_ socket: Int) -> Bool {
         guard let old = inlay(at: socket) else { return false }
-        state.gems += (Forge.spent(old) * 0.5).floored
+        state.gems += (Forge.spent(old) * refundShare).floored
         state.sockets[socket] = nil
         return true
     }
