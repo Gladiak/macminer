@@ -80,7 +80,9 @@ public struct Big: Sendable, Hashable {
 
     public var ceiled: Big {
         guard !isZero, exponent < 15 else { return self }
-        return Big(Foundation.ceil(doubleValue))
+        // Tolleranza relativa: 3,0000000000004 (errore di calcolo) resta 3, non diventa 4.
+        let v = doubleValue
+        return Big(Foundation.ceil(v - v * 1e-12))
     }
 }
 

@@ -29,11 +29,12 @@ public struct UpgradeSpec: Sendable {
     }
 
     /// Costo del livello successivo, dati il livello attuale e gli acquisti totali fatti finora.
+    /// Sempre in gemme intere (arrotondato per eccesso): il prezzo mostrato è esattamente quello da pagare.
     public func cost(level: Int, purchases: Int) -> Big {
-        Big(baseCost)
+        (Big(baseCost)
             * Big.pow(Balance.costInflation, Double(purchases))
             * Big(pow(Double(1 + level), Balance.ownCostPower))
-            * Big.pow(extraGrowth, Double(level))
+            * Big.pow(extraGrowth, Double(level))).ceiled
     }
 
     /// Costo totale di `count` livelli comprati di fila (ogni acquisto fa salire l'inflazione).

@@ -17,7 +17,8 @@ enum DevSnapshot {
         state.levels[.squad] = intArg("--squad", 12)
         state.levels[.pickaxe] = intArg("--pickaxe", 24)
         state.levels[.lantern] = 4
-        state.gems = Big(1234)
+        state.gems = Big(args.firstIndex(of: "--gems").flatMap { Double(args[$0 + 1]) } ?? 1234)
+        state.purchases = intArg("--purchases", 0)
         state.totalPixels = Big(4_820_000)
         state.layerDamage = Balance.hp(depth: state.depth) * 0.8
         state.veinRemaining = 20

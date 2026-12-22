@@ -76,6 +76,24 @@ struct BalanceTests {
         #expect(pick.cost(level: 3, purchases: 0, count: 2) == pick.cost(level: 3, purchases: 0) + pick.cost(level: 4, purchases: 1))
     }
 
+    /// Bug segnalato: con 4,3 gemme il saldo mostrava "4" e il Piccone (4,68) mostrava "4", ma non si poteva comprare.
+    @Test func displayedPriceMatchesAffordability() {
+        for id in UpgradeID.allCases {
+            let spec = UpgradeSpec.spec(id)
+            for level in 0..<30 {
+                for purchases in [0, 1, 2, 7, 40, 200] {
+                    let c = spec.cost(level: level, purchases: purchases)
+                    #expect(abs(c.doubleValue - c.doubleValue.rounded()) <= c.doubleValue * 1e-12, "costo intero")
+                    // Saldo appena sotto il prezzo: a schermo deve risultare minore del prezzo.
+                    let almost = c - Big(0.3)
+                    #expect(NumberFormat.short(almost) != NumberFormat.short(c) || c.exponent >= 3)
+                }
+            }
+        }
+        #expect(UpgradeSpec.spec(.pickaxe).cost(level: 0, purchases: 0) == Big(3))
+        #expect(UpgradeSpec.spec(.pickaxe).cost(level: 1, purchases: 2) == Big(5))
+    }
+
     @Test func lanternChanceIsBounded() {
         #expect(Balance.gemChance(lanternLevel: 0) == 0.02)
         #expect(Balance.gemChance(lanternLevel: 10_000) <= 0.2 + 1e-9)

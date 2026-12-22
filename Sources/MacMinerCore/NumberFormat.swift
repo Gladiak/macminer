@@ -8,7 +8,9 @@ public enum NumberFormat {
     public static func short(_ x: Big) -> String {
         if x.isZero { return "0" }
         if x.exponent < 3 {
-            return String(Int(x.doubleValue.rounded(.down)))
+            // Tolleranza: 47 memorizzato come 46,9999999999 deve restare "47".
+            let v = x.doubleValue
+            return String(Int((v + v * 1e-12).rounded(.down)))
         }
         let tier = x.exponent / 3
         let scaled = x.mantissa * pow(10, Double(x.exponent % 3))
