@@ -469,6 +469,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Village spacing: the panel is 24 pt taller (300 → 324), pinned to the top, and the header has a fixed height, so the switcher no longer moves (the Tavern overflowed by some 16 pt and was centered, pushing it up). Tavern hires as three tiles, Core Shards in two columns, Forge rows with one short effect, Records and Guild Hall in groups that fill the panel, contracts that share the height (four fit). `PanelTests` checks that everything fits | ✅ user feedback ("cambia l'altezza del selettore aree villaggio", "compressa e ballerina"); layout by Claude |
 | 2026-12-22 | No borders that appear on hover, selection or focus, anywhere in the popover: the state shows with the fill, a chip, a dot or the text color | ✅ user request |
 | 2026-12-22 | "Auto Spend best" option in Settings (off by default): with the popover closed the game buys, trains, hires, inlays, claims, drinks and sends expeditions by itself (§5b). It reverses "the ale, the Elevator and new expeditions are left to the player" only when it is on; the Rebirth stays manual | ✅ user request; Rebirth manual confirmed by the user ("Resta manuale"); thresholds by Claude, from simulations |
+| 2026-12-22 | First public GitHub release is **1.0.0**, and the app reports the same version. The v1.1–v1.5 labels in this document are development milestones, all included in it | ✅ user request; app version aligned by Claude |
 
 ## 11. Notes
 

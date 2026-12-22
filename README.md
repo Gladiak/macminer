@@ -86,16 +86,18 @@ Each dwarf shifts their weight, swings and recovers at a different pace. Watch f
 
 ## Installation
 
-You need macOS 15 or later and Xcode 16 or later, for Swift 6.
+**Download** (Apple silicon, macOS 15 or later): get the zip from the [latest release](https://github.com/Gladiak/macminer/releases/latest), unzip it and move `MacMiner.app` to `/Applications`. The app is not notarized, so macOS blocks the first launch: open **System Settings › Privacy & Security** and choose **Open Anyway**.
+
+**Build it yourself:** you need macOS 15 or later and Xcode 16 or later, for Swift 6.
 
 ```bash
-git clone <repository-url> MacMiner
+git clone https://github.com/Gladiak/macminer.git MacMiner
 cd MacMiner
 scripts/build-app.sh
 open build/MacMiner.app
 ```
 
-To keep it, copy `build/MacMiner.app` to `/Applications`. The build is ad-hoc signed: if macOS blocks it on first launch, right-click the app and choose **Open**.
+To keep it, copy `build/MacMiner.app` to `/Applications`.
 
 The save file lives in `~/Library/Application Support/MacMiner/`.
 
