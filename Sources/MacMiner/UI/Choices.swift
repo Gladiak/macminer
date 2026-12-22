@@ -111,9 +111,9 @@ struct SceneCardView: View {
         let e = model.engine
         if let offer = e.giftOffer {
             header(e.giftsWaiting > 1 ? "Gifts of the guardians · \(e.giftsWaiting) to choose" : "The guardian left something", "Take one. It lasts until the next Rebirth.")
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 ForEach(offer) { g in
-                    Button { model.choose(g) } label: { giftRow(g) }.buttonStyle(PressStyle()).accessibilityLabel("\(g.name): \(g.effect)")
+                    Button { model.choose(g) } label: { giftRow(g, height: offer.count > 3 ? 33 : 42) }.buttonStyle(PressStyle()).accessibilityLabel("\(g.name): \(g.effect)")
                 }
             }
             if !e.state.gifts.isEmpty {
@@ -126,10 +126,10 @@ struct SceneCardView: View {
         }
     }
 
-    private func giftRow(_ g: Gift) -> some View {
+    private func giftRow(_ g: Gift, height: CGFloat) -> some View {
         HStack(spacing: 10) {
             PixelIcon(image: GiftArt.icons[g]!, scale: 2).frame(width: 30, height: 30)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: height > 40 ? 2 : 0) {
                 Text(g.name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
                 Text(g.effect).font(.system(size: 10.5, weight: .medium))
             }
@@ -137,7 +137,7 @@ struct SceneCardView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
-        .frame(height: 42)
+        .frame(height: height)
         .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 7))
         .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
         .contentShape(Rectangle())

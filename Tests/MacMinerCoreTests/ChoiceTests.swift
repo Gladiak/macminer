@@ -227,39 +227,70 @@ struct ChoiceTests {
 
     /// The companion player of two weeks: opens every 2 hours for 16 hours a day, presses Spend best and makes the
     /// choices. Counts what each opening finds. The Rebirth comes when openings go quiet or the shards double.
-    @Test func twoWeeks() {
+    /// A player who opens the mine every two hours and sleeps eight, for a month: always something to do, always
+    /// deeper than before, always something new ahead.
+    @Test func aMonth() {
         let e = GameEngine(state: GameState(seed: 11))
-        var t = 0.0, quiet = 0, runStart = 0.0
-        var openings: [(day: Int, purchases: Int, things: Int)] = [], births: [String] = [], choices = 0
-        while t < 14 * 86400 {
-            let night = openings.count % 9 == 8
-            let gap: Double = night ? 28800 : 7200
+        var t = 0.0, quiet = 0, runStart = 0.0, choices = 0
+        var openings: [(day: Double, purchases: Int, things: Int)] = [], births: [String] = [], best: [Int] = []
+        var news: [(day: Double, what: String)] = [], failed: [Oath: (seals: Int, deepest: Int)] = [:]
+        e.addListener { event in
+            switch event {
+            case let .guardianFelled(_, _, relic?, _): news.append((t / 86400, relic.name))
+            case let .unlocked(id): news.append((t / 86400, "\(id)"))
+            case let .hired(h): news.append((t / 86400, "\(h)"))
+            case let .socketOpened(n): news.append((t / 86400, "socket \(n)"))
+            case let .oathKept(o, n, _): news.append((t / 86400, "\(o.name) \(n)"))
+            case let .pageFound(p): news.append((t / 86400, "page \(p.number)"))
+            default: break
+            }
+        }
+        while t < 30 * 86400 {
+            let gap: Double = openings.count % 9 == 8 ? 28800 : 7200
             var w = 0.0
-            while w < gap { let dt = t + w - runStart < 1800 ? 1.0 : 10; e.tick(dt); w += dt }
-            t += gap
+            while w < gap { let dt = t - runStart < 1800 ? 2.0 : 20; e.tick(dt); w += dt; t += dt }
             var things = e.contractsReady + (e.isExpeditionBack ? 1 : 0) + (e.canDrinkAle ? 1 : 0)
             while let f = e.forkOffer { e.choose(f[choices % 2]); choices += 1; things += 1 }
             while let g = e.giftOffer { e.choose(g[choices % g.count]); choices += 1; things += 1 }
             while let u = e.pathToChoose { e.choose(ToolPath.roads(of: u)[choices % 2]); choices += 1; things += 1 }
             let r = e.autoSpend(byHand: true)
-            openings.append((Int((t - 1) / 86400), r.purchases, things + r.purchases))
+            openings.append((t / 86400, r.purchases, things + r.purchases))
             quiet = r.purchases < 4 ? quiet + 1 : 0
             if e.canRebirth, e.shardsOnOffer >= max(1, 2 * e.state.lifetimeShards) || (quiet >= 2 && e.shardsOnOffer >= 12) {
-                let oath = e.areOathsOpen ? e.openOaths.min { e.seals($0) < e.seals($1) } : nil
-                births.append("d\(Int(t / 86400) + 1) \(e.state.maxDepth) m +\(e.shardsOnOffer)")
-                e.rebirth(oath: oath); e.autoSpend(byHand: true)
+                // The oath with the fewest seals, unless it was too much and the crew is no stronger yet.
+                if let o = e.state.oath { failed[o] = (e.seals(o), e.state.deepestEver) }
+                let open = e.openOaths.filter { o in failed[o].map { e.seals(o) > $0.seals || e.state.deepestEver > $0.deepest + 100 } ?? true }
+                births.append("d\(Int(t / 86400) + 1) \(e.state.maxDepth) m")
+                e.rebirth(oath: e.areOathsOpen ? open.min { e.seals($0) < e.seals($1) } : nil)
+                e.autoSpend(byHand: true)
                 quiet = 0; runStart = t
             }
+            if openings.count % 90 == 0 { best.append(e.state.deepestEver) }
         }
-        var bad = 0
-        for d in 0..<14 {
-            let o = openings.filter { $0.day == d }.map(\.purchases)
-            bad += o.filter { $0 < 3 }.count
-            print("WEEKS day \(d + 1): purchases \(o) things \(openings.filter { $0.day == d }.map(\.things))")
-        }
-        print("WEEKS rebirths \(births.joined(separator: " · ")) · choices \(choices) · seals \(e.sealsEarned) · shards \(e.state.lifetimeShards) · best \(e.state.deepestEver) m · under 3 purchases: \(bad) of \(openings.count)")
+        let bad = openings.filter { $0.purchases < 3 }.count
+        let days = [0] + news.map(\.day) + [30.0], drought = zip(days, days.dropFirst()).map { $1 - $0 }.max()!
+        print("MONTH rebirths \(births.joined(separator: " · ")) · choices \(choices) · seals \(e.sealsEarned) · relics \(e.relicsFound) · shards \(e.state.lifetimeShards)")
+        print("MONTH best at 10, 20, 30 days \(best) · under 3 purchases \(bad) of \(openings.count) · longest wait for something new \(drought) days")
         #expect(openings.allSatisfy { $0.things >= 3 }, "always at least three things to do")
-        #expect(Double(bad) < 0.1 * Double(openings.count), "quiet openings are rare for two weeks")
+        #expect(Double(bad) < 0.1 * Double(openings.count), "quiet openings are rare for a month")
+        #expect(best.count == 3 && best[0] >= 800 && best[1] >= best[0] + 100 && best[2] >= best[1] + 100, "every ten days take the crew deeper")
+        #expect(drought < 4, "something new within four days, for a month")
+    }
+
+    @Test func deepRelicsChangeARule() {
+        #expect(Relic.allCases.map(\.depth) == Array(stride(from: 100, through: 1000, by: 100)) + Array(stride(from: 1200, through: 2000, by: 200)))
+        #expect(Relic.at(1100) == nil && Relic.at(1200) == .tankard && Relic.at(2000) == .crown)
+        func with(_ best: Int) -> GameEngine { engine(depth: 650) { $0.bestDepth = best; $0.pixels = Big(1e30); $0.gifts = [.snowball, .haggler] } }
+        let none = with(1100), all = with(2001)
+        none.drinkAle(); all.drinkAle()
+        #expect(all.state.aleCooldown == none.state.aleCooldown / 2)
+        #expect(none.giftOffer?.count == 3 && all.giftOffer?.count == 4)
+        none.rebirth(); all.rebirth()
+        #expect(none.state.gifts.isEmpty && none.state.depth == 0)
+        #expect(all.state.gifts == [.haggler] && all.state.depth == 200, "the latest gift and 200 m")
+        #expect(all.giftsWaiting == 1, "the one of the guardian at 100 m: the gift carried over doesn't use it up")
+        let saved = try? SaveCodec.decode(SaveCodec.encode(all.state)).get().state
+        #expect(saved?.keptGift == true)
     }
 }
 

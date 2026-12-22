@@ -31,7 +31,8 @@ public enum Oath: String, CaseIterable, Codable, Sendable, Identifiable {
     static let smallCrewLevel = 25
 
     /// Depth to reach with `seals` already earned.
-    public func goal(seals: Int) -> Int { Rebirth.minDepth + 250 * seals }
+    /// Without the Core Shards every shaft is like the first one: The Old Way asks for a little more each time.
+    public func goal(seals: Int) -> Int { Rebirth.minDepth + (self == .oldWay ? 50 : 250) * seals }
 
     /// Core Shards for the next seal.
     public func prize(seals: Int) -> Int {

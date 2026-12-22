@@ -59,17 +59,17 @@ public enum Gift: String, CaseIterable, Codable, Sendable, Identifiable {
 extension GameEngine {
     public func has(_ g: Gift) -> Bool { state.gifts.contains(g) }
 
-    /// Guardians behind the crew in this run. A shaft that starts deep finds their gifts at the entrance.
-    var giftsEarned: Int { min(Gift.allCases.count, max(0, (state.depth - 1) / Guardian.spacing)) }
+    /// Guardians behind the crew in this run, plus the gift the Strongbox carried over. A shaft that starts deep finds their gifts at the entrance.
+    var giftsEarned: Int { min(Gift.allCases.count, max(0, (state.depth - 1) / Guardian.spacing) + (state.keptGift ? 1 : 0)) }
     /// Gifts not chosen yet.
     public var giftsWaiting: Int { max(0, giftsEarned - state.gifts.count) }
 
-    /// The three on offer (fewer when hardly any is left; nil: nothing to choose).
+    /// The three on offer, four with the Fourfold Key (fewer when hardly any is left; nil: nothing to choose).
     public var giftOffer: [Gift]? {
         guard giftsWaiting > 0 else { return nil }
         var pool = Gift.allCases.filter { !has($0) && isUseful($0) }
         guard !pool.isEmpty else { return nil }
-        return (0..<min(Gift.offered, pool.count)).map { i in
+        return (0..<min(has(.key) ? Gift.offered + 1 : Gift.offered, pool.count)).map { i in
             let u = WorldHash.unit(state.gifts.count * 8 + i, state.rebirths, 65, seed: state.seed)
             return pool.remove(at: min(pool.count - 1, Int(u * Double(pool.count))))
         }

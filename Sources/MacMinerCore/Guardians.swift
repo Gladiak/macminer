@@ -41,21 +41,24 @@ public enum Guardian: Int, CaseIterable, Sendable {
     }
 }
 
-/// What the first ten guardians leave the first time they fall. Relics change a rule instead of multiplying the
+/// What some guardians leave the first time they fall: the first ten, then one every 200 m down to 2,000 m. Relics change a rule instead of multiplying the
 /// income (which would compound) and stay through the Rebirth.
 /// There is nothing to save: a relic is owned when the deepest point ever reached is past its guardian.
 public enum Relic: Int, CaseIterable, Sendable, Identifiable {
     case knuckle, echo, horn, fuse, fang, compass, hourglass, tongs, banner, heart
+    case tankard, lens, key, strongbox, crown
 
     /// Explosions against guardians with the Wyrm's Fang.
     static let fangFactor = 3.0
+    /// Meters the Crown Below adds to the start of a shaft.
+    static let crownDepth = 200
 
     public var id: Int { rawValue }
     /// The guardian that holds it.
-    public var depth: Int { (rawValue + 1) * Guardian.spacing }
+    public var depth: Int { (rawValue < 10 ? rawValue + 1 : 2 * rawValue - 8) * Guardian.spacing }
 
     public static func at(_ depth: Int) -> Relic? {
-        Guardian.isAt(depth) ? Relic(rawValue: depth / Guardian.spacing - 1) : nil
+        allCases.first { $0.depth == depth }
     }
 
     public var name: String {
@@ -70,6 +73,11 @@ public enum Relic: Int, CaseIterable, Sendable, Identifiable {
         case .tongs: "Ember Tongs"
         case .banner: "Crew Banner"
         case .heart: "Heart of the Core"
+        case .tankard: "Endless Tankard"
+        case .lens: "Jeweler's Lens"
+        case .key: "Fourfold Key"
+        case .strongbox: "Strongbox"
+        case .crown: "Crown Below"
         }
     }
 
@@ -85,6 +93,11 @@ public enum Relic: Int, CaseIterable, Sendable, Identifiable {
         case .tongs: "Emptying a socket gives all its gems back"
         case .banner: "The dwarves keep half their training in a Rebirth"
         case .heart: "Half of your gems survive a Rebirth"
+        case .tankard: "The ale is ready again in half the time"
+        case .lens: "Every third weak spot in a row frees a gem"
+        case .key: "Guardians offer four gifts, not three"
+        case .strongbox: "Your latest gift survives a Rebirth"
+        case .crown: "New shafts start 200 m deeper"
         }
     }
 }

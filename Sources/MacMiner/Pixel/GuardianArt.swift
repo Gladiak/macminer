@@ -275,6 +275,16 @@ enum GuardianArt {
                   ".kHkRRYYRk..", ".kHkRYRRYRk.", ".kHkRRRRRRk.", ".kHkkkkkkkk.", ".kHk........", ".kkk........"],
         .heart: ["............", "..kkk..kkk..", ".kTOOkkOOtk.", "kTwOOOOOOttk", "kTOOOLLOOttk", "kOOOLwwLOttk",
                  ".kOOOLLOttk.", "..kOOOOttk..", "...kOOttk...", "....kOtk....", ".....kk.....", "............"],
+        .tankard: ["..w.ww......", ".kwwwwwkk...", "kwwNwwNwwk..", "kkwkwwkkkkkk", "kGPkkPPPpk.k", "kYYYYYYYyk.k",
+                   "kGPPPPPPpk.k", "kGPPPPPPpk.k", "kYYYYYYYykkk", "kGPPPPPPpk..", "kPpppppppk..", ".kkkkkkkk..."],
+        .lens: ["..kkkkk.....", ".kYYYYYk....", "kYCwCCCYk...", "kYwCCCcYk...", "kYCCCCcYk...", "kYCCCccYk...",
+                "kYCccccYk...", ".kYYYYYkk...", "..kkkkkHhk..", ".......kHhk.", "........kHhk", ".........kk."],
+        .key: ["..kkkk......", ".kYYYYk.....", "kYLkkYYk....", "kYk..kYk....", "kYk..kYk....", "kYYkkYYk....",
+               ".kYYYYYYk...", "..kkkkYYYk..", ".....kkYYYk.", "....kYkkYYYk", ".....k.kYkYk", "........k.k."],
+        .strongbox: ["............", "..kkkkkkkk..", ".kGPPPPPPpk.", "kGPPPPPPPPpk", "kYYYYYYYYYyk", "kGPPkYYkPPpk",
+                     "kGPPkYkkPPpk", "kGPPkYYkPPpk", "kGPPPkkPPPpk", "kYYYYYYYYYyk", "kpppppppppPk", ".kkkkkkkkkk."],
+        .crown: ["............", "k....kk....k", "Yk..kCCk..kY", "kYk.kCck.kYk", "kYYkkYYkkYYk", "kLYYYYYYYYyk",
+                 "kLYYYYYYYYyk", "kYYrYYCYYryk", "kYYYYYYYYYyk", "kyyyyyyyyyyk", ".kkkkkkkkkk.", "............"],
     ]
 
     static let relics: [Relic: PixelImage] = relicRows.mapValues { PixelImage(rows: $0, palette: Pal.base) }

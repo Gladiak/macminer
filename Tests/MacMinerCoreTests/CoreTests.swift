@@ -960,7 +960,7 @@ struct GuardianTests {
 
     @Test func relicsChangeTheirRule() {
         let none = engine(depth: 10), all = engine(depth: 10, best: 1001)
-        #expect(none.relicsFound == 0 && all.relicsFound == Relic.allCases.count)
+        #expect(none.relicsFound == 0 && all.relicsFound == 10)
         #expect((all.manualHitDamage / none.manualHitDamage).doubleValue == 2)
         #expect(all.finds(of: Expedition.short) == 4 && none.finds(of: Expedition.short) == 3)
         #expect(all.finds(of: WorkShift.short) == 3 && none.finds(of: WorkShift.short) == 2)

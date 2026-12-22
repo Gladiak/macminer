@@ -107,8 +107,8 @@ public final class GameEngine {
 
     /// Rebirth passive bonus to pixels and gems: +5% per shard ever earned.
     public var shardBonus: Big { shardsWork ? Big(1 + Rebirth.passivePerShard * Double(state.lifetimeShards)) : .one }
-    /// Ancestral Pick: +25% damage per level.
-    public var shardDamageMultiplier: Big { Big(1 + 0.25 * Double(shardEffect(.ancestralPick))) }
+    /// Ancestral Pick: ×1.25 damage per level, compounding: it keeps the shafts getting deeper (workbook §5d).
+    public var shardDamageMultiplier: Big { Rebirth.pickMultiplier(level: shardEffect(.ancestralPick)) }
     /// Guild Discount: −5% upgrade costs per level.
     public var costFactor: Double { (1 - 0.05 * Double(shardEffect(.guildDiscount))) * (has(.haggler) ? 0.9 : 1) }
     /// Lantern chance plus Lucky Lamps, before the gem vein.
@@ -265,7 +265,7 @@ public final class GameEngine {
         streak += 1
         state.manualHits += 1
         var find: GemFind?
-        if streak % WeakSpot.gemEvery == 0 {
+        if streak % (has(.lens) ? 3 : WeakSpot.gemEvery) == 0 {
             let type = GemType.pick(WorldHash.unit(spotSerial, 2, 66, seed: state.seed), depth: state.depth, geologist: rarityLevel)
             let value = gemValue(type, depth: state.depth)
             collect(ExpeditionLoot(found: [type: 1], gems: value))
@@ -551,7 +551,7 @@ public final class GameEngine {
     }
 
     private func startDepth(for oath: Oath?) -> Int {
-        oath == .oldWay ? 0 : min(25 * state.shardLevel(.deepLift), state.deepestEver / 2)
+        oath == .oldWay ? 0 : min(25 * state.shardLevel(.deepLift) + (has(.crown) ? Relic.crownDepth : 0), state.deepestEver / 2)
     }
 
     /// Ends the run: shards are credited, the run resets, permanent progress stays. Returns the shards earned.
@@ -568,7 +568,8 @@ public final class GameEngine {
         s.tunnel = nil
         s.tunnelDepth = 0
         s.paths = [:]
-        s.gifts = []
+        s.gifts = has(.strongbox) ? s.gifts.suffix(1) : []
+        s.keptGift = !s.gifts.isEmpty
         s.depth = startDepth(for: s.oath)
         s.maxDepth = s.depth
         s.layerDamage = .zero
@@ -886,7 +887,7 @@ public final class GameEngine {
         guard canDrinkAle else { return false }
         state.pixels -= aleCost
         state.aleRemaining = Tavern.aleDuration
-        state.aleCooldown = Tavern.aleCooldown * tunnel.aleCooldown
+        state.aleCooldown = Tavern.aleCooldown * tunnel.aleCooldown * (has(.tankard) ? 0.5 : 1)
         emit(.aleStarted)
         return true
     }

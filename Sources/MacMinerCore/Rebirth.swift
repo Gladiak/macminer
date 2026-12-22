@@ -7,6 +7,8 @@ public enum Rebirth {
     public static let minDepth = 500
     /// Passive bonus to pixels and gems for every shard ever earned.
     public static let passivePerShard = 0.05
+    /// Damage of the Ancestral Pick.
+    static func pickMultiplier(level: Int) -> Big { Big.pow(1.25, Double(level)) }
 
     /// Core Shards a run reaching `depth` gives: floor(((depth − 150) / 50)^1.6), none below `minDepth`.
     public static func shards(forDepth depth: Int) -> Int {
@@ -72,7 +74,7 @@ public enum ShardNode: String, CaseIterable, Codable, Sendable, Identifiable {
     /// What the node gives at `level`, in a few words.
     public func effect(level: Int) -> String {
         switch self {
-        case .ancestralPick: "+\(25 * level)% damage"
+        case .ancestralPick: "\(NumberFormat.multiplier(Rebirth.pickMultiplier(level: level))) damage"
         case .guildDiscount: "−\(5 * level)% upgrade costs"
         case .headStart: level == 0 ? "start from level 0" : "start with Pickaxe, Crew, Minecart at Lv \(5 * level)"
         case .deepLift: level == 0 ? "start at 0 m" : "start at \(25 * level) m"
@@ -87,7 +89,7 @@ public enum ShardNode: String, CaseIterable, Codable, Sendable, Identifiable {
     public func change(from level: Int) -> String {
         let next = level + 1
         return switch self {
-        case .ancestralPick: "+\(25 * level)% → +\(25 * next)% damage"
+        case .ancestralPick: "\(NumberFormat.multiplier(Rebirth.pickMultiplier(level: level))) → \(NumberFormat.multiplier(Rebirth.pickMultiplier(level: next))) damage"
         case .guildDiscount: "−\(5 * level)% → −\(5 * next)% upgrade costs"
         case .headStart: "Pickaxe, Crew, Minecart start at Lv \(5 * level) → \(5 * next)"
         case .deepLift: "start at \(25 * level) m → \(25 * next) m"

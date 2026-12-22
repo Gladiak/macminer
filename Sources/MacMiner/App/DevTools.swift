@@ -168,7 +168,7 @@ enum DevSnapshot {
     /// Sheet of the guardians (eyes open, shut, angry) and of the relics.
     private static func guardians(output: URL) {
         let side = GuardianArt.size + 8
-        var c = PixelCanvas(width: side * 4, height: side * 3 + 20)
+        var c = PixelCanvas(width: side * 4, height: side * 3 + 36)
         c.clear(RGBA(0x2A2D3A))
         for (i, g) in Guardian.allCases.enumerated() {
             for (j, e) in [GuardianArt.Eyes.open, .shut, .angry].enumerated() {
@@ -176,8 +176,8 @@ enum DevSnapshot {
             }
         }
         for r in Relic.allCases {
-            c.blit(GuardianArt.relics[r]!, r.rawValue * 28 + 4, side * 3 + 4)
-            c.blit(GuardianArt.shadows[r]!, r.rawValue * 28 + 17, side * 3 + 4)
+            c.blit(GuardianArt.relics[r]!, r.rawValue % 10 * 28 + 4, side * 3 + 4 + r.rawValue / 10 * 16)
+            c.blit(GuardianArt.shadows[r]!, r.rawValue % 10 * 28 + 17, side * 3 + 4 + r.rawValue / 10 * 16)
         }
         let rep = NSBitmapImageRep(cgImage: c.image.cgImage(scale: 4))
         try? rep.representation(using: .png, properties: [:])?.write(to: output)

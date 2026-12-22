@@ -930,7 +930,7 @@ private struct RelicShelf: View {
             HStack(spacing: 0) {
                 ForEach(Relic.allCases) { r in
                     Button { chosen = r } label: {
-                        PixelIcon(image: e.has(r) ? GuardianArt.relics[r]! : GuardianArt.shadows[r]!, scale: 1.75)
+                        PixelIcon(image: e.has(r) ? GuardianArt.relics[r]! : GuardianArt.shadows[r]!, scale: 1.5)
                             .frame(maxWidth: .infinity).frame(height: 28)
                             .background(Theme.line.opacity(r == shown ? 0.55 : 0), in: RoundedRectangle(cornerRadius: 5))
                             .contentShape(Rectangle())
