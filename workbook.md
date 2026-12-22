@@ -132,13 +132,37 @@ Model reworked on 2026-12-22 because the game was painfully slow: the simulation
 | Time   | Depth      | Purchases | Wait between purchases |
 | ------ | ---------- | --------- | ---------------------- |
 | 11 s   | —          | first     | —                      |
-| 5 min  | 120 m      | 43        | ~16 s                  |
-| 1 h    | 229 m      | 89        | ~2.5 min               |
-| 4 h    | 335 m      | 165       | ~6.5 min               |
-| 1 d    | 474 m      | 294       | ~30 min                |
-| 7 d    | 615 m      | 422       | ~2 h                   |
+| 5 min  | 113 m      | 40        | ~15 s                  |
+| 1 h    | 216 m      | 86        | ~1 min                 |
+| 4 h    | 328 m      | 162       | ~5 min                 |
+| 1 d    | 474 m      | 297       | ~24 min                |
+| 7 d    | 615 m      | 429       | ~2.5 h                 |
 
 Before the rework, after 1 h you were at 87 m with 3 purchases. In the long run the pacing slows down a lot: prestige (phase 2) will be the way to start over.
+
+**A month and a half (review of 2026-12-23).** Four players simulated for 45 days: *companion* (looks every two hours, sleeps eight), *worker* (four looks a day, weekdays only, Mac asleep at night), *auto* (Auto Spend best), *keen* (every hour, ninety seconds on the weak spots). All of them choose gifts, tunnels, roads and oaths without a plan and do a Rebirth when the shards double theirs or purchases dry up.
+
+What was wrong:
+
+1. **The mine closed down after two weeks.** The Ancestral Pick added +25% of the first shaft's damage per level, so each level was worth less than the one before, while the rock grows by 4.5% per meter. Shafts ended between 700 and 950 m for a month. The companion saw 1,000 m on day 38, and never the five pages below.
+2. **The Old Way became impossible.** Without shards every shaft is the first one, and the second goal was 750 m. A player stuck on it lost days.
+3. **Nothing new to find below 1,000 m**, except pages.
+
+What changed: the Ancestral Pick compounds (×1.25 per level); The Old Way asks 50 m more per seal instead of 250; five relics at 1,200, 1,400, 1,600, 1,800 and 2,000 m, which change a rule like the others.
+
+| Landmark | Companion, before | Companion | Worker | Auto | Keen |
+| --- | --- | --- | --- | --- | --- |
+| First Rebirth | day 2 | day 2 | day 2 | 8 h | 14 h |
+| 800 m | day 8 | day 6 | day 10 | day 3 | day 5 |
+| 1,000 m | day 38 | day 16 | day 39 | day 8 | day 12 |
+| 1,400 m | never | day 37 | never | day 16 | day 24 |
+| 2,000 m | never | never | never | day 34 | never |
+| Deepest in 45 days | 1,011 m | 1,588 m | 1,072 m | 2,397 m | 1,899 m |
+| Seals (of 25) | 9 | 18 | 7 | 25 | 23 |
+
+The first two days are the same as before. The median opening finds 14 to 34 purchases for the companion, and fewer than three about one time in eighteen. A shaft lasts two to three days, about one for the keen player. The test `aMonth` keeps this from going back.
+
+**What is still weak:** the shard tree is full after three weeks except for the Ancestral Pick; most novelties come in the first two days (some thirty of them), then one every day or two; a shaft's last hours have few purchases, which is the signal for a Rebirth but can feel slow; the worker needs almost six weeks for 1,000 m.
 
 **v3** saves: levels, gems and records are kept. Spendable pixels start from zero. If with the new HP the current layer would be too hard, the game climbs back up to a layer that breaks in ~10 s. New fields are only written if they differ from their initial value, so the checksum of v1/v2 files stays valid.
 
@@ -178,7 +202,7 @@ The run ends by choice: the Guild opens a new shaft, and the crew starts again f
 
   | Node            | Effect per level                                  | Cost (shards) | Max |
   | --------------- | ------------------------------------------------- | ------------- | --- |
-  | Ancestral Pick  | +25% damage                                       | 1, 2, 3…      | —   |
+  | Ancestral Pick  | damage ×1.25, compounding (was +25%, see "A month and a half" in §5) | 1, 2, 3…      | —   |
   | Guild Discount  | upgrade costs −5%                                 | 2, 4, 6…      | 10  |
   | Head Start      | start each run with Pickaxe, Crew, Minecart at Lv 5 × level | 3, 6, 9… | 5 |
   | Deep Lift       | start each run at 25 m × level (at most half the best depth) | 4, 8, 12… | 8 |
@@ -322,7 +346,7 @@ The companion loop in its purest form: send someone away, come back later for th
 
 ## 5c. Where the game can grow (proposals)
 
-**Status: proposals of 2026-12-22. A and B are done, the others are not decided.** Numbers are first guesses to be simulated. The choice is question 17 in §9.
+**Status: proposals of 2026-12-22. A, B and C are done, and part of F (oaths, merchant, plumages); D and E are not decided.** Numbers are first guesses to be simulated. The choice is question 17 in §9.
 
 **What is missing today**
 
@@ -360,7 +384,7 @@ Built on 2026-12-22 (`Guardians.swift`, `GuardianArt.swift`).
 - **Simulated (test `guardianPacing`, idle player):** 50 s at 100 m, 5 min at 200, 12 min at 300, 27 min at 400, 1 h 27 min at 500. The test asks for less than 2 h each.
 - **Effect on the pacing:** 500 m after 11 h 03 min instead of 11 h 33 min with Tavern and Forge, because the rare gems and relics outweigh the stops. Spend best all the time 10 h 48 min, Auto Spend best 8 h 42 min, back-to-back shifts 9 h 42 min. The second run takes 50 min. These replace the figures given in §5b and in A above.
 
-### C. Forks in the shaft (medium)
+### C. Forks in the shaft (medium): done, see §5d
 
 At each biome border the crew finds two tunnels and you choose one until the next border: "Gem gallery: more gems, fewer pixels", "Soft rock: thinner layers, no veins", "Old ruins: a second guardian, a better relic". If you don't choose, the crew takes the main shaft with no bonus and no penalty. Runs become different, and the choice depends on what you need: gems for the Forge or depth for shards.
 
@@ -374,13 +398,37 @@ After the first descent to 1,000 m the Guild Hall offers other mountains for a R
 
 ### F. Smaller additions
 
-- **Rebirth challenges:** a run with a rule ("no Dynamite", "only Quartz") for a one-time shard prize.
+- **Rebirth challenges** (done: the oaths, §5d): a run with a rule ("no Dynamite", "only Quartz") for a one-time shard prize.
 - **The surface camp:** the buildings you own appear on the meadow and grow, visible at the start of each run.
-- **Merchant:** now and then an offer to trade one gem type of the collection for another.
+- **Merchant** (done: the mole, §5d): now and then an offer to trade one gem type of the collection for another.
 - **Skins** for pickaxes and dwarves, earned with records.
 - **Shortcuts actions and a widget:** pour the ale or read the depth from macOS.
 
 **Suggested order:** A, then B, then C. A is small and unique to this game. B gives depth its landmarks and C needs them. D and E come once these have shown what players enjoy.
+
+## 5d. Choices and company (built in the night of 2026-12-22)
+
+Two aims: decisions "Spend best" can't take, and a mine with some character. Save v9. Rule for all of it: nothing asks for attention, nothing is lost by staying away, no streaks and no daily rewards.
+
+- **Tunnels** (`Tunnels.swift`): at each biome border two tunnels out of six, picked by the seed, until the next border. Each has a gain and a price. No choice means the Main Shaft.
+- **Tool roads:** at level 50 the four digging tools take one of two roads until the Rebirth, a steady +10–12% or something special.
+- **Oaths** (`Oaths.swift`): five rules for a run, each kept up to five times, for Core Shards and a seal. Goals start at 500 m and go 250 m deeper with each seal (50 for The Old Way). Reaching the goal lifts the rule; breaking an oath only loses the prize.
+- **Pip** (`Pip.swift`, `PipActor`, `PipArt`): a canary on a swing. The friendship only goes up (first look of the day 2 points, three caresses 1 each, a full shift 2; 125 for the last level, about a month). Nine plumages, from the user's sheet of birds. It gives no income, on purpose: a bird with a bonus would be an upgrade.
+- **Journal** (`Journal.swift`): the save keeps only the facts (kind, depth, what, how many); the words are found when it is read. The dwarves write in turns, each in character. A day keeps its weightiest entries.
+- **Visits** (`Visits.swift`): every 3 to 5 hours a mole selling collection gems, a grotto with two rare gems, or a light far away. They don't light the lamp.
+- **The mine breathes** (`Ambience.swift`): dust, drips, spores and embers by biome and tunnel; light that follows the clock.
+- **Dynamite** explodes in pixel-art smoke, rubble and sparks, like a guardian's fall, instead of the word BOOM.
+
+**The lost pages (spoilers).** 24 pages by the clerk of the Ninth Company, from 25 to 2,500 m. The bottom of the mine is the top of the next one. Whoever goes through forgets, and starts again as the next company: the same four dwarves, the same canary. The Core Shards are what the hands remember. That is what a Rebirth is, and the player is the Boss. The clerk stayed between two shafts to leave the pages, and is the light seen far off in the rock.
+
+## 5e. Gifts, orders and weak spots (built in the night of 2026-12-22)
+
+Asked for as "new features useful for the progression and interesting to play, not filler".
+
+- **Gifts** (`Gifts.swift`): every fallen guardian offers three of sixteen; one stays until the Rebirth. Many lean on something else (ale, tunnels, relics, other gifts), so the right one depends on the run. A shaft that starts deep finds the gifts of the guardians above it at the entrance.
+- **Orders:** Steady, Dig, Haul, Prospect, free to change at any time. Digging faster also raises pixels and gems, so Dig divides them by its own factor first.
+- **Weak spots:** only while the popover is open, one every 4–8 s, worth 3 s of digging and up to 7.2 s in a streak, a gem every fifth hit. A miss costs one step. An hour of hitting all of them is worth 400 m against 387: a pastime, not a duty.
+- **Every gift and order is measured** over a simulated day against a run without it. Golden Rubble, Loaded Dice, Deep Veins, Snowball and the Dig order were too weak and were raised. Overtime and Heavy Hands depend on the player.
 
 ## 6. Biomes
 
@@ -478,7 +526,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 14. **New dwarves:** Grenna Ashforge (Smith), Odo Lanternwick (Lamplighter), Maggra Deepdelve (Scout), as proposed.
 15. **Forge swap:** emptying a socket gives back half the gems.
 16. **Open (2026-12-22): pacing with all three features.** With Tavern and Forge the idle player reaches 500 m after ~11.5 h instead of the planned day, and at one day buys something only every ~25–30 min (target: under 10 min). Options: (a) keep it, a faster game; (b) raise the Rebirth threshold back toward a day (e.g. 550 m); (c) slow the base curve (HP growth). *Author's answer (2026-12-22):* (a), keep it faster. MacMiner is a companion game: it works while you work, you open it now and then, collect and close it. The first Rebirth inside the first workday is right. Pacing is measured per opening, not per minute: what waits when you come back after 1–3 h (test `companionPacing`), and the "one purchase every 10 min" target is dropped. Next: the companion pack (menu bar signal, summary on opening, Spend best, a longer Round of ale), then Expeditions.
-17. **Open (2026-12-22): what comes next.** Proposals in §5c: A work shifts, B guardians and relics, C forks in the shaft, D the Museum, E new mines, F smaller additions. Suggested order: A, B, C. *Author's answer:* A first, then B (both done). C to F still open.
+17. **Open (2026-12-22): what comes next.** Proposals in §5c: A work shifts, B guardians and relics, C forks in the shaft, D the Museum, E new mines, F smaller additions. Suggested order: A, B, C. *Author's answer:* A first, then B (both done). C and part of F done in the night of 2026-12-22, on a free hand from the author ("hai piena libertà"). D and E still open.
 
 ## 10. Decision log
 
@@ -543,6 +591,14 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Scene watchdog: after a long idle the scene sometimes stayed still while the game went on. Cause not reproduced (likely SpriteKit not resuming its display link); the app now restarts the view when the popover appears and whenever frames stop for 0.8 s | ✅ user report; fix by Claude |
 | 2026-12-22 | Release **1.1.0**, not 1.0.1: it adds features, and its saves (v8) do not open in 1.0.0 | ✅ user request |
 | 2026-12-22 | Development builds play their own game in `MacMiner Dev`, copied once from the real one: two instances were writing the same save | ✅ user request |
+| 2026-12-22 | A night of free work to make the game "epic, with character, a discreet daily companion": tunnels, tool roads, oaths, Pip, journal and lost pages, visitors, a mine that breathes (§5d); save v9. No sounds, no daily rewards, no streaks, Rebirth still manual | ✅ user request; plan approved ("Procedi"), details by Claude |
+| 2026-12-22 | Nine plumages for Pip after the user's sheet of birds | ✅ user request ("idee per pip") |
+| 2026-12-22 | Guardian gifts, crew orders and weak spots (§5e) | ✅ user request ("features useful for the progression, not filler"); design by Claude, numbers decided in simulation |
+| 2026-12-22 | Dynamite explodes in pixel-art particles like a fallen guardian, no more BOOM | ✅ user request |
+| 2026-12-22 | Scene 40% cheaper for the processor: baked blurs, cached tilt-shift mask, lights every other frame | ✅ user request ("optimize everything") |
+| 2026-12-22 | Buttons over the scene at the sides, and a test on the width of the Shop rows, which a chip too many could widen together with the popover | ✅ user request ("always check layout and alignment") |
+| 2026-12-22 | README with emoji and a jolly tone, manual with every addition | ✅ user request |
+| 2026-12-23 | Review of the progression over 45 days: Ancestral Pick compounds, The Old Way +50 m per seal, five relics from 1,200 to 2,000 m (§5) | ✅ user request; changes by Claude, from simulations |
 
 ## 11. Notes
 

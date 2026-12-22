@@ -14,12 +14,12 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 
 | Path                           | Contents                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`               |
+| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; company in `Pip`, `Visits`, `Journal`, `LostCompany` |
 | `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `AppModel`, icon, dev tools  |
-| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Theme`                     |
-| `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects                                            |
+| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `Choices` (cards over the scene), `JournalView`, `Theme` |
+| `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects; `PipActor` (the canary), `Ambience` (air of the biomes, hour of the day) |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font                                       |
-| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians) |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians, choices and company in `ChoiceTests`); art and layout tests in the app's own target |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
 | `MANUAL.md`                    | Player's manual: every feature, number and tip                               |
@@ -50,11 +50,20 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--popover`                            | …renders the whole popover instead                                       |
 | `--with-scene`                         | …with a real frame of the scene (without it, the background is neutral)  |
 | `--tab shop\|contracts\|stats\|options` | Popover tab to show (`stats` is the Village)                             |
-| `--village tavern\|forge\|expeditions\|guildHall\|shards\|records` | Village panel to open                         |
+| `--village tavern\|forge\|expeditions\|guildHall\|shards\|journal\|records` | Village panel to open                         |
 | `--expedition short\|deep\|night:SEC` | An expedition under way with SEC seconds left (0 = back)                  |
 | `--shift 25\|50:SEC`                    | A work shift under way with SEC seconds left (0 = over)                  |
-| `--guardians`                          | Sheet of the guardians and relics                                        |
-| `--relic N`                            | …with the "New relic" notice (1–10)                                      |
+| `--guardians`, `--pip-sheet`, `--gift-sheet` | Sheets of the guardians and relics, of the canary, of the gift icons |
+| `--relic N`                            | …with the "New relic" notice (1–15)                                      |
+| `--card gift\|gifts\|orders\|fork\|road\|visit\|shaft\|oath` | Card open over the scene                             |
+| `--gifts snowball,haggler --order dig --tunnel softRock` | Choices already made (raw values of the enums)         |
+| `--oath noPowder`, `--next-oath oldWay` | Oath under way, oath picked for the next shaft                          |
+| `--visit mole\|grotto\|stranger`       | A visitor in the shaft                                                  |
+| `--journal`                            | A journal with some days written                                         |
+| `--bond N --plumage robin --pip sing\|cheer\|trip\|pet` | Friendship, plumage and what the canary is doing       |
+| `--hour H`                             | Hour of the day for the light of the scene (12 by default)               |
+| `--weak-spot N`, `--blast`             | Weak spot with N hits in a row; an explosion within 1.4 s (use `--frames`) |
+| `--bench SEC`                          | Processor time of the scene, live (build it with `-c release`)           |
 | `--best N`                             | Deepest point of earlier runs (decides the relics owned)                 |
 | `--dwarves 6,4,2,0 --hired --ale SEC`  | Tavern state: training levels by dwarf, all hires, ale flowing           |
 | `--menu-bar`                           | Renders the menu bar item in every state, light and dark                 |
@@ -83,13 +92,16 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 - After a balance change run `swift test`. The `pacing` test simulates a player who never clicks and checks the pacing (first purchase, purchases at 5 min and 1 h, depth at 1 h, 1 day, 7 days).
   - If the test's bounds need to change, that is a design decision: update the pacing table in `workbook.md` §5 and record it in the §10 log.
 - Layers have two toughnesses: `Balance.hp(depth:)` is the plain one, `GameEngine.layerHP(_:)` includes the guardians (every 100 m, ×15). Anything that breaks layers uses the second.
-- "Spend best" and "Auto Spend best" are the same round, `autoSpend(byHand:)`. New things to buy or collect go there.
+- "Spend best" and "Auto Spend best" are the same round, `autoSpend(byHand:)`. New things to buy or collect go there. **Choices never do** (gifts, tunnels, roads, orders, oaths, visitors): a new choice joins `hasChoice`, which lights the lamp.
+- A new choice must be worth taking: measure one day of play with and without it. Give it a price or a match with something else, or everybody will take it every time.
+- `aMonth` plays thirty days and fails when an opening has nothing to do, when ten days bring no new depth, or when nothing new happens for four days.
+- No streaks across days, no daily rewards, nothing that expires with a loss.
 - Numbers that can grow without limit use `Big` (mantissa × 10^exponent), not `Double`. To display them use `NumberFormat` (`short`, `rate`, `multiplier`, `percent`, `duration`), which uses English formatting with a decimal point ("1.23K", "×1.50", "7.4%").
 - Randomness in the engine is deterministic: use `WorldHash` with the game's seed, not `random()`. Purely visual scene effects may be random.
 
 ## Saves
 
-They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
+The current version is 9. They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
 
 When you add a field to `GameState`:
 
@@ -106,15 +118,17 @@ When you add a field to `GameState`:
 
 - The popover has **fixed width and height** and **no tab scrolls**. If content doesn't fit, compact it or move it to another tab; don't add a `ScrollView`.
 - The panel under the scene is `PopoverView.panelHeight` tall, pinned to the top. Content that needs more is cut, and `PanelTests` fails: it measures every tab and building, early and late in the game. The Village header has one fixed height, so the switcher never moves. More than six two-line rows need another layout (tiles for the Tavern hires, two columns for the Core Shards).
-- Tabs: Shop, Contracts, Village, Settings. The Village shows one card per building (Tavern, Forge, Expeditions, Guild Hall, Core Shards, Records); a card opens its panel. The panel header has a "‹ Village" button (also ⌘[) and mini buildings that jump straight to another building; a second click on the Village tab goes back to the overview, and the open building is kept when switching tabs. Shop rows share the available height and always have two lines: name, level and next doubling on top; below, the gain in the unit the player cares about ("+36% pixels/s", "×3.20 pixels/s" from +100% up) and the concrete consequence. In ×10/MAX the extra levels go in the level chip ("Lv 18 +11"), not in the price.
+- Tabs: Shop, Contracts, Village, Settings. The Village shows one card per building (Tavern, Forge, Expeditions, Guild Hall, Core Shards, and Journal and Records side by side); a card opens its panel. The panel header has a "‹ Village" button (also ⌘[) and mini buildings that jump straight to another building; a second click on the Village tab goes back to the overview, and the open building is kept when switching tabs. Shop rows share the available height and always have two lines: name, level and next doubling on top; below, the gain in the unit the player cares about ("+36% pixels/s", "×3.20 pixels/s" from +100% up) and the concrete consequence. In ×10/MAX the extra levels go in the level chip ("Lv 18 +11"), not in the price.
 - Spacing comes from `Space` in `Theme.swift` (12 pt panel edge, 5 pt between rows, 8 pt inset): no button touches its row's edge or the element next to it. Buttons use `PlateButtonStyle` (brass for the main action, iron for the others, red outline for destructive ones), prices use `PricePlate`, levels use `LevelChip`; don't use the stock macOS button look.
+- Buttons over the scene (`SceneActions`) stay at the sides, 140 pt each: the choice on the left, the visitor on the right. The middle belongs to the guardians' faces and the weak spots.
+- No row may widen the popover: `shopWidth` in `PanelTests` measures the Shop rows with every chip on. Chips use `fixedSize`; if one doesn't fit, drop another, don't truncate.
 - **No border appears on hover, selection, focus or "ready" states.** Outlines are always the same; a state shows with the fill, a chip, a dot or the text color. The popover has `focusEffectDisabled()`, so no system focus ring either.
 - Icons are pixel art (`Sprites` in `Pixel/`): the Pixels currency is a gold nugget (`Sprites.nugget`). SF Symbols only for small UI glyphs (chevrons, close, pause).
 - Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
 - Colors only from `Theme`, which uses the [Catppuccin Mocha](https://catppuccin.com/palette/) palette: Crust/Mantle/Base backgrounds, Surface borders, pastel accents under the dwarven token names (brass = Yellow, bronze = Peach, copper = Maroon, ember = Flamingo, gem = Sky). No hex values in views. **No purple in the UI**: no Mauve or Lavender (the crystals in the scene are another matter).
 - In the scene everything in the rock (blocks, strata, torches, biome borders) has a fixed world position and only the camera moves. Nothing may jump back when a layer breaks; only the crew and its terraces go down with the depth. Hidden nodes must stay near the screen: the tilt-shift effect node renders the bounds of all its children.
 - The depth in the scene is a thin dashed line with small figures at its right end (`updateOverlay`). It is drawn at one point per pixel, half the size of the other pixel art, and stays still on the screen at the exact depth of the dig.
-- Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
+- Fonts: SF Pro in the popover (the lost pages in the Journal are the one exception, in serif), pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
 - With the popover open `SceneWatchdog` checks that the scene keeps drawing, and restarts or rebuilds the `SKView` if it stops. Don't keep other references to `skView`: it can be replaced.
 - With the popover closed the app must not use CPU: the scene is paused and the menu bar item updates once per second.
 - The menu bar icon (`MenuBarIcon`) is a dwarf with a gem beard, a template image: the beard fills with the layer (always full when layers last under 10 s) or, during a work shift, with the time of the shift, and the helmet lamp lights orange when something waits. The light is a separate view (`MenuBarLamp`), because a template image has no color.

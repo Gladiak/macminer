@@ -5,11 +5,13 @@ MacMiner is an idle game that lives in your Mac's menu bar. Four dwarves dig a m
 - [Your first five minutes](#your-first-five-minutes)
 - [The menu bar](#the-menu-bar)
 - [The mine](#the-mine)
-- [The Shop](#the-shop)
-- [Guardians and relics](#guardians-and-relics)
+- [The Shop](#the-shop): [roads](#roads), [crew orders](#crew-orders)
+- [Guardians and relics](#guardians-and-relics): [gifts](#the-gifts-of-the-guardians)
+- [Tunnels](#tunnels)
 - [Work shifts](#work-shifts)
 - [Guild Contracts](#guild-contracts)
-- [The Village](#the-village): [Tavern](#tavern), [Forge](#forge), [Expeditions](#expeditions), [Guild Hall and Rebirth](#guild-hall-and-rebirth), [Core Shards](#core-shards), [Records](#records)
+- [The Village](#the-village): [Tavern](#tavern), [Forge](#forge), [Expeditions](#expeditions), [Guild Hall and Rebirth](#guild-hall-and-rebirth), [Core Shards](#core-shards), [Journal](#journal), [Records](#records)
+- [Pip](#pip) and the [visitors](#visitors)
 - [Spend best and Auto Spend best](#spend-best-and-auto-spend-best)
 - [While you are away](#while-you-are-away)
 - [Settings and saves](#settings-and-saves)
@@ -33,7 +35,7 @@ MacMiner is an idle game that lives in your Mac's menu bar. Four dwarves dig a m
 The icon tells you two things without opening the game:
 
 - **The beard** is a gem that fills up as the crew breaks the current layer. Early on layers break too fast to follow, so it stays full until a layer takes 10 seconds or more. During a [work shift](#work-shifts) it is the timer of the shift.
-- **The helmet lamp** lights up orange when something waits for you: a finished contract or work shift, Maggra back from an expedition, or a Rebirth.
+- **The helmet lamp** lights up orange when something waits for you: a finished contract or work shift, Maggra back from an expedition, a Rebirth, or a choice only you can make (a gift, a fork, a road).
 
 Next to it you can show pixels per second, your gems (◆) and the depth in meters, in any combination: choose in **Settings › Menu bar**.
 
@@ -45,6 +47,7 @@ The crew breaks one layer after another, and every layer is one meter. The deepe
 
 - **The dashed line** marks how deep the crew has got, with the meters at its right end.
 - **Click the scene** to land an extra hit. It is worth a quarter of a second of digging, or one pickaxe hit if that is more.
+- **Weak spots.** While you watch, a crack starts to glitter in the rock every few seconds, and stays for 6. Hit it: it is worth **3 seconds of digging**, and 20% more for every hit in a row, up to 7 seconds. **Every fifth hit in a row frees a gem.** Letting one go costs a single step of the streak, not all of it.
 - **Gems** hide in the blocks. You can see them in the rock before the crew reaches them.
 - **Gem veins** open every 8 to 15 minutes and triple the chance of gems for 30 seconds.
 
@@ -86,7 +89,9 @@ Every 100 m a guardian blocks the shaft: a Stone Troll, a Crystal Golem, a Lava 
 
 A guardian is as tough as **15 layers**, and pays pixels for all of them. The first one lasts about a minute, the one at 500 m over an hour. The crew beats it without you, but **your clicks count double** against it.
 
-Every guardian leaves **2 rare gems**, in every run. The first time each of the first ten falls, it also leaves a **relic**, which stays with you for good:
+Hitting its weak spot, on the eyes or the forehead, is the fastest way to help.
+
+Every guardian leaves **2 rare gems** and **a gift of your choice**, in every run. The first time some of them fall, they also leave a **relic**, which stays with you for good:
 
 | From | Relic | What changes |
 | --- | --- | --- |
@@ -100,8 +105,51 @@ Every guardian leaves **2 rare gems**, in every run. The first time each of the 
 | 800 m | Ember Tongs | emptying a socket gives all its gems back |
 | 900 m | Crew Banner | the dwarves keep half their training in a Rebirth |
 | 1,000 m | Heart of the Core | half of your gems survive a Rebirth |
+| 1,200 m | Endless Tankard | the ale is ready again in half the time |
+| 1,400 m | Jeweler's Lens | every third weak spot in a row frees a gem, not every fifth |
+| 1,600 m | Fourfold Key | guardians offer four gifts to choose from, not three |
+| 1,800 m | Strongbox | your latest gift survives a Rebirth |
+| 2,000 m | Crown Below | new shafts start 200 m deeper, still at most half your record |
 
 They stand on a shelf in the Village, under **Records**. If you had already dug past a guardian when they arrived, its relic is yours.
+
+### The gifts of the guardians
+
+A fallen guardian offers **three gifts: take one**. It lasts until the next Rebirth, and each can be taken once per run. There is no hurry: gifts wait for you, and a shaft that starts deep finds those of the guardians above at the entrance.
+
+| Gift | What it does | Good with |
+| --- | --- | --- |
+| Old Maps | tunnels lose their drawback | Soft Rock, Gem Gallery |
+| Powder Keg | explosions twice as strong | Dynamite, Wyrm's Fang |
+| Trophy Wall | +4% damage for each relic | a long shelf |
+| Golden Rubble | pixels up by as much as your gem chance | Lantern, Fine Sieve |
+| Deep Veins | gem veins last 3 times as long | Echo Halls |
+| Strong Brew | ale gives ×3, not ×2 | Mushroom Cellar |
+| Spoils | guardians leave 4 more rare gems | the Forge |
+| Haggler | Shop prices −10% | taken early |
+| Loaded Dice | rarer gems, like 20 Geologist levels | the collection |
+| Overtime | +50% damage during work shifts | a day of shifts |
+| Heavy Hands | your clicks hit 3 times as hard, weak spots too | an open window |
+| Cursed Pick | damage ×1.4, gem chance halved | going deep |
+| Glass Hammer | pixels ×1.4, guardians twice as tough | Giant Slayer |
+| Drill Sergeant | +1% swings per training level | a trained crew |
+| Snowball | +5% damage for each gift you hold | taken first |
+| Both Roads | tools at level 50 take both roads | level 50 close by |
+
+The button with the parcel, at the top of the Shop, shows the ones you hold.
+
+## Tunnels
+
+At every biome border (50, 200, 500 and 1,000 m, then every 250 m from 2,000 m) the shaft forks. The crew offers **two tunnels out of six**, different in every run. The one you take lasts until the next border. The Main Shaft is always there, with no bonus and no price; the crew follows it until you choose.
+
+| Tunnel | You gain | You pay |
+| --- | --- | --- |
+| Gem Gallery | gem chance ×1.5 | pixels −20% |
+| Soft Rock | layers break 50% faster | pixels per layer −33%, no gem veins |
+| Old Ruins | guardians leave 3 more rare gems | damage −10% |
+| Echo Halls | gem veins 3 times as often | explosions at half strength |
+| Sunken River | +50% digging while the app is closed | gem chance −20% |
+| Mushroom Cellar | ale is ready twice as often | gem value −20% |
 
 ## The Shop
 
@@ -121,6 +169,30 @@ They stand on a shelf in the Village, under **Records**. If you had already dug 
 - **Best buy** marks the purchase that raises your income most for its price, one for pixels and one for gems.
 - A price you can't afford yet fills up like a bar as you save.
 
+### Roads
+
+At **level 50** a digging tool takes one of two roads, until the next Rebirth:
+
+| Tool | Steady road | Special road |
+| --- | --- | --- |
+| Pickaxe | **Keen Edge**: +10% damage | **Giant Slayer**: double damage against guardians |
+| Crew | **Work Song**: +10% swings | **Night Crew**: +30% digging while the app is closed |
+| Minecart | **Big Wheels**: +12% pixels | **Fine Sieve**: +20% gem chance |
+| Drill | **Steam Drill**: +12% damage | **Core Bit**: much rarer gems, like 10 Geologist levels |
+
+### Crew orders
+
+From 30 m the button next to **Spend best** tells the crew where to put its strength. Change it as often as you like, for free.
+
+| Order | You gain | You pay |
+| --- | --- | --- |
+| Steady | a bit of everything | nothing |
+| Dig | digging +60% | pixels and gems −15% |
+| Haul | pixels +20% | gems −30% |
+| Prospect | gems +40% | pixels −15% |
+
+**Dig** is for a guardian or the last meters before a Rebirth, **Haul** for a price you almost reach, **Prospect** for the Lantern and the Forge.
+
 ## Work shifts
 
 A shift is a timer for your own work. Start one of **25 or 50 minutes** at the top of the Contracts tab, or by right clicking the icon, and go on with what you have to do. The beard in the menu bar fills as time passes. When it ends the lamp lights up and the crew has a pack of rare gems for you: **2 for 25 minutes, 4 for 50**, Sapphire or better, valued at the deepest point you have ever reached.
@@ -138,7 +210,7 @@ Each contract pays gems and some seconds of your pixel production. Both grow wit
 
 ## The Village
 
-Each building has its own panel. The small buildings at the top jump from one to another, and an orange dot marks the ones with something for you. **‹ Village** (or ⌘[) goes back.
+Each of the seven buildings has its own panel. The small buildings at the top jump from one to another, and an orange dot marks the ones with something for you. **‹ Village** (or ⌘[) goes back.
 
 ### Tavern
 
@@ -201,9 +273,21 @@ From **500 m** you can open a new shaft. The run starts over and you earn **Core
 | dwarf training | Forge sockets and inlays |
 | active contracts | relics, gem collection and records |
 
-Every shard you have ever earned adds **+5% to pixels and gems for good**, also after you spend it. The first run takes about 11 hours of digging to reach 500 m; the second gets there in about one.
+Every shard you have ever earned adds **+5% to pixels and gems for good**, also after you spend it. The first run takes about 11 hours of digging to reach 500 m; the second gets there in about half an hour.
 
 The game asks for confirmation and saves a backup first.
+
+**Oaths.** From the second shaft on you can swear an oath at the Rebirth: one rule for the whole run, and a prize in Core Shards when you reach the goal. The run goes on without the rule from there. Each oath can be kept **five times**, each time deeper and with a bigger prize. Breaking one costs nothing but the prize.
+
+| Oath | Rule | Goals | Prizes |
+| --- | --- | --- | --- |
+| No Powder | no Dynamite | 500, 750, 1,000… | 6, 12, 18, 24, 30 |
+| Dry Tavern | no training and no ale | 500, 750, 1,000… | 8, 16, 24, 32, 40 |
+| Single Lamp | the Lantern stays at level 0 | 500, 750, 1,000… | 8, 16, 24, 32, 40 |
+| Small Crew | the Crew stops at level 25 | 500, 750, 1,000… | 12, 24, 36, 48, 60 |
+| The Old Way | Core Shards give nothing | 500, 550, 600… | 15, 30, 45, 60, 75 |
+
+Every kept oath leaves a seal in the Guild Hall: 25 in all.
 
 ### Core Shards
 
@@ -211,7 +295,7 @@ Spend shards on permanent bonuses:
 
 | Bonus | Per level | Levels |
 | --- | --- | --- |
-| Ancestral Pick | +25% damage | no limit |
+| Ancestral Pick | damage ×1.25, on top of the levels before | no limit |
 | Guild Discount | −5% upgrade costs | 10 |
 | Head Start | Pickaxe, Crew and Minecart start 5 levels higher | 5 |
 | Deep Lift | start 25 m deeper, at most half your record | 8 |
@@ -220,9 +304,31 @@ Spend shards on permanent bonuses:
 | Contract Ledger | +25% contract rewards | 8 |
 | Fourth Contract | one more contract | 1 |
 
+### Journal
+
+The dwarves keep a diary. They have a pencil, a few opinions and no idea what a Mac is. Every day with something worth telling gets a page: biomes, guardians, choices, first gems, shifts, and what Pip did.
+
+The second part of the book holds the **lost pages**. Somebody dug here before you, and left notes: 24 of them, the first at 25 m and the last at 2,500 m. Read them in order. The deeper you go, the stranger it gets.
+
 ### Records
 
 Your deepest point, your Rebirths, statistics, the shelf of relics and the gem collection. Click a relic to read what it does.
+
+## Pip
+
+Every serious mine has a canary. Yours is called Pip, until you decide otherwise. It sits on its swing, hops around, cheers for good finds, sleeps at night and during your work shifts, and jumps out of its feathers when the dynamite goes off. Now and then it lands on a dwarf's helmet. It earns you nothing. It is a bird.
+
+**Click it** to give it a caress. Pip grows fond of you with your first look of the day, up to three caresses a day and every full work shift. The friendship **only goes up**: it has nine levels, from *Shy* to *Family*, and each brings a plumage: Canary, Bluebird, Moss, Robin, Lagoon, Lovebird, Sunset, Ember and Dusk. The last takes about a month. Name and plumage are in **Settings › Canary**.
+
+### Visitors
+
+Every 3 to 5 hours someone or something turns up in the shaft, stays for a while and leaves. The button on the right side of the scene tells you. Missing one costs nothing, so the lamp stays off.
+
+- **A mole with a suitcase** stays 2 hours and sells rare gems for your Forge collection, at an honest price. For a mole.
+- **A glowing grotto** stays an hour and a half, with two rare gems on the floor.
+- **A light, far away.** Only for those who have read a few of the lost pages. You can wave.
+
+The mine also follows your clock: rosy at dawn, amber in the evening, blue at night.
 
 ## Spend best and Auto Spend best
 
@@ -235,11 +341,13 @@ Your deepest point, your Rebirths, statistics, the shelf of relics and the gem c
 - buys the Elevator and trains Bofrik when they are cheap;
 - sends Maggra on the 1-hour expedition.
 
+It **never chooses for you**: gifts, tunnels, roads, orders and oaths are yours, and so are the visitors.
+
 To choose Core Shards or a longer expedition yourself, do it before you press it.
 
 **Auto Spend best**, in the Settings, plays the same round every 10 seconds **while the window is closed**. The only difference is the pack of a shift, which it leaves for you. It stops as soon as you open the window.
 
-The **Rebirth and your work shifts are always yours**: the lamp lights up when one is ready.
+The **Rebirth, your work shifts and your choices are always yours**: the lamp lights up when one is ready.
 
 ## While you are away
 
@@ -253,6 +361,7 @@ The **Rebirth and your work shifts are always yours**: the lamp lights up when o
 - **Menu bar:** what to show next to the dwarf.
 - **Graphics quality:** High, Balanced or Saver. The scene stops completely while the window is closed.
 - **Auto Spend best**, **Launch at login**, **Notifications** (silent; an Emerald or better, Maggra's return, or the end of a shift).
+- **Canary:** Pip's name and plumage.
 - **Export and Import:** your game as a `.json` file, for example to move it to another Mac. Importing saves a backup of the current game first.
 - **Backups:** opens the folder with the automatic copies.
 - **Start over** resets everything, Core Shards included, after saving a backup.
@@ -263,20 +372,27 @@ The game saves every 30 seconds, when you close the window and when you quit.
 
 - **Push an upgrade over the next multiple of 25.** The doubling is worth far more than a normal level.
 - **Buy the Lantern early.** Every other gem purchase comes sooner.
-- **Click on guardians.** It is the moment when your clicks are worth the most.
+- **Click on guardians.** It is the moment when your clicks are worth the most, above all on the weak spot.
 - **Pour the ale at the start of a work session**, not at the end.
 - **Spread your inlays.** The first grades of a type are cheap in both gems and finds; the fourth needs 135.
+- **Take gifts that agree with each other.** Snowball first, Haggler early, Old Maps when the tunnel hurts.
+- **Order the crew to Dig before a long meeting on a guardian**, and back to Steady afterwards.
+- **Swear the oath with the smallest prize first.** If a goal is too deep, swear another one and come back stronger.
 - **Send Maggra on the Night march in the evening** and on short scouts during the day.
 - **When to do a Rebirth:** as soon as you like the first time. After that, wait until the shards on offer are about double all those you have earned, or until purchases take hours.
-- **First shards:** Ancestral Pick and Guild Discount are cheap and help every run.
+- **First shards:** Ancestral Pick and Guild Discount are cheap and help every run. Later put the spare ones in the Ancestral Pick: it is what takes you below 1,000 m.
 
 ## Questions
 
 **The crew has been at the same depth for a while.** Look down: it is probably on a guardian. The line above the bar tells you how long it will take.
 
-**Can I lose anything by not playing?** No. There are no daily rewards and nothing expires. You only stop earning once the offline limit is reached.
+**Can I lose anything by not playing?** No. There are no daily rewards, and gifts, forks and packs wait for you. Visitors do leave, but more will come. You only stop earning once the offline limit is reached.
 
 **The beard in the menu bar is always full.** Your layers break in less than 10 seconds. It starts moving deeper down.
+
+**A button says "gifts to choose" and the lamp is on.** A guardian fell and left you something. Take one of the three. No choice is wrong for good: a Rebirth clears them all.
+
+**How deep does it go?** A crew you look at every couple of hours passes 1,000 m in the third week and 1,500 m after about six. Below 2,000 m the biomes return in new colors, and the last page is at 2,500 m.
 
 **A contract asks me to land hits.** Click the scene. Auto Spend best can't do this one for you, but with the Long Fuse the dynamite can.
 
