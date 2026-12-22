@@ -19,7 +19,7 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 | `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Theme`                     |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects                                            |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font                                       |
-| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Expeditions)        |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions)        |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
 | `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `scene-*.png`), made with `--snapshot` |
@@ -53,11 +53,13 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--expedition short\|deep\|night:SEC` | An expedition under way with SEC seconds left (0 = back)                  |
 | `--dwarves 6,4,2,0 --hired --ale SEC`  | Tavern state: training levels by dwarf, all hires, ale flowing           |
 | `--recap`                              | Shows the "Since you last looked" card                                   |
+| `--auto`                               | …with what "Auto Spend best" did in two hours                            |
 | `--found N --inlays ruby:3,quartz:2`   | Forge state: gems found (N quartz, halved for each rarer type), inlays by socket |
 | `--shards N --lifetime-shards N --rebirths N` | Rebirth state of the snapshot                                     |
 | `--depth N --squad N --pickaxe N`      | Starting state of the snapshot                                           |
 | `--gems X --pixels X --purchases N`    | Currencies and purchases of the snapshot                                 |
 | `--quality high\|balanced\|saver`      | Scene graphics quality                                                   |
+| `--frames N`                           | N scene images 0.2 s apart (`out-0.png`, `out-1.png`…), to check motion  |
 | `--render-icon folder.iconset`         | Generates the app icon (used by the build script)                        |
 | `--open`                               | Opens the popover at launch                                              |
 
@@ -67,7 +69,7 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 
 - **Packaging** (name, version, bundle id, minimum macOS, copyright, signing identity): `config/app.env`. Every value can be overridden by the environment variable of the same name (`VERSION=1.0.1 scripts/build-app.sh`).
 - **Balance** (costs, effects, HP, odds, contracts): stays in `Balance.swift` and `Upgrades.swift`. It is typed code, verified by the `pacing` test, and must not be moved to text files.
-- **User preferences** (menu bar, graphics quality, notifications): `UserDefaults`, managed by `AppModel`.
+- **User preferences** (menu bar, graphics quality, notifications, Auto Spend best): `UserDefaults`, managed by `AppModel`.
 
 ## Game rules and balance
 
@@ -93,11 +95,14 @@ Before trying a build that touches saves, copy `save.json` into `backups/`.
 ## Interface
 
 - The popover has **fixed width and height** and **no tab scrolls**. If content doesn't fit, compact it or move it to another tab; don't add a `ScrollView`.
+- The panel under the scene is `PopoverView.panelHeight` tall, pinned to the top. Content that needs more is cut, and `PanelTests` fails: it measures every tab and building, early and late in the game. The Village header has one fixed height, so the switcher never moves. More than six two-line rows need another layout (tiles for the Tavern hires, two columns for the Core Shards).
 - Tabs: Shop, Contracts, Village, Settings. The Village shows one card per building (Tavern, Forge, Expeditions, Guild Hall, Core Shards, Records); a card opens its panel. The panel header has a "‹ Village" button (also ⌘[) and mini buildings that jump straight to another building; a second click on the Village tab goes back to the overview, and the open building is kept when switching tabs. Shop rows share the available height and always have two lines: name, level and next doubling on top; below, the gain in the unit the player cares about ("+36% pixels/s", "×3.20 pixels/s" from +100% up) and the concrete consequence. In ×10/MAX the extra levels go in the level chip ("Lv 18 +11"), not in the price.
 - Spacing comes from `Space` in `Theme.swift` (12 pt panel edge, 5 pt between rows, 8 pt inset): no button touches its row's edge or the element next to it. Buttons use `PlateButtonStyle` (brass for the main action, iron for the others, red outline for destructive ones), prices use `PricePlate`, levels use `LevelChip`; don't use the stock macOS button look.
+- **No border appears on hover, selection, focus or "ready" states.** Outlines are always the same; a state shows with the fill, a chip, a dot or the text color. The popover has `focusEffectDisabled()`, so no system focus ring either.
 - Icons are pixel art (`Sprites` in `Pixel/`): the Pixels currency is a gold nugget (`Sprites.nugget`). SF Symbols only for small UI glyphs (chevrons, close, pause).
 - Every upgrade must make its effect clear: value before → after, % gain and concrete consequence (`UpgradePreview`).
 - Colors only from `Theme`, which uses the [Catppuccin Mocha](https://catppuccin.com/palette/) palette: Crust/Mantle/Base backgrounds, Surface borders, pastel accents under the dwarven token names (brass = Yellow, bronze = Peach, copper = Maroon, ember = Flamingo, gem = Sky). No hex values in views. **No purple in the UI**: no Mauve or Lavender (the crystals in the scene are another matter).
+- In the scene everything in the rock (blocks, strata, torches, biome borders) has a fixed world position and only the camera moves. Nothing may jump back when a layer breaks; only the crew and its terraces go down with the depth. Hidden nodes must stay near the screen: the tilt-shift effect node renders the bounds of all its children.
 - Fonts: SF Pro in the popover, pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
 - With the popover closed the app must not use CPU: the scene is paused and the menu bar title updates once per second.
 

@@ -824,6 +824,58 @@ struct CompanionTests {
     }
 }
 
+@Suite("Auto Spend best") @MainActor
+struct AutoSpendTests {
+    @Test func runsTheWholeVillage() {
+        var s = GameState(seed: 61)
+        s.depth = 520; s.maxDepth = 520
+        s.levels = [.pickaxe: 110, .squad: 90, .cart: 70, .lantern: 12, .geologist: 8]
+        s.dwarfLevels = [0: 3]
+        s.pixels = Hire.allCases.reduce(Big.zero) { $0 + $1.cost } * Big(4)
+        s.gems = Big(5000); s.shards = 5; s.lifetimeShards = 5
+        s.gemsFound = [.quartz: 100, .ruby: 50]
+        let e = GameEngine(state: s)
+        var r = SpendReport()
+        for _ in 0..<400 { e.tick(AutoSpend.interval); r.merge(e.autoSpend()) }
+        #expect(e.state.hires == Set(Hire.allCases))
+        #expect(!e.state.sockets.isEmpty, "gems are inlaid")
+        #expect(e.level(.elevator) > 0)
+        #expect(e.dwarfLevel(3) > 0, "Bofrik trains when it is small change")
+        #expect(!e.state.shardTree.isEmpty && !ShardNode.allCases.contains { e.canBuy($0) })
+        #expect(r.rounds > 0 && r.expeditionsSent > 1 && r.contractsClaimed > 0)
+        #expect(r.expedition != nil, "the pack was opened")
+        #expect(e.state.rebirths == 0 && e.canRebirth, "the Rebirth stays a choice of the player")
+    }
+
+    @Test func pausedDoesNothing() {
+        var s = GameState(seed: 62)
+        s.pixels = Big(1e6)
+        let e = GameEngine(state: s)
+        e.isPaused = true
+        #expect(e.autoSpend() == SpendReport())
+        #expect(e.state.pixels == Big(1e6))
+    }
+
+    /// First run with everything automatic, against the greedy player who only presses "Spend best".
+    @Test func autoPacing() {
+        func run(auto: Bool) -> (reach: Double, hires: [String], report: SpendReport) {
+            let e = GameEngine(state: GameState(seed: 11))
+            var t = 0.0, hires: [String] = [], r = SpendReport()
+            while t < 2 * 86400, e.state.maxDepth < Rebirth.minDepth {
+                e.tick(AutoSpend.interval); t += AutoSpend.interval
+                let n = e.state.hires.count
+                r.merge(auto ? e.autoSpend() : e.spendBest())
+                if e.state.hires.count > n { hires.append(NumberFormat.duration(t)) }
+            }
+            return (t, hires, r)
+        }
+        let hand = run(auto: false), auto = run(auto: true)
+        print("AUTO 500 m after \(NumberFormat.duration(auto.reach)) (Spend best only: \(NumberFormat.duration(hand.reach))) · hires \(auto.hires) vs \(hand.hires) · rounds \(auto.report.rounds) · expeditions \(auto.report.expeditionsSent)")
+        #expect(auto.reach < hand.reach, "never worse than pressing Spend best all the time")
+        #expect(auto.reach > 7 * 3600, "still a slow game: the first Rebirth takes most of a working day")
+    }
+}
+
 @Suite("Expeditions") @MainActor
 struct ExpeditionTests {
     func engine(deepest: Int = 600, scout: Bool = true) -> GameEngine {

@@ -35,7 +35,7 @@ public enum Tavern {
 }
 
 /// What a dwarf's training improves.
-public enum DwarfAbility: Sendable {
+public enum DwarfAbility: Sendable, Equatable {
     /// `cap`: the most the ability can add (0.25 = +25%), approached level after level.
     case swings(cap: Double)
     case damage(cap: Double)

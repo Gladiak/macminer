@@ -35,7 +35,7 @@ struct PopoverView: View {
     }
 
     /// Fixed height of the panel below the scene: every tab must fit without scrolling.
-    static let panelHeight: CGFloat = 300
+    static let panelHeight: CGFloat = 324
 
     var body: some View {
         VStack(spacing: 0) {
@@ -61,12 +61,16 @@ struct PopoverView: View {
                 case .options: OptionsView(model: model)
                 }
             }
-            .frame(height: Self.panelHeight)
+            // Pinned to the top: content that is too tall must never push headers up (SwiftUI would center it).
+            .frame(height: Self.panelHeight, alignment: .top)
+            .clipped()
         }
         .frame(width: MineScene.sceneSize.width)
         .background(Theme.panel)
         .foregroundStyle(Theme.text)
         .environment(\.colorScheme, .dark)
+        // No ring around the button that has the keyboard focus (macOS gives it to the first one on opening).
+        .focusEffectDisabled()
     }
 
     /// Completed contracts waiting to be claimed.
@@ -87,9 +91,12 @@ struct PopoverView: View {
                             Text(t.label)
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(tab == t ? Theme.text : Theme.muted)
-                            if t == .stats, model.engine.canRebirth {
-                                Circle().fill(Theme.bronze).frame(width: 7, height: 7)
-                            }
+                                // Over the label's edge: the label stays put when the dot comes and goes.
+                                .overlay(alignment: .trailing) {
+                                    if t == .stats, model.engine.canRebirth {
+                                        Circle().fill(Theme.bronze).frame(width: 7, height: 7).offset(x: 11)
+                                    }
+                                }
                             if t == .contracts, ready > 0 {
                                 Text("\(ready)").font(.system(size: 9, weight: .heavy)).foregroundStyle(Theme.onAccent)
                                     .frame(minWidth: 14, minHeight: 14)
@@ -303,7 +310,7 @@ struct RecapCard: View {
             HStack(spacing: 8) {
                 Text(waiting).font(.system(size: 10)).foregroundStyle(Theme.brass).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
-                if recap.purchasesWaiting > 0 || recap.contractsReady > 0 || recap.expeditionBack { SpendBestButton(model: model) }
+                if recap.auto == nil, recap.purchasesWaiting > 0 || recap.contractsReady > 0 || recap.expeditionBack { SpendBestButton(model: model) }
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -313,6 +320,15 @@ struct RecapCard: View {
 
     private var waiting: String {
         var parts: [String] = []
+        if let a = recap.auto {
+            func n(_ count: Int, _ one: String, _ many: String) { if count > 0 { parts.append("\(count) \(count == 1 ? one : many)") } }
+            n(a.purchases, "purchase", "purchases")
+            n(a.contractsClaimed, "contract", "contracts")
+            n(a.expeditionsSent, "expedition", "expeditions")
+            n(a.rounds, "round of ale", "rounds of ale")
+            if recap.rebirthReady { parts.append("Rebirth ready") }
+            return parts.isEmpty ? "Auto: saving up for the next buy" : "Auto: " + parts.joined(separator: " · ")
+        }
         if recap.purchasesWaiting > 0 { parts.append("\(recap.purchasesWaiting) \(recap.purchasesWaiting == 1 ? "purchase" : "purchases") waiting") }
         if recap.contractsReady > 0 { parts.append("\(recap.contractsReady) \(recap.contractsReady == 1 ? "contract" : "contracts") done") }
         if recap.expeditionBack { parts.append("Maggra is back") }

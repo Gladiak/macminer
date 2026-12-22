@@ -36,7 +36,7 @@ Open it, buy an upgrade, claim a contract, close it. A play session lasts thirty
 - **The Forge.** Hire Grenna the Smith and she inlays your gems in the pickaxe: every type gives its own bonus (Quartz swings, Ruby damage, Sapphire critical hits, Emerald more gems, Amethyst richer gems, Diamond a bit of everything). Gems found unlock higher grades, and a better pickaxe opens more sockets, up to six.
 - **Expeditions.** From 450 m Maggra the Scout sets out for 1, 4 or 8 hours, even with your Mac off, and comes back with rare gems for the collection and the Forge.
 - **Rebirth.** From 500 m the Guild Hall lets you open a new shaft: the run starts over in exchange for **Core Shards**. Every shard ever earned adds +5% to pixels and gems for good, and shards buy permanent bonuses on the shard tree.
-- **Made to glance at.** An orange dot in the menu bar says when a contract is done or a Rebirth is ready. Open the popover and a small card tells you what happened since you last looked; **Spend best** claims the contracts and buys the best upgrades, training and inlays in one click.
+- **Made to glance at.** An orange dot in the menu bar says when a contract is done or a Rebirth is ready. Open the popover and a small card tells you what happened since you last looked; **Spend best** claims the contracts and buys the best upgrades, training and inlays in one click. Turn on **Auto Spend best** in the Settings and the crew does all of it by itself while the popover is closed, expeditions included; only the Rebirth waits for you.
 - **Come back whenever.** Offline progress is calculated when you return, up to 8 hours plus 2 for every Elevator level.
 
 <p align="center">

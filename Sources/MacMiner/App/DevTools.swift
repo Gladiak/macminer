@@ -72,7 +72,7 @@ enum DevSnapshot {
                 model.recap = LookRecap(elapsed: 2 * 3600 + 10 * 60, meters: 18, pixels: e.pixelsPerSecond * 7800,
                                         gems: e.expectedGemsPerSecond * 7800, contractsReady: e.contractsReady,
                                         rebirthReady: e.canRebirth, purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
-                                        expeditionBack: e.isExpeditionBack)
+                                        expeditionBack: e.isExpeditionBack, auto: args.contains("--auto") ? autoReport(state) : nil)
             }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
@@ -89,12 +89,29 @@ enum DevSnapshot {
             return
         }
 
-        guard let image = renderScene(engine: engine, args: args) else { print("snapshot: no texture"); return }
-        AppIcon.writePNG(image, to: output)
+        // --frames N: N images a fifth of a second apart (out-0.png, out-1.png…), to check the motion.
+        let count = max(1, intArg("--frames", 1))
+        var index = 0
+        let last = renderScene(engine: engine, args: args, extraFrames: count - 1) { image in
+            let name = output.deletingPathExtension().lastPathComponent + "-\(index).png"
+            AppIcon.writePNG(image, to: output.deletingLastPathComponent().appendingPathComponent(name))
+            index += 1
+        }
+        guard let last else { print("snapshot: no texture"); return }
+        if count == 1 { AppIcon.writePNG(last, to: output) }
+    }
+
+    /// Two hours of "Auto Spend best" from `state`, for the sample summary.
+    private static func autoReport(_ state: GameState) -> SpendReport {
+        let e = GameEngine(state: state)
+        var r = SpendReport()
+        for _ in 0..<Int(7200 / AutoSpend.interval) { e.tick(AutoSpend.interval); r.merge(e.autoSpend()) }
+        return r
     }
 
     /// Runs the scene off-screen for a second and a half and captures one frame.
-    private static func renderScene(engine: GameEngine, args: [String]) -> CGImage? {
+    private static func renderScene(engine: GameEngine, args: [String], extraFrames: Int = 0,
+                                    each: ((CGImage) -> Void)? = nil) -> CGImage? {
         let view = SKView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
         let win = NSWindow(contentRect: NSRect(x: -2000, y: -2000, width: view.frame.width, height: view.frame.height),
                            styleMask: .borderless, backing: .buffered, defer: false)
@@ -103,11 +120,20 @@ enum DevSnapshot {
         let scene = MineScene(engine: engine)
         scene.quality = GraphicsQuality(rawValue: args.firstIndex(of: "--quality").map { args[$0 + 1] } ?? "high") ?? .high
         view.presentScene(scene)
-        let until = Date().addingTimeInterval(1.5)
-        while Date() < until {
-            engine.tick(1.0 / 60)
-            RunLoop.main.run(until: Date().addingTimeInterval(1.0 / 60))
+        func play(_ seconds: Double) -> CGImage? {
+            let until = Date().addingTimeInterval(seconds)
+            while Date() < until {
+                engine.tick(1.0 / 60)
+                RunLoop.main.run(until: Date().addingTimeInterval(1.0 / 60))
+            }
+            return view.texture(from: scene)?.cgImage()
         }
-        return view.texture(from: scene)?.cgImage()
+        var image = play(1.5)
+        guard extraFrames > 0 else { return image }
+        for k in 0...extraFrames {
+            if k > 0 { image = play(0.2) }
+            if let image { each?(image) }
+        }
+        return image
     }
 }

@@ -280,6 +280,14 @@ MacMiner works while you work: you open it now and then, collect, and close it (
 - **Menu bar dot.** An orange dot next to the pickaxe when something waits: a finished contract or a Rebirth. Hidden while the popover is open; no extra CPU (the title already updates once a second).
 - **Since you last looked.** Opening the popover after at least 10 minutes shows a small card over the scene: meters, pixels and gems gained, purchases waiting, contracts done, Rebirth and ale ready, and a Spend best button. It closes by itself after 12 s. After a real absence (app closed, Mac asleep) the Welcome back report is shown instead.
 - **Spend best.** One click in the Shop header (and in the card): claims finished contracts, hires specialists, then buys the best purchase in each currency while it is affordable and stops to save up when it is not, the same rule as "Best buy!". Pixels go to upgrades and dwarf training, gems to upgrades and inlays; the Elevator and the Round of ale stay manual. It is `GameEngine.spendBest()`, the same greedy player the pacing simulations use.
+- **Auto Spend best** (Settings, off by default; `AutoSpend.swift`, `GameEngine.autoSpend()`). While the popover is closed and the game is not paused, a round every 10 s runs everything:
+  - contracts and Maggra's pack, Core Shards (cheapest node first), specialists;
+  - the best purchases in each currency across Shop, Tavern and Forge (the "Best buy" rule);
+  - the Round of ale, when no pixel purchase pays back within its 30 min: pixels are saved for it first. Earlier in a run, stopping purchases for the ale slows the crew down;
+  - the Elevator and Bofrik's training, which only help offline, when they cost at most 5 min of income;
+  - Maggra on the short scout, the best one per hour when she never waits.
+
+  The **Rebirth stays manual**: it resets the run. With the option on, the menu bar dot only means a Rebirth, Maggra's notification is not sent, and the "Since you last looked" card says what was done. Opening the popover stops it. Simulated (test `autoPacing`): 500 m after 9 h 10 min, against 11 h 18 min for a player who presses Spend best all the time. Saving up for specialists was tried too and changed nothing.
 - **Round of ale:** 30 min of ×2 pixels for 12 min of income, every 2 h (was 10 min every hour, which rewarded opening often).
 - **Simulated (test `companionPacing`):** a player who opens every 2 h, presses Spend best and drinks a round finds 26–65 purchases waiting on day 1, 7–27 on day 2 and 3–8 on day 3, plus 1–2 contracts almost every time; the ale is always ready again. The test asks for at least 3 purchases per opening on days 1–3. By day 4 openings find 2–5: the late run flattens until the next Rebirth.
 
@@ -302,7 +310,7 @@ The companion loop in its purest form: send someone away, come back later for th
   Short ones pay more per hour for those who open often; the long one covers a night or a workday.
 - **The loot is rare gems only** (Sapphire, Emerald, Amethyst, Diamond; weights 50 / 30 / 15 / 5, shifted toward rare by the Geologist and Ilsa as in the mine). They count for the collection, so expeditions are the steady way to raise the rare grades at the Forge, and they are worth their gem value at the **deepest point ever reached**, so after a Rebirth the loot does not shrink. They give no pixels and no shards: an income bonus would compound like the Tavern's first draft did.
 - **Time:** an expedition counts real time, also with the app closed or the Mac asleep, with no offline cap. One expedition at a time; the pack waits until it is opened.
-- **Signals:** the menu bar dot also lights when Maggra is back; the "Since you last looked" card says so; Spend best opens the pack. Starting a new expedition stays a choice of the player.
+- **Signals:** the menu bar dot also lights when Maggra is back; the "Since you last looked" card says so; Spend best opens the pack. Starting a new expedition stays a choice of the player, unless Auto Spend best is on.
 - Randomness is deterministic (`WorldHash`, with the game's seed and the expedition's serial number).
 
 ### Technical notes
@@ -337,11 +345,11 @@ Ideas for later: passive abilities per dwarf (for example Ilsa +gems), skins, ne
 
 ## 7. HD-2D art direction
 
-The 368×244 scene uses 24×24 tiles. Each dwarf stands about one block tall. Two texture pixels fit in one world pixel on the 184×122 effects grid. SpriteKit reuses terrain nodes and caches animation frames for the current pickaxe tier. Each biome has its own backdrop, ledges and props. Gems follow the engine’s predictions.
+The 368×244 scene uses 24×24 tiles. Each dwarf stands about one block tall. Two texture pixels fit in one world pixel on the 184×122 effects grid. SpriteKit reuses terrain nodes and caches animation frames for the current pickaxe tier. Each biome has its own far wall, blocks and strata (roots, ore, tunnels, crystals, lava, gold), described under "The descent". Gems follow the engine’s predictions.
 
 The layers render in this order.
 
-1. **Background** in parallax (0.55×), blurred and darkened
+1. **Background** in parallax (0.55×), slightly blurred: the far wall of the shaft, one repeating panel per biome
 2. **Blocks and characters** in crisp pixel art, _nearest_ filter; procedural cracks and pixel-art shards
 3. **Dynamic lighting:** ambient darkness, carved out by lights (helmet lamp, torches, gems)
 4. Additive **bloom and glows**
@@ -349,6 +357,14 @@ The layers render in this order.
 6. **Foreground** in parallax (1.35×), heavily blurred, for depth of field
 7. **Tilt-shift:** blurred top and bottom bands (miniature effect)
 8. **Vignette and color grading** (cool shadows, warm highlights)
+
+**The descent.** The rock has a fixed place in the world and only the camera moves:
+
+- The view sinks with the progress of the layer (one block per layer), so it scrolls all the time. When the layer breaks there is no jump or shake: the crew drops one block onto the next layer.
+- The two outer columns on each side are never dug: they are the walls of the shaft and close it up to the top. The terraces between them go down with the crew.
+- What is in the rock comes from a 20-row sheet per biome, repeated and sometimes mirrored. Each block shows its own piece, so tunnels, ore and crystals rise, leave at the top and go away when dug. The crew leaves a torch on the walls every four rows.
+- The meadow (forest, tree, grass, mushrooms) exists only at the surface and is gone within about ten meters.
+- A biome border is a real place: its first blocks show up below, interlocked with the old ones over two rows, then it crosses the scene with a ragged edge on the far wall. The name of the biome appears when the crew reaches it.
 
 UI in the **Catppuccin Mocha** palette (https://catppuccin.com/palette/), for a softer, pastel look: Crust/Mantle/Base backgrounds, Surface borders, Text/Subtext text; the dwarven token names stay, mapped to pastel accents (brass → Yellow, bronze → Peach, copper → Maroon, ember → Flamingo, gems → Sky, Green and Red). Brass buttons are a Yellow → Peach plate. No purple: Mauve and Lavender are not used (user request). The scene keeps its own palette. Pixel font in the scene, SF Pro in the popover.
 App icon: a dwarf with a raised pickaxe in front of a floating gem, in 48×48 pixel art composited at 1024 px with lights, blurred background, rays and bokeh (`App/AppIcon.swift`).
@@ -449,6 +465,10 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Popover UX pass ("polish" option): one spacing scale (`Space`: 12 pt edge, 5 pt between rows, buttons inset in their rows), one button family (`PlateButtonStyle`: brass, iron, red outline) also in Settings, pixel-art icons for Pixels (gold nugget), depth and the Tavern hires, levels as a grey "Lv N" chip instead of pink numbers, prices that stay legible and fill up as savings grow, the HUD shows the income under the pixels, the Shop detail bar on one line ("×2 at Lv 25"), the recap card at the top of the scene and Spend best shown once while it is up. Chosen over a game-style HUD with currencies over the scene and a bottom dock | ✅ user request ("buttons stuck to other elements, icons that don't speak"; picked option A) |
 | 2026-12-22 | Shop rows rewritten on two lines and the detail bar removed: the gain in the unit the player cares about comes first ("+36% pixels/s", a multiplier from +100% up), then the concrete consequence or the stat in words, falling back to shorter text instead of truncating; ×10/MAX counts move to the level chip ("Lv 18 +11"); locked upgrades show no price. The ×2 milestone appears only for upgrades that actually double | ✅ user feedback (screenshot in MAX mode: "non si legge niente", "le stringhe relative ai bonus non sono fruibili") |
 | 2026-12-22 | Village navigation: a roomier "‹ Village" button (28 pt, also ⌘[), mini buildings in the panel header to jump between buildings without going back (with the same dot as the cards), a second click on the Village tab returns to the overview, and the open building survives a tab switch. Chosen over a single strip of buildings with an icon-only back button | ✅ user request ("il torna al villaggio è troppo stretto, ottimizza la navigazione"; picked option A) |
+| 2026-12-22 | The scene really descends: rock, strata and torches fixed in the world, camera sinking with the progress of the layer, no jump or shake when it breaks, walls that close the shaft, meadow only in the first meters, biome borders that cross the scene (§7). Before, backdrop and props were a fixed picture that bounced one block at every layer | ✅ user feedback ("il nano sembra stare sempre in superficie"; "la superficie dovrebbe sparire e si dovrebbero vedere i cambi di biomi") |
+| 2026-12-22 | Village spacing: the panel is 24 pt taller (300 → 324), pinned to the top, and the header has a fixed height, so the switcher no longer moves (the Tavern overflowed by some 16 pt and was centered, pushing it up). Tavern hires as three tiles, Core Shards in two columns, Forge rows with one short effect, Records and Guild Hall in groups that fill the panel, contracts that share the height (four fit). `PanelTests` checks that everything fits | ✅ user feedback ("cambia l'altezza del selettore aree villaggio", "compressa e ballerina"); layout by Claude |
+| 2026-12-22 | No borders that appear on hover, selection or focus, anywhere in the popover: the state shows with the fill, a chip, a dot or the text color | ✅ user request |
+| 2026-12-22 | "Auto Spend best" option in Settings (off by default): with the popover closed the game buys, trains, hires, inlays, claims, drinks and sends expeditions by itself (§5b). It reverses "the ale, the Elevator and new expeditions are left to the player" only when it is on; the Rebirth stays manual | ✅ user request; Rebirth manual confirmed by the user ("Resta manuale"); thresholds by Claude, from simulations |
 
 ## 11. Notes
 

@@ -103,7 +103,6 @@ struct Segmented<T: Hashable & Identifiable>: View {
                         .background {
                             if selection == o {
                                 RoundedRectangle(cornerRadius: 5).fill(Theme.brassPlate)
-                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.plateEdge, lineWidth: 1))
                             }
                         }
                         .contentShape(Rectangle())
@@ -172,6 +171,8 @@ struct PricePlate: View {
     /// 0...1, how much of the price is already saved (only when not affordable).
     var progress: Double = 0
     var height: CGFloat = 24
+    /// Same width for the plates of a list, so their edges line up.
+    var minWidth: CGFloat = 70
 
     var body: some View {
         HStack(spacing: 4) {
@@ -181,7 +182,7 @@ struct PricePlate: View {
         }
         .lineLimit(1).fixedSize()
         .padding(.horizontal, 9)
-        .frame(minWidth: 70, minHeight: height)
+        .frame(minWidth: minWidth, minHeight: height)
         .foregroundStyle(affordable ? Theme.onAccent : Theme.text.opacity(0.92))
         .background {
             if affordable {

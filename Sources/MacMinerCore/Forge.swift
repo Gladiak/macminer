@@ -51,14 +51,18 @@ public enum Forge {
 
     /// What one grade does, in a few words.
     public static func bonusText(_ gem: GemType) -> String {
-        let p = NumberFormat.percent(bonusPerGrade(gem))
+        "+\(NumberFormat.percent(bonusPerGrade(gem))) \(bonusStat(gem))"
+    }
+
+    /// What the gem improves.
+    public static func bonusStat(_ gem: GemType) -> String {
         switch gem {
-        case .quartz: return "+\(p) swings"
-        case .ruby: return "+\(p) damage"
-        case .sapphire: return "+\(p) crit chance (×\(Int(critMultiplier)))"
-        case .emerald: return "+\(p) gem chance"
-        case .amethyst: return "+\(p) gem value"
-        case .diamond: return "+\(p) damage, gem value"
+        case .quartz: "swings"
+        case .ruby: "damage"
+        case .sapphire: "crit chance (×\(Int(critMultiplier)))"
+        case .emerald: "gem chance"
+        case .amethyst: "gem value"
+        case .diamond: "damage, gem value"
         }
     }
 }

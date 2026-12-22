@@ -5,8 +5,6 @@ import MacMinerCore
 
 struct ShopView: View {
     @Bindable var model: AppModel
-    /// The upgrade whose details the bottom bar shows (under the mouse).
-    @State private var hovered: UpgradeID?
 
     /// Unlocked ones plus the next to unlock: no useless rows, no scrolling.
     private var visible: [UpgradeSpec] {
@@ -17,8 +15,6 @@ struct ShopView: View {
     }
 
     var body: some View {
-        let e = model.engine
-        let focus = hovered ?? e.bestBuy(in: .pixels) ?? .pickaxe
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 // While the recap card is up it carries the same button: show it once.
@@ -33,11 +29,8 @@ struct ShopView: View {
             // Every row says, in words, what the purchase gives: no detail bar needed.
             VStack(spacing: Space.gap) {
                 ForEach(visible, id: \.id) { spec in
-                    UpgradeRow(model: model, spec: spec, focused: focus == spec.id)
+                    UpgradeRow(model: model, spec: spec)
                         .frame(maxHeight: .infinity)
-                        .onHover { inside in
-                            if inside { hovered = spec.id } else if hovered == spec.id { hovered = nil }
-                        }
                 }
             }
             .padding(.horizontal, Space.edge).padding(.bottom, 8)
@@ -74,7 +67,6 @@ struct SpendBestButton: View {
 struct UpgradeRow: View {
     let model: AppModel
     let spec: UpgradeSpec
-    let focused: Bool
 
     var body: some View {
         let e = model.engine
@@ -92,7 +84,7 @@ struct UpgradeRow: View {
             PixelIcon(image: icon, scale: 18 / CGFloat(icon.width))
                 .frame(width: 24, height: 24)
                 .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
-                .overlay(RoundedRectangle(cornerRadius: 5).stroke(best ? Theme.ember : Theme.line, lineWidth: best ? 1.5 : 1))
+                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
                 .opacity(unlocked ? 1 : 0.35)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 5) {
@@ -132,8 +124,8 @@ struct UpgradeRow: View {
         }
         .padding(.leading, 5).padding(.trailing, 5)
         .frame(maxHeight: .infinity)
-        .background((focused ? Theme.raised : Theme.raised.opacity(0.45)), in: RoundedRectangle(cornerRadius: 6))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(focused ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.5)))
+        .background(Theme.raised.opacity(best ? 1 : 0.45), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
     }
 
     /// "+36% pixels/s · Damage per hit 641 → 874". Big gains read as a multiplier ("×3.11").
@@ -176,7 +168,7 @@ struct ContractsView: View {
 
     var body: some View {
         let e = model.engine
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Image(systemName: "scroll.fill").foregroundStyle(Theme.bronze)
                 Text("Guild Contracts").font(.system(size: 12, weight: .bold))
@@ -186,11 +178,11 @@ struct ContractsView: View {
             Text("Goals that take a few minutes. Complete them to claim gems and pixels; a new one arrives right away.")
                 .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             ForEach(e.state.contracts) { c in
+                // Three or four (Fourth Contract): they share the height.
                 ContractRow(model: model, contract: c)
             }
-            Spacer(minLength: 0)
         }
-        .padding(Space.edge)
+        .padding(.horizontal, Space.edge).padding(.top, 10).padding(.bottom, 8)
     }
 }
 
@@ -240,9 +232,10 @@ struct ContractRow: View {
             .buttonStyle(.plain)
             .disabled(!done)
         }
-        .padding(.vertical, 10).padding(.horizontal, 12)
-        .background(Theme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(done ? Theme.brass.opacity(0.8) : Theme.line.opacity(0.7)))
+        .padding(.vertical, 4).padding(.horizontal, 12)
+        .frame(maxHeight: .infinity)
+        .background(Theme.raised.opacity(done ? 1 : 0.5), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line.opacity(0.7)))
     }
 }
 
@@ -265,6 +258,11 @@ struct OptionsView: View {
                 }
                 option("Graphics quality", "Full HD-2D or battery saver") {
                     Segmented(options: GraphicsQuality.allCases, selection: $model.quality) { $0.label }
+                }
+                option("Auto Spend best", "Runs the mine and the Village while this window is closed") {
+                    Toggle("", isOn: $model.autoSpend).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
+                        .help("Buys, trains, hires, inlays, claims contracts, pours the ale and sends Maggra out. The Rebirth stays yours.")
+                        .accessibilityLabel("Auto Spend best while the window is closed")
                 }
                 option("Launch at login", nil) {
                     Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
@@ -305,7 +303,8 @@ struct OptionsView: View {
             Spacer()
             control()
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 5)
+        .frame(minHeight: 38)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1) }
     }
 }

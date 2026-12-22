@@ -82,4 +82,19 @@ public enum ShardNode: String, CaseIterable, Codable, Sendable, Identifiable {
         case .fourthContract: level == 0 ? "3 active contracts" : "4 active contracts"
         }
     }
+
+    /// Before → after of the next level, naming what changes only once.
+    public func change(from level: Int) -> String {
+        let next = level + 1
+        return switch self {
+        case .ancestralPick: "+\(25 * level)% → +\(25 * next)% damage"
+        case .guildDiscount: "−\(5 * level)% → −\(5 * next)% upgrade costs"
+        case .headStart: "Pickaxe, Crew, Minecart start at Lv \(5 * level) → \(5 * next)"
+        case .deepLift: "start at \(25 * level) m → \(25 * next) m"
+        case .longShifts: "+\(2 * level) h → +\(2 * next) h offline"
+        case .luckyLamps: "+\(level)% → +\(next)% gem chance"
+        case .contractLedger: "+\(25 * level)% → +\(25 * next)% contract rewards"
+        case .fourthContract: "3 → 4 active contracts"
+        }
+    }
 }

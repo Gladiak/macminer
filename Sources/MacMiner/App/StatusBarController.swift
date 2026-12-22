@@ -96,7 +96,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             text = (e.isPaused ? "paused" : NumberFormat.rate(e.pixelsPerSecond) + "/s") + "  ◆ " + NumberFormat.short(e.state.gems)
         }
         // A dot when something waits to be collected (contracts, Rebirth); hidden while the popover is open.
-        let dot = e.needsAttention && !popover.isShown
+        // "Auto Spend best" collects everything but the Rebirth.
+        let dot = (model.autoSpend ? e.canRebirth : e.needsAttention) && !popover.isShown
         let key = text + (dot ? "•" : "")
         guard key != lastTitle, let button = item.button else { return }
         lastTitle = key

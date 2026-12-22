@@ -66,7 +66,7 @@ struct VillageView: View {
 
     private var expeditionStatus: String {
         let e = model.engine
-        guard e.isExpeditionOpen else { return "Hire \(Hire.scout.name) at the Tavern (from \(Hire.scout.depth) m)" }
+        guard e.isExpeditionOpen else { return "Hire Maggra at the Tavern · from \(Hire.scout.depth) m" }
         if e.isExpeditionBack { return "Maggra is back with a pack!" }
         if let x = e.currentExpedition { return "\(x.name) · back in \(NumberFormat.duration(e.state.expeditionRemaining))" }
         return "Maggra is ready to set out"
@@ -74,7 +74,7 @@ struct VillageView: View {
 
     private var forgeStatus: String {
         let e = model.engine
-        guard e.isForgeOpen else { return "Hire \(Hire.smith.name) at the Tavern (from \(Hire.smith.depth) m)" }
+        guard e.isForgeOpen else { return "Hire Grenna at the Tavern · from \(Hire.smith.depth) m" }
         let used = (0..<e.socketCount).filter { e.inlay(at: $0) != nil }.count
         return "\(used)/\(e.socketCount) sockets set · gems inlaid in the pickaxe"
     }
@@ -83,7 +83,7 @@ struct VillageView: View {
         let e = model.engine
         let ale = e.isAleActive ? "ale flowing, \(NumberFormat.duration(e.state.aleRemaining)) left"
             : e.state.aleCooldown > 0 ? "next round in \(NumberFormat.duration(e.state.aleCooldown))" : "round of ale ready"
-        if let h = Hire.allCases.first(where: { e.canHire($0) }) { return "\(h.name) can be hired · \(ale)" }
+        if let h = Hire.allCases.first(where: { e.canHire($0) }) { return "\(h.name.prefix { $0 != " " }) can be hired · \(ale)" }
         let joined = Dwarf.crew.filter { e.hasJoined($0) }
         let levels = joined.reduce(0) { $0 + e.dwarfLevel($1.id) }, top = joined.reduce(0) { $0 + Tavern.maxLevel(dwarf: $1.id) }
         return "Training \(levels)/\(top) · \(ale)"
@@ -144,7 +144,7 @@ private struct VillageCard: View {
             .padding(.leading, 5).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(Theme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke(highlight ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.6)))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.line.opacity(0.6)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -180,10 +180,14 @@ private struct VillagePanel<Content: View>: View {
     let waiting: (VillageView.Page) -> Bool
     @ViewBuilder let content: Content
 
+    /// The same in every building: jumping between them moves nothing but the content.
+    static var headerHeight: CGFloat { 42 }
+
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.horizontal, Space.edge).padding(.top, 7).padding(.bottom, 6)
+                .padding(.horizontal, Space.edge)
+                .frame(height: Self.headerHeight)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
@@ -215,7 +219,7 @@ private struct VillagePanel<Content: View>: View {
             Text(current.title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 2)
             HStack(spacing: 2) {
-                ForEach(VillageView.Page.allCases) { p in jump(p, size: CGSize(width: 23, height: 26)) }
+                ForEach(VillageView.Page.allCases) { p in jump(p, size: CGSize(width: 24, height: 28)) }
             }
         }
     }
@@ -226,8 +230,7 @@ private struct VillagePanel<Content: View>: View {
             PixelIcon(image: VillageArt.sprites[p.art]!, scale: 0.28)
                 .saturation(on ? 1 : 0.55).opacity(on ? 1 : 0.8)
                 .frame(width: size.width, height: size.height)
-                .background(on ? Theme.raised : Theme.bg, in: RoundedRectangle(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(on ? Theme.bronze.opacity(0.8) : Theme.line.opacity(0.6)))
+                .background(on ? Theme.iron : Theme.bg, in: RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .topTrailing) {
                     if waiting(p) && !on { Circle().fill(Theme.bronze).frame(width: 6, height: 6).padding(3) }
                 }
@@ -246,9 +249,13 @@ struct TavernView: View {
     let model: AppModel
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: Space.gap) {
             ForEach(Dwarf.crew) { d in DwarfRow(model: model, dwarf: d).frame(maxHeight: .infinity) }
-            ForEach(Hire.allCases) { h in HireRow(model: model, hire: h).frame(maxHeight: .infinity) }
+            // Specialists are hired once: three tiles side by side leave the rows room to breathe.
+            HStack(spacing: Space.gap) {
+                ForEach(Hire.allCases) { h in HireTile(model: model, hire: h) }
+            }
+            .frame(height: 74)
             AleBar(model: model).frame(maxHeight: .infinity)
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
@@ -264,14 +271,15 @@ private struct PriceButton: View {
     let enabled: Bool
     /// 0...1 of the price already saved, for the filling plate.
     var progress: Double = 0
+    var minWidth: CGFloat = 76
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             if pixels {
-                PricePlate(icon: gems ? Sprites.gemIcon : Sprites.nugget, text: text, affordable: enabled, progress: progress)
+                PricePlate(icon: gems ? Sprites.gemIcon : Sprites.nugget, text: text, affordable: enabled, progress: progress, minWidth: minWidth)
             } else {
-                Text(text).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).frame(minWidth: 76, minHeight: 24)
+                Text(text).font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).frame(minWidth: minWidth, minHeight: 24)
             }
         }
         .buttonStyle(.plain)
@@ -304,7 +312,7 @@ private struct TavernRow<Icon: View, Detail: View, Trailing: View>: View {
             Spacer(minLength: 4)
             trailing
         }
-        .padding(.leading, 5).padding(.trailing, 4).padding(.vertical, 2)
+        .padding(.horizontal, 5).padding(.vertical, 2)
         .frame(maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
@@ -350,30 +358,61 @@ private struct DwarfRow: View {
     }
 }
 
-private struct HireRow: View {
+/// A specialist: who, what they bring, and the price or the state. Always three lines, so a hire moves nothing.
+private struct HireTile: View {
     let model: AppModel
     let hire: Hire
+
+    private var brings: String {
+        switch hire {
+        case .smith: "Opens the Forge"
+        case .lamplighter: "+2% gems, longer veins"
+        case .scout: "Leads expeditions"
+        }
+    }
 
     var body: some View {
         let e = model.engine
         let hired = e.isHired(hire)
         let reached = e.state.maxDepth >= hire.depth
-        TavernRow(title: hire.name, badge: hire.role, dimmed: !hired && !reached) {
-            PixelIcon(image: hire == .smith ? Sprites.hammerIcon : hire == .scout ? Sprites.mapIcon : Sprites.shopIcons[.lantern]!, scale: 1.7)
-        } detail: {
-            Text(hire.effect).foregroundStyle(hired ? Theme.text.opacity(0.85) : Theme.muted)
-        } trailing: {
-            if hired {
-                Label("Hired", systemImage: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.green)
-                    .frame(minWidth: 76)
-            } else if !reached {
-                Text("from \(hire.depth) m").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
-                    .frame(minWidth: 76)
-            } else {
-                PriceButton(text: NumberFormat.short(hire.cost), enabled: e.canHire(hire), progress: (e.state.pixels / hire.cost).doubleValue) { model.hire(hire) }
-                    .accessibilityLabel("Hire \(hire.name) for \(NumberFormat.short(hire.cost)) pixels")
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                PixelIcon(image: hire == .smith ? Sprites.hammerIcon : hire == .scout ? Sprites.mapIcon : Sprites.shopIcons[.lantern]!, scale: 1.4)
+                    .frame(width: 22, height: 22)
+                    .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 5))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
+                    .saturation(hired || reached ? 1 : 0).opacity(hired || reached ? 1 : 0.45)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(hire.name.prefix { $0 != " " }).font(.system(size: 11, weight: .bold))
+                    Text(hire.role).font(.system(size: 9)).foregroundStyle(Theme.muted)
+                }
             }
+            Text(brings).font(.system(size: 9.5)).minimumScaleFactor(0.85)
+                .foregroundStyle(hired ? Theme.text.opacity(0.85) : Theme.muted)
+                .frame(height: 12)
+            Group {
+                if hired {
+                    Label("Hired", systemImage: "checkmark").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Theme.green)
+                } else if !reached {
+                    Text("from \(hire.depth) m").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.muted)
+                } else {
+                    Button { model.hire(hire) } label: {
+                        PricePlate(icon: Sprites.nugget, text: NumberFormat.short(hire.cost), affordable: e.canHire(hire),
+                                   progress: (e.state.pixels / hire.cost).doubleValue, height: 20, minWidth: 96)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!e.canHire(hire))
+                    .accessibilityLabel("Hire \(hire.name) for \(NumberFormat.short(hire.cost)) pixels")
+                }
+            }
+            .frame(height: 20)
         }
+        .lineLimit(1)
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
+        .help("\(hire.name): \(hire.effect)")
     }
 }
 
@@ -416,7 +455,7 @@ struct ForgeView: View {
         let e = model.engine
         if !e.isForgeOpen {
             VStack(spacing: 8) {
-                PixelIcon(image: Sprites.hammerIcon, scale: 2.6).opacity(0.7)
+                PixelIcon(image: VillageArt.sprites[.forge]!, scale: 1).saturation(0.3).opacity(0.7)
                 Text("The Forge is cold").font(.system(size: 13, weight: .bold))
                 Text("Hire \(Hire.smith.name), the Smith, at the Tavern (from \(Hire.smith.depth) m). She inlays the gems you find in the pickaxe: every type gives its own bonus, and inlays are kept through the Rebirth.")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
@@ -425,7 +464,7 @@ struct ForgeView: View {
             .padding(.horizontal, 24).frame(maxHeight: .infinity)
         } else {
             let socket = min(selected ?? defaultSocket(e), e.socketCount - 1)
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 SocketStrip(model: model, selected: socket) { selected = $0 }
                 SocketInfo(model: model, socket: socket)
                 ForEach(GemType.allCases) { g in GemRow(model: model, gem: g, socket: socket).frame(maxHeight: .infinity) }
@@ -453,20 +492,20 @@ private struct SocketStrip: View {
                 let set = e.inlay(at: i)
                 Button { if open { select(i) } } label: {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 6).fill(Theme.ironPlate)
+                        RoundedRectangle(cornerRadius: 6).fill(i == selected ? AnyShapeStyle(Theme.iron) : AnyShapeStyle(Theme.ironPlate))
                         if let set {
                             VStack(spacing: 1) {
                                 PixelIcon(image: Sprites.gemIcon(set.gem), scale: 2)
                                 Text(roman(set.grade)).font(.system(size: 8, weight: .heavy, design: .serif)).foregroundStyle(Theme.brass)
                             }
                         } else if open {
-                            Circle().stroke(Theme.iron, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2])).frame(width: 14, height: 14)
+                            Circle().stroke(i == selected ? Theme.muted : Theme.iron, style: StrokeStyle(lineWidth: 1.5, dash: [2, 2])).frame(width: 14, height: 14)
                         } else {
                             Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(Theme.iron)
                         }
                     }
                     .frame(maxWidth: .infinity).frame(height: 38)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(i == selected ? Theme.bronze : Theme.line, lineWidth: i == selected ? 2 : 1))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -475,7 +514,6 @@ private struct SocketStrip: View {
                                          : "Socket \(i + 1): locked")
             }
         }
-        .padding(.horizontal, 2).padding(.bottom, 2)
     }
 
     private func roman(_ n: Int) -> String {
@@ -545,9 +583,10 @@ private struct GemRow: View {
                         .font(.system(size: 9).monospacedDigit()).foregroundStyle(Theme.muted)
                 }
                 HStack(spacing: 3) {
-                    Text(Forge.bonusText(gem) + " per grade").foregroundStyle(Theme.muted)
-                    if missing == 0 {
-                        Text("·").foregroundStyle(Theme.muted)
+                    if missing > 0 {
+                        Text(Forge.bonusText(gem) + " per grade").foregroundStyle(Theme.muted)
+                    } else {
+                        Text(Forge.bonusStat(gem)).foregroundStyle(Theme.muted)
                         Text(p.before).foregroundStyle(Theme.muted)
                         Image(systemName: "arrow.right").font(.system(size: 6, weight: .bold)).foregroundStyle(Theme.muted)
                         Text(p.after).foregroundStyle(Theme.brass).fontWeight(.bold)
@@ -558,14 +597,15 @@ private struct GemRow: View {
             Spacer(minLength: 4)
             if missing > 0 {
                 Text("find \(missing) more").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
-                    .frame(minWidth: 76)
+                    .frame(minWidth: 88)
             } else {
                 PriceButton(text: "\(verb) \(NumberFormat.short(e.inlayCost(gem, socket: socket)))", gems: true,
-                            enabled: e.canInlay(gem, socket: socket)) { model.inlay(gem, socket: socket) }
+                            enabled: e.canInlay(gem, socket: socket),
+                            progress: (e.state.gems / e.inlayCost(gem, socket: socket)).doubleValue, minWidth: 88) { model.inlay(gem, socket: socket) }
                     .accessibilityLabel("\(verb) \(gem.name) in socket \(socket + 1) for \(NumberFormat.short(e.inlayCost(gem, socket: socket))) gems")
             }
         }
-        .padding(.leading, 6).padding(.trailing, 4)
+        .padding(.horizontal, 5)
         .frame(maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
@@ -582,7 +622,7 @@ struct ExpeditionsView: View {
         let e = model.engine
         if !e.isExpeditionOpen {
             VStack(spacing: 8) {
-                PixelIcon(image: Sprites.mapIcon, scale: 2.6).opacity(0.7)
+                PixelIcon(image: VillageArt.sprites[.expeditions]!, scale: 1).saturation(0.3).opacity(0.7)
                 Text("No one to lead the way").font(.system(size: 13, weight: .bold))
                 Text("Hire \(Hire.scout.name), the Scout, at the Tavern (from \(Hire.scout.depth) m). She goes away for 1 to 8 hours, even with your Mac off, and comes back with rare gems for the Forge.")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
@@ -618,7 +658,9 @@ private struct ExpeditionRow: View {
             Text("\(expedition.finds) rare gems · \(String(format: "%.3g", Double(expedition.finds) / (expedition.length / 3600))) an hour")
                 .foregroundStyle(Theme.muted)
         } trailing: {
-            PriceButton(text: "Send", pixels: false, enabled: model.engine.canStartExpedition) { model.startExpedition(expedition) }
+            Button("Send") { model.startExpedition(expedition) }
+                .buttonStyle(PlateButtonStyle(kind: .primary))
+                .disabled(!model.engine.canStartExpedition)
                 .accessibilityLabel("Send Maggra on the \(expedition.name), \(NumberFormat.duration(expedition.length))")
         }
     }
@@ -634,7 +676,7 @@ private struct ExpeditionStatus: View {
         VStack(spacing: 10) {
             Group {
                 if back { Image(systemName: "shippingbox.fill").font(.system(size: 28)).foregroundStyle(Theme.bronze) }
-                else { PixelIcon(image: Sprites.mapIcon, scale: 2.8) }
+                else { PixelIcon(image: VillageArt.sprites[.expeditions]!, scale: 1) }
             }
             Text(back ? "Maggra is back from the \(expedition.name)!" : "Maggra is on the \(expedition.name)")
                 .font(.system(size: 13, weight: .bold))
@@ -688,38 +730,42 @@ struct GuildHallView: View {
     var body: some View {
         let e = model.engine
         let s = e.state
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 7) {
             Text("End the run to open a new shaft. The crew starts again from the surface, stronger for good.")
                 .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
 
-            if e.canRebirth {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "rhombus.fill").foregroundStyle(Theme.bronze)
-                    Text("+\(e.shardsOnOffer) Core Shards").font(.system(size: 18, weight: .bold, design: .rounded))
-                    Spacer()
-                    Text("next in \(e.metersToNextShard) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
-                }
-                Text("+\(Int(Rebirth.passivePerShard * 100) * e.shardsOnOffer)% pixels and gems for good, plus shards to spend on the tree.")
-                    .font(.system(size: 10)).foregroundStyle(Theme.brass).fixedSize(horizontal: false, vertical: true)
-            } else {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text("This run").font(.system(size: 11, weight: .semibold))
+            VStack(alignment: .leading, spacing: 6) {
+                if e.canRebirth {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "rhombus.fill").foregroundStyle(Theme.bronze)
+                        Text("+\(e.shardsOnOffer) Core Shards").font(.system(size: 18, weight: .bold, design: .rounded))
                         Spacer()
-                        Text("\(s.maxDepth) / \(Rebirth.minDepth) m").font(.system(size: 11, weight: .bold).monospacedDigit())
+                        Text("next in \(e.metersToNextShard) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
                     }
-                    ProgressBar(fraction: Double(s.maxDepth) / Double(Rebirth.minDepth))
-                    Text("At \(Rebirth.minDepth) m the Rebirth gives \(Rebirth.shards(forDepth: Rebirth.minDepth)) Core Shards; deeper gives more.")
-                        .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                    Text("+\(Int(Rebirth.passivePerShard * 100) * e.shardsOnOffer)% pixels and gems for good, plus shards to spend on the tree.")
+                        .font(.system(size: 10)).foregroundStyle(Theme.brass).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("This run").font(.system(size: 11, weight: .semibold))
+                            Spacer()
+                            Text("\(s.maxDepth) / \(Rebirth.minDepth) m").font(.system(size: 11, weight: .bold).monospacedDigit())
+                        }
+                        ProgressBar(fraction: Double(s.maxDepth) / Double(Rebirth.minDepth))
+                        Text("At \(Rebirth.minDepth) m the Rebirth gives \(Rebirth.shards(forDepth: Rebirth.minDepth)) Core Shards; deeper gives more.")
+                            .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                    }
                 }
             }
+            .modifier(GroupPlate())
 
             HStack(alignment: .top, spacing: 10) {
                 list("Resets", ["Depth and this run's record", "Pixels and gems", "Upgrades and contracts"])
                 list("Stays", ["Core Shards and the tree", "Gem collection, records", "Settings"])
             }
+            .modifier(GroupPlate())
 
-            Spacer(minLength: 0)
             Button { model.rebirth() } label: {
                 Text(e.canRebirth ? "Rebirth…" : "Rebirth from \(Rebirth.minDepth) m")
                     .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -734,7 +780,7 @@ struct GuildHallView: View {
             .buttonStyle(.plain)
             .disabled(!e.canRebirth)
         }
-        .padding(.horizontal, Space.edge).padding(.bottom, 10)
+        .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 
     private func list(_ title: String, _ items: [String]) -> some View {
@@ -767,7 +813,8 @@ struct ShardTreeView: View {
 
     var body: some View {
         let s = model.engine.state
-        VStack(spacing: 3) {
+        let nodes = ShardNode.allCases
+        VStack(spacing: Space.gap) {
             HStack(spacing: 4) {
                 Text("Lifetime \(s.lifetimeShards): +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted)
@@ -775,17 +822,20 @@ struct ShardTreeView: View {
                 Image(systemName: "rhombus.fill").font(.system(size: 9)).foregroundStyle(Theme.bronze)
                 Text("\(s.shards) to spend").font(.system(size: 10, weight: .bold).monospacedDigit())
             }
-            .padding(.horizontal, 4).padding(.bottom, 2)
-            ForEach(ShardNode.allCases) { node in
-                ShardRow(model: model, node: node)
-                    .frame(maxHeight: .infinity)
+            .padding(.horizontal, 4).frame(height: 16)
+            // Two columns: eight nodes in one would leave no room around the text.
+            ForEach(Array(stride(from: 0, to: nodes.count, by: 2)), id: \.self) { i in
+                HStack(spacing: Space.gap) {
+                    ForEach(nodes[i..<min(i + 2, nodes.count)]) { ShardTile(model: model, node: $0) }
+                }
+                .frame(maxHeight: .infinity)
             }
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 }
 
-private struct ShardRow: View {
+private struct ShardTile: View {
     let model: AppModel
     let node: ShardNode
 
@@ -794,37 +844,40 @@ private struct ShardRow: View {
         let l = e.shardLevel(node)
         let maxed = node.isMaxed(level: l)
         let can = e.canBuy(node)
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 4) {
-                    Text(node.name).font(.system(size: 11, weight: .bold))
-                    LevelChip(text: node.maxLevel.map { "Lv \(l)/\($0)" } ?? "Lv \(l)")
-                }
-                Text(maxed ? node.effect(level: l) : "\(node.effect(level: l)) → \(node.effect(level: l + 1))")
-                    .font(.system(size: 9)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.85)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 4) {
+                Text(node.name).font(.system(size: 11, weight: .bold)).lineLimit(1)
+                Spacer(minLength: 2)
+                LevelChip(text: node.maxLevel.map { "Lv \(l)/\($0)" } ?? "Lv \(l)")
             }
-            Spacer(minLength: 4)
-            Button { model.buyShard(node) } label: {
-                HStack(spacing: 3) {
-                    if !maxed { Image(systemName: "rhombus.fill").font(.system(size: 8)) }
-                    Text(maxed ? "Max" : "\(node.cost(level: l))").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+            HStack(spacing: 6) {
+                Text(maxed ? node.effect(level: l) : node.change(from: l))
+                    .font(.system(size: 9.5).monospacedDigit()).foregroundStyle(Theme.muted)
+                    .lineLimit(2).minimumScaleFactor(0.85)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { model.buyShard(node) } label: {
+                    HStack(spacing: 3) {
+                        if !maxed { Image(systemName: "rhombus.fill").font(.system(size: 8)) }
+                        Text(maxed ? "Max" : "\(node.cost(level: l))").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                    }
+                    .fixedSize()
+                    .padding(.horizontal, 6)
+                    .frame(minWidth: 44, minHeight: 24)
+                    .foregroundStyle(can ? Theme.onAccent : Theme.muted)
+                    .background {
+                        RoundedRectangle(cornerRadius: 6).fill(can ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised))
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(can ? Theme.plateEdge : Theme.line))
+                    }
+                    .contentShape(Rectangle())
                 }
-                .fixedSize()
-                .padding(.horizontal, 8)
-                .frame(minWidth: 50, minHeight: 20)
-                .foregroundStyle(can ? Theme.onAccent : Theme.muted)
-                .background {
-                    RoundedRectangle(cornerRadius: 6).fill(can ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised))
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(can ? Theme.plateEdge : Theme.line))
-                }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .disabled(!can)
+                .accessibilityLabel(maxed ? "\(node.name), maxed" : "Buy \(node.name) for \(node.cost(level: l)) Core Shards")
             }
-            .buttonStyle(.plain)
-            .disabled(!can)
-            .accessibilityLabel(maxed ? "\(node.name), maxed" : "Buy \(node.name) for \(node.cost(level: l)) Core Shards")
+            .frame(height: 26)
         }
-        .padding(.leading, 6).padding(.trailing, 4)
-        .frame(maxHeight: .infinity)
+        .padding(.leading, Space.inset).padding(.trailing, 6)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
     }
@@ -839,52 +892,71 @@ struct RecordsView: View {
     var body: some View {
         let e = model.engine
         let s = e.state
-        VStack(alignment: .leading, spacing: 7) {
-            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 3) {
-                pair("Deepest", "\(s.deepestEver) m", "This run", "\(s.maxDepth) m")
-                pair("Rebirths", "\(s.rebirths)", "Lifetime shards", "\(s.lifetimeShards)")
-                pair("Total pixels", NumberFormat.short(s.totalPixels), "Total gems", NumberFormat.short(s.totalGems))
-                pair("Layers dug", "\(s.layersBroken)", "Manual hits", "\(s.manualHits)")
-                pair("Play time", NumberFormat.duration(s.playTime), "Gems/s (est.)", NumberFormat.rate(e.expectedGemsPerSecond))
+        let gemRate = e.expectedGemsPerSecond
+        VStack(spacing: Space.gap) {
+            HStack(spacing: 18) {
+                column([("Deepest", "\(s.deepestEver) m"), ("Rebirths", "\(s.rebirths)"), ("Total pixels", NumberFormat.short(s.totalPixels)),
+                        ("Layers dug", "\(s.layersBroken)"), ("Play time", NumberFormat.duration(s.playTime))])
+                column([("This run", "\(s.maxDepth) m"), ("Lifetime shards", "\(s.lifetimeShards)"), ("Total gems", NumberFormat.short(s.totalGems)),
+                        ("Manual hits", "\(s.manualHits)"),
+                        ("Gems/s (est.)", !gemRate.isZero && gemRate.doubleValue < 0.001 ? "< 0.001" : NumberFormat.rate(gemRate))])
             }
-            .font(.system(size: 10))
+            .modifier(GroupPlate())
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) {
                 ForEach(Dwarf.crew) { d in
                     let on = e.level(.squad) >= d.joinsAtSquadLevel
-                    HStack(spacing: 6) {
-                        PixelIcon(image: Sprites.dwarfFaces[d.id], scale: 0.85)
+                    HStack(spacing: 7) {
+                        PixelIcon(image: Sprites.dwarfFaces[d.id], scale: 1)
                             .saturation(on ? 1 : 0).opacity(on ? 1 : 0.4)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(d.name).font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                            Text(on ? d.role : "Crew Lv \(d.joinsAtSquadLevel)").font(.system(size: 9)).foregroundStyle(Theme.muted)
+                            Text(d.name).font(.system(size: 10.5, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+                            Text(on ? d.role : "Crew Lv \(d.joinsAtSquadLevel)").font(.system(size: 9.5)).foregroundStyle(Theme.muted)
                         }
                         Spacer(minLength: 0)
                     }
                 }
             }
+            .modifier(GroupPlate())
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 6) {
                 ForEach(GemType.allCases) { g in
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         PixelIcon(image: Sprites.gemIcon(g), scale: 1.3)
                         Text(g.name).font(.system(size: 10)).foregroundStyle(Theme.muted)
                         Spacer(minLength: 0)
                         Text("\(s.gemsFound[g] ?? 0)").font(.system(size: 10, weight: .bold).monospacedDigit())
                     }
+                    .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
+            .modifier(GroupPlate())
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
 
-    private func pair(_ k1: String, _ v1: String, _ k2: String, _ v2: String) -> some View {
-        GridRow {
-            Text(k1).foregroundStyle(Theme.muted)
-            Text(v1).fontWeight(.bold).monospacedDigit().gridColumnAlignment(.trailing)
-            Text(k2).foregroundStyle(Theme.muted).padding(.leading, 8)
-            Text(v2).fontWeight(.bold).monospacedDigit().gridColumnAlignment(.trailing)
+    private func column(_ rows: [(String, String)]) -> some View {
+        VStack(spacing: 5) {
+            ForEach(rows, id: \.0) { row in
+                HStack(spacing: 4) {
+                    Text(row.0).foregroundStyle(Theme.muted)
+                    Spacer(minLength: 0)
+                    Text(row.1).fontWeight(.bold).monospacedDigit()
+                }
+                .font(.system(size: 10.5)).lineLimit(1)
+            }
         }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The plate behind a group of facts (Guild Hall, Records).
+private struct GroupPlate: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
     }
 }

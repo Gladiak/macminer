@@ -42,6 +42,8 @@ struct LookRecap: Equatable {
     let purchasesWaiting: Int
     let aleReady: Bool
     let expeditionBack: Bool
+    /// What "Auto Spend best" did meanwhile (nil when it is off).
+    let auto: SpendReport?
 }
 
 struct Toast: Identifiable, Equatable {
@@ -68,6 +70,8 @@ final class AppModel {
     var barMode: BarMode { didSet { defaults.set(barMode.rawValue, forKey: "barMode"); onBarChange?() } }
     var quality: GraphicsQuality { didSet { defaults.set(quality.rawValue, forKey: "quality"); scene?.quality = quality } }
     var notifyRareGems: Bool { didSet { defaults.set(notifyRareGems, forKey: "notifyRare"); if notifyRareGems { requestNotifications() } } }
+    /// "Auto Spend best": the engine plays by itself while the popover is closed.
+    var autoSpend: Bool { didSet { defaults.set(autoSpend, forKey: "autoSpend"); autoReport = SpendReport(); onBarChange?() } }
     var launchAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -83,6 +87,9 @@ final class AppModel {
 
     /// When the popover was last closed, with the counters to compare against.
     @ObservationIgnored private var lastLook: (date: Date, depth: Int, pixels: Big, gems: Big)?
+    /// What "Auto Spend best" did since the popover was closed.
+    @ObservationIgnored private var autoReport = SpendReport()
+    @ObservationIgnored private var lastAuto = Date.distantPast
     @ObservationIgnored private var recapTask: Task<Void, Never>?
     /// Shorter gaps get no summary.
     static let recapMinimum: Double = 10 * 60
@@ -103,6 +110,8 @@ final class AppModel {
         barMode = BarMode(rawValue: UserDefaults.standard.string(forKey: "barMode") ?? "") ?? .pixels
         quality = GraphicsQuality(rawValue: UserDefaults.standard.string(forKey: "quality") ?? "") ?? .high
         notifyRareGems = UserDefaults.standard.object(forKey: "notifyRare") as? Bool ?? false
+
+        autoSpend = UserDefaults.standard.bool(forKey: "autoSpend")
 
         var state = GameState()
         var error: String?
@@ -148,6 +157,10 @@ final class AppModel {
         } else if dt > 0 {
             engine.tick(dt)
         }
+        if autoSpend, !isPopoverOpen, now.timeIntervalSince(lastAuto) >= AutoSpend.interval {
+            lastAuto = now
+            autoReport.merge(engine.autoSpend())
+        }
         if now.timeIntervalSince(lastSave) >= 30 { save() }
         onBarChange?()
     }
@@ -165,6 +178,7 @@ final class AppModel {
         let s = engine.state
         lastLook = (Date(), s.maxDepth, s.totalPixels, s.totalGems)
         recap = nil
+        autoReport = SpendReport()
     }
 
     /// Called when the popover opens: a short summary if it stayed closed for a while.
@@ -177,7 +191,8 @@ final class AppModel {
                           pixels: s.totalPixels - look.pixels, gems: s.totalGems - look.gems,
                           contractsReady: e.contractsReady, rebirthReady: e.canRebirth,
                           purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
-                          expeditionBack: e.isExpeditionBack)
+                          expeditionBack: e.isExpeditionBack,
+                          auto: autoSpend ? autoReport : nil)
         recapTask?.cancel()
         recapTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(12))
@@ -219,6 +234,7 @@ final class AppModel {
         if let skView { return skView }
         let v = SKView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
         v.ignoresSiblingOrder = false
+        v.focusRingType = .none
         v.allowsTransparency = false
         v.preferredFramesPerSecond = quality.framesPerSecond
         let s = MineScene(engine: engine)
@@ -495,7 +511,7 @@ final class AppModel {
 
     /// Maggra is back: worth a notification when the popover is closed (same setting as rare gems).
     private func notifyExpedition() {
-        guard notifyRareGems, canNotify, !isPopoverOpen else { return }
+        guard notifyRareGems, canNotify, !isPopoverOpen, !autoSpend else { return }
         let c = UNMutableNotificationContent()
         c.title = "Maggra is back!"
         c.body = "Her pack of rare gems is waiting in the Village."

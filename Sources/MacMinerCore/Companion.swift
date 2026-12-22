@@ -10,15 +10,34 @@ public struct SpendReport: Sendable, Equatable {
     /// The best next purchase that could not be afforded, with the amount still missing.
     public var savingFor: (name: String, missing: Big, gems: Bool)?
 
+    /// Only "Auto Spend best" pours a round and sends Maggra away.
+    public var rounds = 0
+    public var expeditionsSent = 0
+
+    public init() {}
+
     public var purchases: Int { bought.reduce(0) { $0 + $1.count } }
 
     mutating func add(_ name: String) {
         if let i = bought.firstIndex(where: { $0.name == name }) { bought[i].count += 1 } else { bought.append((name, 1)) }
     }
 
+    /// Adds what a later round did; what it is saving for is the latest.
+    public mutating func merge(_ o: SpendReport) {
+        for (name, count) in o.bought {
+            if let i = bought.firstIndex(where: { $0.name == name }) { bought[i].count += count } else { bought.append((name, count)) }
+        }
+        contractsClaimed += o.contractsClaimed
+        rounds += o.rounds
+        expeditionsSent += o.expeditionsSent
+        expedition = o.expedition ?? expedition
+        savingFor = o.savingFor
+    }
+
     public static func == (a: SpendReport, b: SpendReport) -> Bool {
         a.bought.map(\.name) == b.bought.map(\.name) && a.bought.map(\.count) == b.bought.map(\.count)
             && a.contractsClaimed == b.contractsClaimed && a.expedition == b.expedition
+            && a.rounds == b.rounds && a.expeditionsSent == b.expeditionsSent
     }
 }
 
@@ -34,9 +53,10 @@ extension GameEngine {
     /// affordable, and stops to save up when it is not (the "Best buy!" rule). Pixels go to upgrades and
     /// dwarf training, gems to upgrades and Forge inlays; specialists are hired as soon as possible.
     /// The Elevator and the Round of ale are left to the player.
-    /// `tavern` and `forge` exist for the simulations that compare the game without those features.
+    /// `tavern` and `forge` exist for the simulations that compare the game without those features;
+    /// `pixels: false` leaves upgrades and training alone while pixels are being saved ("Auto Spend best").
     @discardableResult
-    public func spendBest(tavern: Bool = true, forge: Bool = true, claimContracts: Bool = true) -> SpendReport {
+    public func spendBest(tavern: Bool = true, forge: Bool = true, claimContracts: Bool = true, pixels: Bool = true) -> SpendReport {
         var r = SpendReport()
         if claimContracts {
             for c in state.contracts where c.isComplete(state) { if claimContract(c.id) { r.contractsClaimed += 1 } }
@@ -45,7 +65,7 @@ extension GameEngine {
         if tavern {
             for h in Hire.allCases where canHire(h) && (forge || h != .smith) { hire(h); r.add(h.name) }
         }
-        while true {
+        while pixels {
             let up = bestBuy(in: .pixels)
             let upScore = up.flatMap { buyScore($0) } ?? 0
             if tavern, let best = Dwarf.crew.compactMap({ d in trainingScore(d).map { (d, $0) } }).max(by: { $0.1 < $1.1 }),
