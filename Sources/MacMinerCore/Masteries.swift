@@ -10,7 +10,7 @@ public enum Mastery: String, CaseIterable, Codable, Sendable, Identifiable {
     /// Levels in the branch before its last node opens.
     public static let capstoneLevels = 8
     /// Meters from the start of a shaft in which the branch can still be changed.
-    static let window = 100
+    public static let window = 100
 
     public var id: String { rawValue }
     public var nodes: [MasteryNode] { MasteryNode.allCases.filter { $0.mastery == self } }

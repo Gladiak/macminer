@@ -17,6 +17,9 @@ public enum Weakness: Int, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// For the line above the health bar.
+    public var short: String { ["explosions", "the Dig order", "ale", "a work shift", "clicks"][rawValue] }
+
     /// How much more it feels it.
     public var factor: Double {
         switch self {
@@ -34,6 +37,8 @@ public enum Ancient {
     static let toughness = 40.0
     /// Rare gems it leaves, on top of the common ones.
     static let finds = 6
+    /// Meters above it from which the crew can prepare.
+    static let warning = 25
 
     public static func isAt(_ depth: Int) -> Bool { depth > 0 && depth % spacing == 0 }
     public static func next(from depth: Int) -> Int { max(1, (max(0, depth) + spacing - 1) / spacing) * spacing }
@@ -41,6 +46,8 @@ public enum Ancient {
 
 extension GameEngine {
     public var isAncient: Bool { Ancient.isAt(state.depth) }
+    /// Close enough to get ready for it.
+    public var isAncientNear: Bool { Ancient.next(from: state.depth) - state.depth <= Ancient.warning }
 
     /// The name on the plate: "Ancient Stone Troll".
     public func guardianName(at depth: Int) -> String? {

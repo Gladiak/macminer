@@ -262,7 +262,7 @@ final class MineScene: SKScene {
 
     private func h(_ a: Int, _ b: Int, _ s: Int) -> Double { Tiles.h(a, b, s) }
 
-    private func biome(_ r: Int) -> Biome { Biome.at(depth: max(0, r)) }
+    private func biome(_ r: Int) -> Biome { Biome.at(depth: max(0, r), mine: engine.mine) }
 
     // MARK: Engine events
 
@@ -305,14 +305,14 @@ final class MineScene: SKScene {
             shake = 5
             blast(cx, Double(engine.state.depth * T + 2))
         case let .guardianFelled(g, depth, _, _):
-            let look = GuardianArt.look(g)
+            let glow = GuardianArt.glow(g, in: engine.mine)
             pip.cheer()
             flash = 1
             shake = 4
             crumble(g, depth: depth)
             slow = calm ? 0 : 0.7
-            ring = (Double(depth * T + 18), 0, look.glow)
-            for r in 0..<3 { burst(cx, Double((depth + r) * T + 6), 26, [look.glow, RGBA(0xFFFFFF), RGBA(0x8D9494), RGBA(0x515862)], 1.8) }
+            ring = (Double(depth * T + 18), 0, glow)
+            for r in 0..<3 { burst(cx, Double((depth + r) * T + 6), 26, [glow, RGBA(0xFFFFFF), RGBA(0x8D9494), RGBA(0x515862)], 1.8) }
         case let .weakSpotStruck(column, streak, _, find):
             let x = Double(Self.OX + (Self.shaft[0] + column) * T + 6), y = Double(engine.state.depth * T + 4)
             burst(x, y, 24, [RGBA(0xFFD36B), RGBA(0xFFFFFF), RGBA(0xFFF3C4)], 1.5)
@@ -373,7 +373,7 @@ final class MineScene: SKScene {
 
     /// Each block shatters into chunks (9 of 4×4, or 4 of 6×6) that fly off and fall back.
     private func shatter(_ r: Int, _ c: Int, pieces: Int = 3) {
-        let slab = MineArt.slab(MineLayers.biome(row: r, column: c), variant: Int(h(r, c, 1) * 16), surface: true,
+        let slab = MineArt.slab(MineLayers.biome(row: r, column: c, mine: engine.mine), variant: Int(h(r, c, 1) * 16), surface: true,
                                 meadow: r == MineLayers.top(column: c, depth: 0))
         var img = PixelImage(width: Self.T, height: Self.T)
         for y in 0..<Self.T {
@@ -434,7 +434,7 @@ final class MineScene: SKScene {
 
     /// A guardian breaks into pieces of its own face, thrown away from the middle.
     private func crumble(_ g: Guardian, depth: Int) {
-        let face = GuardianArt.draw(g, eyes: .shut), side = GuardianArt.size / 2, s = 4
+        let face = GuardianArt.draw(g, eyes: .shut, mine: engine.mine, phases: Ancient.isAt(depth) ? 0 : nil), side = GuardianArt.size / 2, s = 4
         var img = PixelImage(width: side, height: side)
         for y in 0..<side { for x in 0..<side { img[x, y] = face[x * 2, y * 2] } }
         let left = Double(Self.OX + Self.shaft[0] * Self.T), top = Double(depth * Self.T)
@@ -586,7 +586,7 @@ final class MineScene: SKScene {
         slow = max(0, slow - dt)
         let camera = camY
         step(slow > 0 ? dt * 0.3 : dt)
-        ambience.step(dt, style: biome(engine.state.depth).style, tunnel: engine.tunnel, scroll: camY - camera, visit: engine.visit, calm: calm)
+        ambience.step(dt, look: biome(engine.state.depth).look, tide: engine.mine == .sunken && engine.isHighTide, tunnel: engine.tunnel, scroll: camY - camera, visit: engine.visit, calm: calm)
         lights.removeAll(keepingCapacity: true)
         drawMid()
         showRewards()
@@ -686,13 +686,15 @@ final class MineScene: SKScene {
         let D = engine.state.depth
         layers.updateTerrain(engine: engine, cy: cy, impact: hitFlash > 0.55)
         layers.updateBackdrop(camera: camY, shift: scrollRest)
-        layers.glints(depth: D, cy: cy) { style, index, x, y in
-            MineArt.glint(&mid, style: style, index: index, x, y, clock: t)
+        layers.glints(depth: D, cy: cy) { look, index, x, y in
+            let style = look % 5
+            MineArt.glint(&mid, look: look, index: index, x, y, clock: t)
             // Treasures in the walls breathe light: lanterns, crystals, lava, gold.
             guard style > 0 else { return }
             let slowBreath = 0.5 + 0.5 * sin(t * 1.1 + Double(index) * 2.1)
+            let color = RGBA([0, 0xFFB550, index % 2 == 0 ? 0x2FD6E8 : 0xB46CFF, 0xFF7A20, 0xFFDA62][style])
             lights.append(Light(x: Double(x), y: Double(y), r: [0, 30, 26, 30, 24][style],
-                                col: RGBA([0, 0xFFB550, index % 2 == 0 ? 0x2FD6E8 : 0xB46CFF, 0xFF7A20, 0xFFDA62][style]), i: 0.35 + 0.35 * slowBreath))
+                                col: look < 5 ? color : Grade.of(look).apply(color), i: 0.35 + 0.35 * slowBreath))
         }
         let lamp = { (x: Double, y: Double, r: Double, col: RGBA, i: Double) in self.lights.append(Light(x: x, y: y, r: r, col: col, i: i)) }
         if engine.tunnel == .cellar { ambience.mushrooms(&mid, amount: 1, clock: t, light: lamp) }
@@ -712,11 +714,11 @@ final class MineScene: SKScene {
             lights.append(Light(x: Double(torch.x), y: Double(y - 7), r: 40, col: RGBA(0xFF9A40), i: 0.75 + 0.1 * sin(t * 9 + Double(torch.row))))
         }
 
-        if let g = layers.updateGuardian(depth: D, cy: cy, hit: hitFlash, clock: t), g.awake {
+        if let g = layers.updateGuardian(depth: D, cy: cy, hit: hitFlash, clock: t, phase: engine.ancientPhase), g.awake {
             let look = GuardianArt.look(g.kind)
             lights.append(Light(x: Double(Self.W / 2), y: Double(g.y + 17), r: 30, col: RGBA(0xFFD89A), i: 0.4))
             for e in look.eyes {
-                lights.append(Light(x: Double(OX + Self.shaft[0] * T + e.x / 2), y: Double(g.y + e.y / 2), r: 13, col: look.glow,
+                lights.append(Light(x: Double(OX + Self.shaft[0] * T + e.x / 2), y: Double(g.y + e.y / 2), r: 13, col: GuardianArt.glow(g.kind, in: engine.mine),
                                     i: 0.55 + 0.15 * sin(t * 2.2) + hitFlash * 0.4))
             }
         }
@@ -761,7 +763,7 @@ final class MineScene: SKScene {
 
         let crew = engine.crew
         let leadY = Int(minerY.rounded()) - cy + T
-        layers.updateCrew(crew, tier: PickaxeTier.at(level: engine.level(.pickaxe)),
+        layers.updateCrew(crew, tier: PickaxeTier.at(level: engine.level(.pickaxe)), look: engine.state.late.look,
                           sequence: crewSequence, leadY: leadY)
         dwarfSpots.removeAll(keepingCapacity: true)
         for dwarf in crew where MinerArt.stations.indices.contains(dwarf.id) {

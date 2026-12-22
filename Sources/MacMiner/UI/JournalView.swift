@@ -9,10 +9,14 @@ struct JournalView: View {
     /// Days back from the latest one, and the page shown (nil: the first not read).
     @State private var back = 0
     @State private var number: Int?
+    /// Whose pages: every mountain had a company of its own.
+    @State private var story: Mine
 
     init(model: AppModel, part: Part? = nil) {
         self.model = model
         _part = State(initialValue: part ?? (model.engine.newPages > 0 ? .pages : .days))
+        let e = model.engine
+        _story = State(initialValue: Mine.allCases.first { e.pagesRead(in: $0) < e.pagesFound(in: $0) } ?? .old)
     }
 
     private var days: [(day: Date, entries: [JournalEntry])] {
@@ -31,7 +35,19 @@ struct JournalView: View {
                 pager
             }
             .frame(height: 22)
-            if part == .days { crew } else { lost }
+            if part == .days { crew } else {
+                if model.engine.areMinesOpen {
+                    HStack {
+                        Segmented(options: Mine.allCases, selection: Binding(get: { story }, set: { story = $0; number = nil }), compact: true) { m in
+                            let new = model.engine.pagesFound(in: m) - model.engine.pagesRead(in: m)
+                            return m.name + (new > 0 ? " · \(new) new" : "")
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(height: 20)
+                }
+                lost
+            }
         }
         .padding(.horizontal, Space.edge).padding(.bottom, 8)
     }
@@ -39,11 +55,11 @@ struct JournalView: View {
     // MARK: Turning pages
 
     private var pager: some View {
-        let count = part == .days ? days.count : model.engine.pagesFound
+        let count = part == .days ? days.count : model.engine.pagesFound(in: story)
         let at = part == .days ? count - 1 - back : shownPage - 1
         return HStack(spacing: 6) {
             turn("chevron.left", "Earlier", at > 0) { if part == .days { back += 1 } else { number = shownPage - 1 } }
-            Text(part == .days ? days.indices.contains(back) ? Self.name(days[back].day) : "Today" : "\(shownPage) of \(LostPage.all.count)")
+            Text(part == .days ? days.indices.contains(back) ? Self.name(days[back].day) : "Today" : "\(shownPage) of \(model.engine.pages(in: story).count)")
                 .font(.system(size: 10.5, weight: .semibold).monospacedDigit()).frame(minWidth: 66)
             turn("chevron.right", "Later", at < count - 1) { if part == .days { back -= 1 } else { number = shownPage + 1 } }
         }
@@ -101,14 +117,15 @@ struct JournalView: View {
 
     private var shownPage: Int {
         let e = model.engine
-        return max(1, min(e.pagesFound, number ?? (e.newPages > 0 ? e.state.pagesRead + 1 : e.pagesFound)))
+        let found = e.pagesFound(in: story), read = e.pagesRead(in: story)
+        return max(1, min(found, number ?? (read < found ? read + 1 : found)))
     }
 
     @ViewBuilder private var lost: some View {
-        let e = model.engine
+        let e = model.engine, found = e.pagesFound(in: story), all = e.pages(in: story)
         VStack(alignment: .leading, spacing: 8) {
-            if e.pagesFound > 0 {
-                let p = LostPage.all[shownPage - 1]
+            if found > 0 {
+                let p = all[shownPage - 1]
                 HStack(alignment: .firstTextBaseline) {
                     Text(p.title).font(.system(size: 15, weight: .bold, design: .serif)).foregroundStyle(Theme.brass)
                     Spacer()
@@ -118,12 +135,11 @@ struct JournalView: View {
                 Text(p.text(bird: e.state.pipName)).font(.system(size: 13, design: .serif)).lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Text(shownPage < e.pagesFound ? "Ninth Company, the clerk"
-                    : e.pagesFound < LostPage.all.count ? "Ninth Company, the clerk · the next page lies deeper" : "Ninth Company, the clerk · the last page")
+                Text(author + (shownPage < found ? "" : found < all.count ? " · the next page lies deeper" : " · the last page"))
                     .font(.system(size: 10, design: .serif)).italic().foregroundStyle(Theme.muted)
             } else {
                 Spacer()
-                Text("Nothing yet. Somebody dug here before us: keep an eye on the rubble.")
+                Text(story == .old ? "Nothing yet. Somebody dug here before us: keep an eye on the rubble." : "Nothing yet. Open a shaft at \(story.name) and keep an eye on the rubble.")
                     .font(.system(size: 13, design: .serif)).italic().multilineTextAlignment(.center).foregroundStyle(Theme.muted)
                     .frame(maxWidth: .infinity)
                 Spacer()
@@ -137,11 +153,19 @@ struct JournalView: View {
         .onChange(of: shownPage) { read() }
     }
 
+    private var author: String {
+        switch story {
+        case .old: "Ninth Company, the clerk"
+        case .frozen: "Fourth Company, the cook"
+        case .sunken: "The bell ringer of the Sunken Mine"
+        }
+    }
+
     private func read() {
         // Pin the page first: reading it would move "the first not read" on.
         let n = shownPage
         number = n
-        model.engine.readPages(upTo: n)
+        model.engine.readPages(in: story, upTo: n)
     }
 }
 

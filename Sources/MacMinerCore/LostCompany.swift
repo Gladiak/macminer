@@ -75,6 +75,6 @@ public struct LostPage: Sendable, Identifiable {
 
 extension GameEngine {
     public var pagesFound: Int { LostPage.found(deepest: state.deepestEver) }
-    /// Pages found and not read yet.
-    public var newPages: Int { max(0, pagesFound - state.pagesRead) }
+    /// Pages found and not read yet, in every mountain.
+    public var newPages: Int { Mine.allCases.reduce(0) { $0 + max(0, pagesFound(in: $1) - pagesRead(in: $1)) } }
 }

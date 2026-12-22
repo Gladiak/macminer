@@ -6,13 +6,16 @@ import SpriteKit
 @MainActor
 final class Ambience {
     private struct Mote { var x, y, vx, vy, life, age: Double; var kind: Kind; var col: RGBA }
-    private enum Kind { case leaf, drop, splash, crystal, ember, gold, spore }
+    private enum Kind { case leaf, drop, splash, crystal, ember, gold, spore, snow, bubble }
 
     private var motes: [Mote] = []
     private var debt = 0.0
     /// How much the visitor of the moment shows, 0…1.
     private var presence = 0.0
     private var shown: Visit?
+    /// How far the tide has come in, 0…1, and the height of the water in art pixels.
+    private var water = 0.0
+    private static let waterline = 64.0
 
     /// Snapshots only: a fixed hour of the day.
     static var fixedHour: Double?
@@ -38,13 +41,14 @@ final class Ambience {
 
     // MARK: Motion
 
-    private func rate(_ style: Int, _ t: Tunnel) -> Double {
-        t == .river ? 9 : [2.2, 1.6, 5, 9, 5][style] * (t == .gemGallery ? 1.6 : 1)
+    private func rate(_ look: Int, _ t: Tunnel) -> Double {
+        let style = look % 5
+        return t == .river ? 9 : look >= 10 ? 4 : look >= 5 ? [9, 5, 5, 8, 7][style] : [2.2, 1.6, 5, 9, 5][style] * (t == .gemGallery ? 1.6 : 1)
     }
 
-    func step(_ dt: Double, style: Int, tunnel: Tunnel, scroll: Double, visit: Visit?, calm: Bool) {
+    func step(_ dt: Double, look: Int, tide: Bool, tunnel: Tunnel, scroll: Double, visit: Visit?, calm: Bool) {
         let W = Double(MineScene.W), H = Double(MineScene.H)
-        debt += dt * rate(style, tunnel) * (calm ? 0.4 : 1)
+        debt += dt * rate(look, tunnel) * (calm ? 0.4 : 1)
         while debt >= 1 {
             debt -= 1
             guard motes.count < 90 else { continue }
@@ -60,14 +64,18 @@ final class Ambience {
                 add(.spore, x: x, y: .random(in: 40..<H), vx: .random(in: -2...2), vy: .random(in: -7 ... -3), life: 6, Bool.random() ? 0x7DF0B4 : 0xA8F5D8)
                 continue
             }
-            switch style {
+            switch look {
             case 0: add(.leaf, x: x, y: -2, vx: .random(in: -4...4), vy: .random(in: 7...13), life: 14, [0x93AF3E, 0xC3905E, 0xD9A23A][Int.random(in: 0...2)])
             case 1: add(.drop, x: .random(in: 28...156), y: -2, vy: 62, life: 3, 0xB7D2D7)
             case 2: add(.crystal, x: x, y: .random(in: 0..<H), vx: .random(in: -1...1), vy: .random(in: -5 ... -2), life: 5, Bool.random() ? 0x63F9EE : 0xE39CFD)
             case 3: add(.ember, x: x, y: H + 2, vx: .random(in: -4...4), vy: .random(in: -26 ... -12), life: 6, [0xFF7716, 0xFFC337, 0xED3C0E][Int.random(in: 0...2)])
+            case 5...7, 9: add(.snow, x: x, y: -2, vx: .random(in: -3...5), vy: .random(in: 9...17), life: 12, [0xFFFFFF, 0xDDEBF7, 0xBFD6EA][Int.random(in: 0...2)])
+            case 8: add(.ember, x: x, y: H + 2, vx: .random(in: -4...4), vy: .random(in: -22 ... -10), life: 6, [0x5FD8FF, 0xB4F2FF, 0x3A9BE0][Int.random(in: 0...2)])
+            case 10...: add(.bubble, x: x, y: H + 2, vx: .random(in: -1...1), vy: .random(in: -16 ... -8), life: 12, look == 13 ? 0xE6FFF6 : 0xA8E4EE)
             default: add(.gold, x: x, y: .random(in: 0..<H), vx: .random(in: -2...2), vy: .random(in: -6...3), life: 5, 0xFFDA62)
             }
         }
+        water = max(0, min(1, water + (tide ? dt : -dt) * 0.35))
         var i = motes.count - 1
         while i >= 0 {
             var m = motes[i]
@@ -82,6 +90,8 @@ final class Ambience {
                     m.life = 0
                 }
             }
+            // Bubbles end at the surface when the water is in.
+            if m.kind == .bubble, water > 0.5, m.y < Self.waterline { m.life = 0 }
             if m.kind == .splash { m.vy += 90 * dt }
             motes[i] = m
             if m.age >= m.life || m.y > H + 4 || m.y < -6 { motes.remove(at: i) }
@@ -95,6 +105,16 @@ final class Ambience {
     // MARK: Drawing
 
     func draw(_ c: inout PixelCanvas, clock t: Double, light: (_ x: Double, _ y: Double, _ r: Double, _ col: RGBA, _ i: Double) -> Void) {
+        if water > 0 {
+            // The tide comes in from below, up to the boots of the higher terraces.
+            let base = Double(c.height) + 3 - (Double(c.height) + 3 - Self.waterline) * water
+            for x in 0..<c.width {
+                let y = Int((base + sin(Double(x) * 0.13 + t * 1.3) * 1.2 + sin(Double(x) * 0.05 - t * 0.7) * 1.1).rounded())
+                c.fill(x, y + 1, 1, max(0, c.height - y - 1), RGBA(0x1C7C9C).alpha(0.3))
+                c.plot(x, y, RGBA(0x9FEDF2).alpha(0.75))
+                if (x + Int(t * 5)) % 23 < 5 { c.plot(x, y + 3, RGBA(0x9FEDF2).alpha(0.3)) }
+            }
+        }
         for m in motes {
             let x = Int(m.x.rounded()), y = Int(m.y.rounded())
             let fade = min(1, m.age * 2) * min(1, (m.life - m.age) * 1.2)
@@ -102,6 +122,10 @@ final class Ambience {
             case .leaf: c.fill(x, y, sin(m.age * 5) > 0 ? 2 : 1, 1, m.col.alpha(0.8 * fade))
             case .drop: c.fill(x, y - 2, 1, 3, m.col.alpha(0.55)); c.plot(x, y, m.col.alpha(0.9))
             case .splash: c.plot(x, y, m.col.alpha(0.8))
+            case .snow: c.plot(x, y, m.col.alpha(0.9 * fade)); if m.vy > 14 { c.plot(x + 1, y, m.col.alpha(0.5 * fade)) }
+            case .bubble:
+                c.plot(x, y, m.col.alpha(0.7 * fade))
+                if m.vy < -12 { c.plot(x + 1, y - 1, m.col.alpha(0.7 * fade)); c.plot(x + 1, y, m.col.alpha(0.3 * fade)); c.plot(x, y - 1, m.col.alpha(0.3 * fade)) }
             case .crystal, .gold, .spore:
                 let k = fade * (0.55 + 0.45 * sin(t * 3 + m.x))
                 c.plot(x, y, m.col.alpha(k))

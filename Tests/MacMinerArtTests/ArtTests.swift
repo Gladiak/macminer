@@ -90,4 +90,23 @@ struct ArtTests {
         let mixed = (-1...15).filter { MineLayers.biome(row: start - 1, column: $0) == below }.count
         #expect(mixed > 0 && mixed < 17)
     }
+
+    @Test("The other mountains have blocks, walls and guardians of their own")
+    @MainActor func mountains() {
+        for depth in [0, 50, 200, 500, 1000] {
+            #expect(Set(Mine.allCases.map { MineArt.slab(Biome.at(depth: depth, mine: $0), variant: 3, surface: true).pixels }).count == 3)
+            #expect(Set(Mine.allCases.map { MineArt.wall(look: Biome.at(depth: depth, mine: $0).look).pixels }).count == 3)
+        }
+        #expect(Set(Mine.allCases.map { GuardianArt.draw(.wyrm, eyes: .open, mine: $0).pixels }).count == 3)
+        // An ancient loses a jewel with every phase.
+        #expect(Set((0...3).map { GuardianArt.draw(.warden, eyes: .open, phases: $0).pixels }).count == 4)
+    }
+
+    @Test("Every find has a drawing, and every rank a pickaxe")
+    @MainActor func finds() {
+        #expect(Set(Find.allCases.map { FindArt.icons[$0]!.pixels }).count == Find.allCases.count)
+        for f in Find.allCases { #expect(FindArt.icons[f]!.pixels.filter { $0.a > 0 }.count > 30, "\(f.name)") }
+        #expect(Set(PickaxeLook.allCases.map { Sprites.pickaxe($0).pixels }).count == PickaxeLook.allCases.count)
+        #expect(Set(PickaxeLook.allCases.map { MinerArt.frame(id: 0, phase: 0.6, tier: .gold, look: $0).pixels }).count == PickaxeLook.allCases.count)
+    }
 }

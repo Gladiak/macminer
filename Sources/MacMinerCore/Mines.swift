@@ -8,9 +8,9 @@ public enum Mine: String, CaseIterable, Codable, Sendable, Identifiable, CodingK
     /// Depth ever reached to travel.
     public static let depth = 1000
     /// Core Shards of a shaft dug elsewhere.
-    static let elsewhere = 1.25
+    public static let elsewhere = 1.25
     /// Frostpeak: the crew's pace when cold and when warm.
-    static let cold = 0.8, warm = 1.5
+    public static let cold = 0.8, warm = 1.5
     /// Sunken Mine: seconds of each tide, and what it does.
     static let tide = 5400.0, lowDamage = 1.3, highDamage = 0.8, highGems = 2.0
 

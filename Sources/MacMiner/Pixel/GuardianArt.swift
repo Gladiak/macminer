@@ -76,6 +76,45 @@ enum GuardianArt {
 
     // MARK: Drawing
 
+    /// The color of the eyes in each mountain.
+    static func glow(_ g: Guardian, in mine: Mine) -> RGBA {
+        mine == .old ? look(g).glow : Grade.of(mine.look + g.rawValue + 1).apply(look(g).glow)
+    }
+
+    /// `phases`: an ancient, with that many jewels still lit on its crown.
+    static func draw(_ g: Guardian, eyes: Eyes, mine: Mine = .old, phases: Int? = nil) -> PixelImage {
+        let plain = draw(g, eyes: eyes)
+        guard mine != .old || phases != nil else { return plain }
+        var c = PixelCanvas(width: size, height: size)
+        c.blit(mine == .old ? plain : Grade.of(mine.look + g.rawValue + 1).apply(plain), 0, 0)
+        if let phases { ancient(&c, phases: phases, glow: glow(g, in: mine)) }
+        return c.image
+    }
+
+    /// Older than the mountain: a crown with a jewel for each phase, and runes down the cheeks.
+    private static func ancient(_ c: inout PixelCanvas, phases: Int, glow: RGBA) {
+        for (x, h) in [(12, 6), (24, 9), (36, 12), (48, 9), (60, 6)] {
+            for j in 0..<h { let w = max(1, (h - j) / 3 + 1); c.fill(x - w - 1, 13 - j, w * 2 + 3, 1, ink) }
+            for j in 0..<h - 1 { let w = max(0, (h - j) / 3); c.fill(x - w, 13 - j, w * 2 + 1, 1, gold[j > h / 2 ? 5 : 4]); c.plot(x + w, 13 - j, gold[2]) }
+        }
+        c.fill(5, 13, 62, 9, ink)
+        c.fill(6, 14, 60, 7, gold[3])
+        c.fill(6, 14, 60, 1, gold[6])
+        c.fill(6, 15, 60, 1, gold[5])
+        c.fill(6, 20, 60, 1, gold[1])
+        for (i, x) in [20, 36, 52].enumerated() {
+            let lit = i < phases
+            c.oval(x, 17, 4, 3, ink)
+            c.oval(x, 17, 3, 2, lit ? RGBA(0xE42954) : RGBA(0x2A2430))
+            if lit { c.fill(x - 1, 16, 2, 1, RGBA(0xFFDCB9)) }
+        }
+        for x in [10, 28, 44, 62] { c.fill(x - 1, 17, 2, 2, gold[1]) }
+        for (x, s) in [(8, 1), (63, -1)] {
+            let runes = [[(0, 0), (0, 5), (3 * s, 3)], [(3 * s, 0), (0, 3), (3 * s, 5)], [(0, 0), (3 * s, 2), (0, 5)]]
+            for (k, r) in runes.enumerated() { c.path(r.map { (x + $0.0, 40 + k * 8 + $0.1) }, glow.mixed(with: RGBA(0xFFFFFF), 0.25)) }
+        }
+    }
+
     static func draw(_ g: Guardian, eyes: Eyes) -> PixelImage {
         var c = PixelCanvas(width: size, height: size)
         switch g {

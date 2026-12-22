@@ -2,7 +2,7 @@ import SwiftUI
 import MacMinerCore
 
 /// The Village tab: one card per building; a card opens its panel, with a way back. Nothing scrolls.
-/// Buildings: Tavern, Forge, Expeditions, Guild Hall, Core Shards, Journal, Records (workbook §5b).
+/// Buildings: Tavern, Forge, Expeditions, Guild Hall, Core Shards, Journal, Museum (workbook §5b, §5f).
 struct VillageView: View {
     let model: AppModel
     /// Owned by the popover, so the open building survives a tab switch and a second click
@@ -10,7 +10,7 @@ struct VillageView: View {
     @Binding var page: Page?
 
     enum Page: String, CaseIterable, Identifiable {
-        case tavern, forge, expeditions, guildHall, shards, journal, records
+        case tavern, forge, expeditions, guildHall, shards, journal, museum
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -20,7 +20,7 @@ struct VillageView: View {
             case .guildHall: "Guild Hall"
             case .shards: "Core Shards"
             case .journal: "Journal"
-            case .records: "Records"
+            case .museum: "Museum"
             }
         }
         var art: VillageArt.Building {
@@ -31,7 +31,7 @@ struct VillageView: View {
             case .guildHall: .guildHall
             case .shards: .shards
             case .journal: .journal
-            case .records: .records
+            case .museum: .records
             }
         }
     }
@@ -44,9 +44,9 @@ struct VillageView: View {
                 case .forge: ForgeView(model: model)
                 case .expeditions: ExpeditionsView(model: model)
                 case .guildHall: GuildHallView(model: model)
-                case .shards: ShardTreeView(model: model)
+                case .shards: ShardsView(model: model)
                 case .journal: JournalView(model: model)
-                case .records: RecordsView(model: model)
+                case .museum: MuseumView(model: model)
                 }
             }
         } else {
@@ -58,13 +58,13 @@ struct VillageView: View {
     private func waiting(_ p: Page) -> Bool {
         let e = model.engine
         switch p {
-        case .tavern: return e.canDrinkAle || Hire.allCases.contains { e.canHire($0) }
+        case .tavern: return e.canDrinkAle || Hire.allCases.contains { e.canHire($0) } || e.tradeToChoose != nil
         case .forge: return e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false
-        case .expeditions: return e.isExpeditionBack || e.canStartExpedition
+        case .expeditions: return e.isExpeditionBack || e.canStartExpedition || e.letterToAnswer != nil
         case .guildHall: return e.canRebirth
-        case .shards: return ShardNode.allCases.contains { e.canBuy($0) }
+        case .shards: return ShardNode.allCases.contains { e.canBuy($0) } || MasteryNode.allCases.contains { e.canBuy($0) } || e.isMasteryOpen && e.state.late.mastery == nil
         case .journal: return e.newPages > 0
-        case .records: return false
+        case .museum: return Find.allCases.contains { e.canSwap(for: $0) }
         }
     }
 
@@ -72,8 +72,9 @@ struct VillageView: View {
         let e = model.engine
         guard e.isExpeditionOpen else { return "Hire Maggra at the Tavern · from \(Hire.scout.depth) m" }
         if e.isExpeditionBack { return "Maggra is back with a pack!" }
+        if e.letterToAnswer != nil { return "Maggra writes: she has a question" }
         if let x = e.currentExpedition { return "\(x.name) · back in \(NumberFormat.duration(e.state.expeditionRemaining))" }
-        return "Maggra is ready to set out"
+        return e.canFollowMap ? "Maggra has a map: \(e.state.late.maps[0].name)" : "Maggra is ready to set out"
     }
 
     private var forgeStatus: String {
@@ -88,6 +89,7 @@ struct VillageView: View {
         let ale = e.isAleActive ? "ale flowing, \(NumberFormat.duration(e.state.aleRemaining)) left"
             : e.state.aleCooldown > 0 ? "next round in \(NumberFormat.duration(e.state.aleCooldown))" : "round of ale ready"
         if let h = Hire.allCases.first(where: { e.canHire($0) }) { return "\(h.name.prefix { $0 != " " }) can be hired · \(ale)" }
+        if let d = e.tradeToChoose { return "\(d.name.prefix { $0 != " " }) is ready for a trade" }
         let joined = Dwarf.crew.filter { e.hasJoined($0) }
         let levels = joined.reduce(0) { $0 + e.dwarfLevel($1.id) }, top = joined.reduce(0) { $0 + Tavern.maxLevel(dwarf: $1.id) }
         return "Training \(levels)/\(top) · \(ale)"
@@ -106,8 +108,9 @@ struct VillageView: View {
             VillageCard(art: .expeditions, title: "Expeditions", status: expeditionStatus,
                         highlight: waiting(.expeditions)) { page = .expeditions }
             VillageCard(art: .guildHall, title: "Guild Hall",
-                        status: e.canRebirth ? "Rebirth ready: +\(e.shardsOnOffer) Core Shards"
-                                             : "Rebirth from \(Rebirth.minDepth) m · this run \(s.maxDepth) m",
+                        status: e.trial.map { "\($0.name) under way · \(NumberFormat.duration(s.late.trialLeft)) left" }
+                            ?? (e.canRebirth ? "\(e.rank.title) · Rebirth ready: +\(e.shardsOnOffer) shards"
+                                             : "\(e.rank.title) · \(s.maxDepth) of \(Rebirth.minDepth) m to a Rebirth"),
                         highlight: waiting(.guildHall)) { page = .guildHall }
             VillageCard(art: .shards, title: "Core Shards",
                         status: s.lifetimeShards == 0 ? "Earned with your first Rebirth"
@@ -117,7 +120,7 @@ struct VillageView: View {
                 VillageCard(art: .journal, title: "Journal",
                             status: e.newPages > 0 ? "\(e.newPages) unread" : s.journal.isEmpty ? "Still blank" : "The crew writes",
                             highlight: waiting(.journal), narrow: true) { page = .journal }
-                VillageCard(art: .records, title: "Records", status: "Best \(s.deepestEver) m", highlight: false, narrow: true) { page = .records }
+                VillageCard(art: .records, title: "Museum", status: "\(e.findsOwned)/\(Find.allCases.count) finds", highlight: waiting(.museum), narrow: true) { page = .museum }
             }
         }
         .padding(.horizontal, Space.edge).padding(.vertical, 8)
@@ -299,6 +302,7 @@ private struct PriceButton: View {
 private struct TavernRow<Icon: View, Detail: View, Trailing: View>: View {
     let title: String
     let badge: String?
+    var note: String? = nil
     var dimmed = false
     @ViewBuilder let icon: Icon
     @ViewBuilder let detail: Detail
@@ -315,6 +319,7 @@ private struct TavernRow<Icon: View, Detail: View, Trailing: View>: View {
                 HStack(spacing: 4) {
                     Text(title).font(.system(size: 11, weight: .bold)).lineLimit(1)
                     if let badge { LevelChip(text: badge) }
+                    if let note { Text(note).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.brass).lineLimit(1).fixedSize() }
                 }
                 detail.font(.system(size: 9.5)).lineLimit(1).minimumScaleFactor(0.85)
             }
@@ -339,7 +344,9 @@ private struct DwarfRow: View {
         let l = e.dwarfLevel(dwarf.id)
         let p = e.trainingPreview(dwarf)
         let ability = DwarfAbility.of(dwarf: dwarf.id)
-        TavernRow(title: dwarf.name, badge: joined ? "Lv \(l)/\(Tavern.maxLevel(dwarf: dwarf.id))" : nil, dimmed: !joined) {
+        // With a trade beside it the first name is enough.
+        TavernRow(title: e.trade(of: dwarf.id) == nil ? dwarf.name : String(dwarf.name.prefix { $0 != " " }), badge: joined ? "Lv \(l)/\(Tavern.maxLevel(dwarf: dwarf.id))" : nil,
+                  note: e.trade(of: dwarf.id)?.name, dimmed: !joined) {
             PixelIcon(image: Sprites.dwarfFaces[dwarf.id], scale: 1)
         } detail: {
             if !joined {
@@ -357,12 +364,21 @@ private struct DwarfRow: View {
                 .monospacedDigit()
             }
         } trailing: {
+            if e.canPickTrade(dwarf) {
+                // At the top: the training is over, the trade begins.
+                let new = e.trade(of: dwarf.id) == nil
+                Button(new ? "Pick a trade" : "Change") { model.card = .trade(dwarf.id) }
+                    .buttonStyle(PlateButtonStyle(kind: new ? .primary : .secondary)).frame(minWidth: 76)
+                    .accessibilityLabel(new ? "Pick a trade for \(dwarf.name)" : "Change the trade of \(dwarf.name)")
+            } else {
             PriceButton(text: maxed ? "Max" : NumberFormat.short(e.trainingCost(dwarf)), pixels: !maxed, enabled: e.canTrain(dwarf),
                         progress: (e.state.pixels / e.trainingCost(dwarf)).doubleValue) {
                 model.train(dwarf)
             }
             .opacity(joined ? 1 : 0.4)
             .accessibilityLabel(maxed ? "\(dwarf.name), fully trained" : "Train \(dwarf.name) for \(NumberFormat.short(e.trainingCost(dwarf))) pixels")
+            .help(maxed && e.trade(of: dwarf.id) == nil ? "Picks a trade after \(e.rebirthsForTrade(dwarf)) Rebirths" : "")
+            }
         }
     }
 }
@@ -437,7 +453,7 @@ private struct AleBar: View {
             if e.isAleActive {
                 Text("Pixels ×\(Int(e.aleStrength)) for \(NumberFormat.duration(s.aleRemaining)) more").foregroundStyle(Theme.brass)
             } else {
-                Text("Pixels ×\(Int(e.aleStrength)) for \(Int(Tavern.aleDuration / 60)) min, for \(Int(Tavern.aleCostSeconds / 60)) min of income")
+                Text("Pixels ×\(Int(e.aleStrength)) for \(Int((e.aleDuration / 60).rounded())) min, for \(Int(Tavern.aleCostSeconds / 60)) min of income")
                     .foregroundStyle(Theme.muted)
             }
         } trailing: {
@@ -640,13 +656,14 @@ struct ExpeditionsView: View {
             .padding(.horizontal, 24).frame(maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Maggra brings back rare gems only, worth their value at your deepest point (\(e.state.deepestEver) m). Time away counts even with your Mac off.")
+                Text("Rare gems only, worth their value at your deepest point (\(e.state.deepestEver) m). On longer trips Maggra writes home with a question, and some answers lead to a map.")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
                 if let x = e.currentExpedition {
                     ExpeditionStatus(model: model, expedition: x).frame(maxHeight: .infinity)
                 } else {
-                    ForEach(Expedition.allCases) { x in ExpeditionRow(model: model, expedition: x).frame(maxHeight: .infinity) }
+                    ForEach(Expedition.usual) { x in ExpeditionRow(model: model, expedition: x).frame(maxHeight: .infinity) }
+                    if let map = e.state.late.maps.first { MapRow(model: model, place: map).frame(maxHeight: .infinity) }
                 }
                 CollectionStrip(model: model)
             }
@@ -675,6 +692,25 @@ private struct ExpeditionRow: View {
     }
 }
 
+/// A map to follow: it goes before the usual trips, and says what is at the end.
+private struct MapRow: View {
+    let model: AppModel
+    let place: Place
+
+    var body: some View {
+        let e = model.engine, n = e.state.late.maps.count
+        TavernRow(title: "Map: \(place.name)", badge: "\(Int(Expedition.map.length / 3600)) h", note: n > 1 ? "+\(n - 1) more" : nil) {
+            PixelIcon(image: Sprites.mapIcon, scale: 1.7)
+        } detail: {
+            Text(place.prize + ", and \(e.finds(of: .map)) rare gems").foregroundStyle(Theme.brass)
+        } trailing: {
+            Button("Follow it") { model.followMap() }
+                .buttonStyle(PlateButtonStyle(kind: .primary)).disabled(!e.canFollowMap)
+                .accessibilityLabel("Send Maggra to the \(place.name)")
+        }
+    }
+}
+
 private struct ExpeditionStatus: View {
     let model: AppModel
     let expedition: Expedition
@@ -687,7 +723,7 @@ private struct ExpeditionStatus: View {
                 if back { Image(systemName: "shippingbox.fill").font(.system(size: 28)).foregroundStyle(Theme.bronze) }
                 else { PixelIcon(image: VillageArt.sprites[.expeditions]!, scale: 1) }
             }
-            Text(back ? "Maggra is back from the \(expedition.name)!" : "Maggra is on the \(expedition.name)")
+            Text(back ? "Maggra is back from the \(expedition.name)!" : "Maggra is on the \(e.state.late.followed.map { "trail of the " + $0.name } ?? expedition.name)")
                 .font(.system(size: 13, weight: .bold))
             if back {
                 Button { model.claimExpedition() } label: {
@@ -702,8 +738,12 @@ private struct ExpeditionStatus: View {
             } else {
                 let done = 1 - e.state.expeditionRemaining / expedition.length
                 ProgressBar(fraction: done).padding(.horizontal, 40)
-                Text("Back in \(NumberFormat.duration(e.state.expeditionRemaining)) with \(e.finds(of: expedition)) rare gems")
+                Text("Back in \(NumberFormat.duration(e.state.expeditionRemaining)) with \(e.finds(of: expedition)) rare gems\(e.state.late.answer > 0 ? ", and what your answer brings" : "")")
                     .font(.system(size: 10)).foregroundStyle(Theme.muted)
+                if e.letterToAnswer != nil {
+                    Button { model.card = .letter } label: { Label("Read her letter", systemImage: "envelope.fill") }
+                        .buttonStyle(PlateButtonStyle(kind: .primary))
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -731,100 +771,9 @@ private struct CollectionStrip: View {
     }
 }
 
-// MARK: - Guild Hall
+// MARK: - Shared
 
-struct GuildHallView: View {
-    let model: AppModel
-
-    var body: some View {
-        let e = model.engine
-        let s = e.state
-        VStack(alignment: .leading, spacing: 7) {
-            if !e.areOathsOpen {
-                Text("End the run to open a new shaft. The crew starts again from the surface, stronger for good.")
-                    .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 4)
-            }
-            if let o = s.oath {
-                let goal = o.goal(seals: e.seals(o))
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Oath: \(o.name)").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.brass)
-                        Text("\(o.rule.prefix(1).uppercased() + o.rule.dropFirst()) until \(goal) m: +\(o.prize(seals: e.seals(o))) shards")
-                            .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.85)
-                    }
-                    Spacer(minLength: 4)
-                    Button("Break it") { e.breakOath(); model.save() }.buttonStyle(PlateButtonStyle(compact: true))
-                        .help("Goes on without the oath. Only its prize is lost.")
-                }
-                .modifier(GroupPlate())
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                if e.canRebirth {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: "rhombus.fill").foregroundStyle(Theme.bronze)
-                        Text("+\(e.shardsOnOffer) Core Shards").font(.system(size: 18, weight: .bold, design: .rounded))
-                        Spacer()
-                        Text("next in \(e.metersToNextShard) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
-                    }
-                    Text("+\(Int(Rebirth.passivePerShard * 100) * e.shardsOnOffer)% pixels and gems for good, plus shards to spend on the tree.")
-                        .font(.system(size: 10)).foregroundStyle(Theme.brass).fixedSize(horizontal: false, vertical: true)
-                } else {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text("This run").font(.system(size: 11, weight: .semibold))
-                            Spacer()
-                            Text("\(s.maxDepth) / \(Rebirth.minDepth) m").font(.system(size: 11, weight: .bold).monospacedDigit())
-                        }
-                        ProgressBar(fraction: Double(s.maxDepth) / Double(Rebirth.minDepth))
-                        Text("At \(Rebirth.minDepth) m the Rebirth gives \(Rebirth.shards(forDepth: Rebirth.minDepth)) Core Shards; deeper gives more.")
-                            .font(.system(size: 10)).foregroundStyle(Theme.muted)
-                    }
-                }
-            }
-            .modifier(GroupPlate())
-
-            if e.areOathsOpen {
-                OathPicker(model: model).modifier(GroupPlate())
-                // The confirmation says it again: left out when the oath under way needs the room.
-                if s.oath == nil { Text("Resets depth, pixels, gems and upgrades. Shards, collection and records stay.")
-                    .font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 4) }
-            } else {
-            HStack(alignment: .top, spacing: 10) {
-                list("Resets", ["Depth and this run's record", "Pixels and gems", "Upgrades and contracts"])
-                list("Stays", ["Core Shards and the tree", "Gem collection, records", "Settings"])
-            }
-            .modifier(GroupPlate())
-            }
-
-            Button { model.rebirth() } label: {
-                Text(e.canRebirth ? "Rebirth…" : "Rebirth from \(Rebirth.minDepth) m")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .frame(maxWidth: .infinity, minHeight: 30)
-                    .foregroundStyle(e.canRebirth ? Theme.onAccent : Theme.muted)
-                    .background {
-                        RoundedRectangle(cornerRadius: 7).fill(e.canRebirth ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised))
-                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(e.canRebirth ? Theme.plateEdge : Theme.line))
-                    }
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle())
-            .disabled(!e.canRebirth)
-        }
-        .padding(.horizontal, Space.edge).padding(.bottom, 8)
-    }
-
-    private func list(_ title: String, _ items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.gold)
-            ForEach(items, id: \.self) { Text("· " + $0).font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private struct ProgressBar: View {
+struct ProgressBar: View {
     let fraction: Double
 
     var body: some View {
@@ -840,34 +789,7 @@ private struct ProgressBar: View {
 
 // MARK: - Core Shards
 
-struct ShardTreeView: View {
-    let model: AppModel
-
-    var body: some View {
-        let s = model.engine.state
-        let nodes = ShardNode.allCases
-        VStack(spacing: Space.gap) {
-            HStack(spacing: 4) {
-                Text("Lifetime \(s.lifetimeShards): +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems")
-                    .font(.system(size: 10)).foregroundStyle(Theme.muted)
-                Spacer()
-                Image(systemName: "rhombus.fill").font(.system(size: 9)).foregroundStyle(Theme.bronze)
-                Text("\(s.shards) to spend").font(.system(size: 10, weight: .bold).monospacedDigit())
-            }
-            .padding(.horizontal, 4).frame(height: 16)
-            // Two columns: eight nodes in one would leave no room around the text.
-            ForEach(Array(stride(from: 0, to: nodes.count, by: 2)), id: \.self) { i in
-                HStack(spacing: Space.gap) {
-                    ForEach(nodes[i..<min(i + 2, nodes.count)]) { ShardTile(model: model, node: $0) }
-                }
-                .frame(maxHeight: .infinity)
-            }
-        }
-        .padding(.horizontal, Space.edge).padding(.bottom, 8)
-    }
-}
-
-private struct ShardTile: View {
+struct ShardTile: View {
     let model: AppModel
     let node: ShardNode
 
@@ -887,21 +809,7 @@ private struct ShardTile: View {
                     .font(.system(size: 9.5).monospacedDigit()).foregroundStyle(Theme.muted)
                     .lineLimit(2).minimumScaleFactor(0.85)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button { model.buyShard(node) } label: {
-                    HStack(spacing: 3) {
-                        if !maxed { Image(systemName: "rhombus.fill").font(.system(size: 8)) }
-                        Text(maxed ? "Max" : "\(node.cost(level: l))").font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                    }
-                    .fixedSize()
-                    .padding(.horizontal, 6)
-                    .frame(minWidth: 44, minHeight: 24)
-                    .foregroundStyle(can ? Theme.onAccent : Theme.muted)
-                    .background {
-                        RoundedRectangle(cornerRadius: 6).fill(can ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.raised))
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(can ? Theme.plateEdge : Theme.line))
-                    }
-                    .contentShape(Rectangle())
-                }
+                Button { model.buyShard(node) } label: { ShardPrice(text: maxed ? "Max" : "\(node.cost(level: l))", can: can, shard: !maxed) }
                 .buttonStyle(PressStyle())
                 .disabled(!can)
                 .accessibilityLabel(maxed ? "\(node.name), maxed" : "Buy \(node.name) for \(node.cost(level: l)) Core Shards")
@@ -915,101 +823,8 @@ private struct ShardTile: View {
     }
 }
 
-// MARK: - Records
-
-/// Statistics, the crew and the gem collection (formerly the Crew tab).
-/// The relics of the guardians in a row; a click tells what one does.
-private struct RelicShelf: View {
-    let model: AppModel
-    @State private var chosen: Relic?
-
-    var body: some View {
-        let e = model.engine
-        let shown = chosen ?? Relic.allCases.last { e.has($0) } ?? .knuckle
-        VStack(spacing: 5) {
-            HStack(spacing: 0) {
-                ForEach(Relic.allCases) { r in
-                    Button { chosen = r } label: {
-                        PixelIcon(image: e.has(r) ? GuardianArt.relics[r]! : GuardianArt.shadows[r]!, scale: 1.5)
-                            .frame(maxWidth: .infinity).frame(height: 28)
-                            .background(Theme.line.opacity(r == shown ? 0.55 : 0), in: RoundedRectangle(cornerRadius: 5))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressStyle())
-                    .accessibilityLabel(e.has(r) ? "\(r.name): \(r.effect)" : "Relic at \(r.depth) m, not found yet")
-                }
-            }
-            HStack(spacing: 5) {
-                if e.has(shown) {
-                    Text(shown.name).fontWeight(.bold)
-                    Text(shown.effect).foregroundStyle(Theme.brass)
-                } else {
-                    Text("Relic at \(shown.depth) m").fontWeight(.bold)
-                    Text("Held by the \(Guardian.at(shown.depth)?.name ?? "guardian")").foregroundStyle(Theme.muted)
-                }
-                Spacer(minLength: 0)
-                Text("\(e.relicsFound)/\(Relic.allCases.count)").foregroundStyle(Theme.muted).monospacedDigit()
-            }
-            .font(.system(size: 10)).lineLimit(1).minimumScaleFactor(0.85)
-        }
-    }
-}
-
-struct RecordsView: View {
-    let model: AppModel
-
-    var body: some View {
-        let e = model.engine
-        let s = e.state
-        let gemRate = e.expectedGemsPerSecond
-        VStack(spacing: Space.gap) {
-            HStack(spacing: 18) {
-                column([("Deepest", "\(s.deepestEver) m"), ("Rebirths", "\(s.rebirths)"), ("Total pixels", NumberFormat.short(s.totalPixels)),
-                        ("Layers dug", "\(s.layersBroken)"), ("Play time", NumberFormat.duration(s.playTime)),
-                        ("Full shifts", "\(s.shiftsDone)")])
-                column([("This run", "\(s.maxDepth) m"), ("Lifetime shards", "\(s.lifetimeShards)"), ("Total gems", NumberFormat.short(s.totalGems)),
-                        ("Hits landed", "\(s.manualHits)"),
-                        ("Gems/s (est.)", !gemRate.isZero && gemRate.doubleValue < 0.001 ? "< 0.001" : NumberFormat.rate(gemRate)),
-                        ("Time on shift", NumberFormat.duration(s.shiftSeconds))])
-            }
-            .modifier(GroupPlate())
-
-            RelicShelf(model: model)
-            .modifier(GroupPlate())
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 6) {
-                ForEach(GemType.allCases) { g in
-                    HStack(spacing: 5) {
-                        PixelIcon(image: Sprites.gemIcon(g), scale: 1.3)
-                        Text(g.name).font(.system(size: 10)).foregroundStyle(Theme.muted)
-                        Spacer(minLength: 0)
-                        Text("\(s.gemsFound[g] ?? 0)").font(.system(size: 10, weight: .bold).monospacedDigit())
-                    }
-                    .lineLimit(1)
-                }
-            }
-            .modifier(GroupPlate())
-        }
-        .padding(.horizontal, Space.edge).padding(.bottom, 8)
-    }
-
-    private func column(_ rows: [(String, String)]) -> some View {
-        VStack(spacing: 5) {
-            ForEach(rows, id: \.0) { row in
-                HStack(spacing: 4) {
-                    Text(row.0).foregroundStyle(Theme.muted)
-                    Spacer(minLength: 0)
-                    Text(row.1).fontWeight(.bold).monospacedDigit()
-                }
-                .font(.system(size: 10.5)).lineLimit(1)
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-/// The plate behind a group of facts (Guild Hall, Records).
-private struct GroupPlate: ViewModifier {
+/// The plate behind a group of facts (Guild Hall, Museum).
+struct GroupPlate: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, 10).padding(.vertical, 6)

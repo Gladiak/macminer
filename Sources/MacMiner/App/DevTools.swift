@@ -79,6 +79,39 @@ enum DevSnapshot {
         }
         if let i = args.firstIndex(of: "--plumage"), i + 1 < args.count { state.plumage = Plumage(rawValue: args[i + 1]) ?? .canary }
 
+        // --late: a game of some weeks, with something in every new corner. The flags below it change one thing each.
+        if args.contains("--late") {
+            state.late.combos = [.avalanche, .motherLode, .shatter, .bootCamp, .treasureMap, .fireworks, .liquidGold]
+            for (i, f) in Find.allCases.enumerated() where i % 3 != 2 || i < 8 { state.late.finds[f] = 1 + i % 3 }
+            state.late.trades = [0: .drummer, 1: .breaker]
+            state.late.ancients = 12
+            state.late.trialBest = [.draft: 640, .stair: 860, .thunder: 310]
+            state.late.mineBest = [.frozen: 820, .sunken: 460]
+            state.late.maps = [.crystalLake, .fossilBed]
+            state.late.rankSeen = 4
+            (state.contractsDone, state.layersBroken, state.shiftsDone, state.expeditionSerial) = (640, 24_000, 31, 96)
+            state.seals = [.noPowder: 2, .dryTavern: 2, .oldWay: 1]
+        }
+        // --mastery delver:4, --trades drummer,breaker, --finds N, --look sun, --mine sunken [--high-tide], --trial stair:1800.
+        if let p = word("--mastery")?.split(separator: ":"), let m = Mastery(rawValue: String(p[0])) {
+            state.late.mastery = m
+            for n in m.nodes where !n.isCapstone { state.late.masteryTree[n] = p.count > 1 ? Int(p[1]) : 0 }
+        }
+        if let t = word("--trades") { state.late.trades = Dictionary(t.split(separator: ",").compactMap { Trade(rawValue: String($0)) }.map { ($0.dwarf, $0) }) { $1 } }
+        if word("--finds") != nil { state.late.finds = Dictionary(uniqueKeysWithValues: Find.allCases.prefix(intArg("--finds", 0)).map { ($0, 1) }) }
+        if let l = word("--look").flatMap(PickaxeLook.init(rawValue:)) { state.late.look = l }
+        if let m = word("--mine").flatMap(Mine.init(rawValue:)) {
+            state.late.mine = m
+            state.playTime = args.contains("--high-tide") ? 7000 : 1500
+        }
+        if let p = word("--trial")?.split(separator: ":"), let t = Trial(rawValue: String(p[0])) {
+            let e = GameEngine(state: state)
+            e.start(t)
+            state = e.state
+            (state.depth, state.maxDepth) = (intArg("--depth", 195), intArg("--depth", 195))
+            state.late.trialLeft = p.count > 1 ? Double(p[1]) ?? 1800 : 1800
+        }
+
         // --blast: a charge of dynamite goes off as the image is taken.
         if args.contains("--blast") { state.levels[.dynamite] = 10; state.dynamiteTimer = Balance.dynamiteInterval - 1.4 }
         // --gifts snowball,spoils and --order dig: the gifts held and the order of the crew.
@@ -100,6 +133,11 @@ enum DevSnapshot {
         }
         if args.contains("--gift-sheet") {
             let rep = NSBitmapImageRep(cgImage: GiftArt.sheet().cgImage(scale: 6))
+            try? rep.representation(using: .png, properties: [:])?.write(to: output)
+            return
+        }
+        if args.contains("--find-sheet") {
+            let rep = NSBitmapImageRep(cgImage: FindArt.sheet().cgImage(scale: 6))
             try? rep.representation(using: .png, properties: [:])?.write(to: output)
             return
         }
@@ -134,17 +172,29 @@ enum DevSnapshot {
             case "road": model.card = .road(.pickaxe)
             case "visit": model.card = .visit
             case "shaft": model.rehearse(.shaft(number: 2, shards: 12))
+            case "trade": model.card = .trade(model.engine.tradeToChoose?.id ?? 0)
+            case "letter": model.card = .letter
+            case "ancient": model.card = .ancient
+            case "trial": model.card = .trial
+            case "collection": model.rehearse(.collection(.crystals))
+            case "rank": model.rehearse(.rank(.shaftwright))
+            case "medal": model.rehearse(.trial(.stair, depth: 860, record: true, medals: 2, shards: 15))
             case "oath": model.rehearse(.oath(.noPowder, shards: 6))
             default: break
             }
             model.nextOath = word("--next-oath").flatMap(Oath.init(rawValue:))
+            model.nextMine = word("--next-mine").flatMap(Mine.init(rawValue:)) ?? .old
+            // --part feats|shafts, mastery, relics|pairs|numbers: the part of the building to show.
+            model.hallPart = word("--part").flatMap(HallPart.init) ?? .rebirth
+            model.shardPart = word("--part").flatMap(ShardPart.init) ?? .tree
+            model.museumPart = word("--part").flatMap(MuseumPart.init) ?? .finds
+            model.tab = word("--tab").flatMap(PopoverTab.init) ?? .shop
+            model.villagePage = word("--village").flatMap(VillageView.Page.init)
             if let seconds = word("--bench").flatMap(Double.init) {
-                benchWindow(model, tab: word("--tab").flatMap(PopoverTab.init) ?? .shop,
-                            page: word("--village").flatMap(VillageView.Page.init), seconds: seconds)
+                benchWindow(model, seconds: seconds)
                 return
             }
-            let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
-            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))
+            let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil))
             let size = view.fittingSize
             view.frame = NSRect(origin: .zero, size: size)
             let win = NSWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -171,9 +221,9 @@ enum DevSnapshot {
     }
 
     /// `--popover --bench SEC`: processor time of the whole window, live, off the screen.
-    private static func benchWindow(_ model: AppModel, tab: PopoverTab, page: VillageView.Page?, seconds: Double) {
+    private static func benchWindow(_ model: AppModel, seconds: Double) {
         model.isPopoverOpen = true
-        let view = NSHostingView(rootView: PopoverView(model: model, initialTab: tab, villagePage: page))
+        let view = NSHostingView(rootView: PopoverView(model: model))
         view.frame = NSRect(origin: .zero, size: view.fittingSize)
         let win = NSWindow(contentRect: view.frame.offsetBy(dx: -2000, dy: -2000), styleMask: .borderless, backing: .buffered, defer: false)
         win.contentView = view
@@ -182,7 +232,7 @@ enum DevSnapshot {
         let from = processorTime(), start = Date(), frames = model.scene?.framesDrawn ?? 0
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
         let wall = Date().timeIntervalSince(start)
-        print(String(format: "window, %@: %.1f%% CPU, %.0f fps", page?.rawValue ?? tab.rawValue, (processorTime() - from) / wall * 100,
+        print(String(format: "window, %@: %.1f%% CPU, %.0f fps", model.villagePage?.rawValue ?? model.tab.rawValue, (processorTime() - from) / wall * 100,
                      Double((model.scene?.framesDrawn ?? 0) - frames) / wall))
     }
 

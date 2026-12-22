@@ -364,6 +364,13 @@ struct OptionsView: View {
                         .help("Buys, trains, hires, inlays, claims contracts, pours the ale and sends Maggra out. The Rebirth stays yours.")
                         .accessibilityLabel("Auto Spend best while the window is closed")
                 }
+                if model.engine.isForemanOpen {
+                    option("Brunilda decides", "Picks your usual gifts, tunnels and roads while closed") {
+                        Toggle("", isOn: $model.foreman).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
+                            .help("She only takes what you have taken at least twice, and calls Dig in front of a guardian. Anything new waits for you.")
+                            .accessibilityLabel("Brunilda makes the usual choices while the window is closed")
+                    }
+                }
                 option("Launch at login", nil) {
                     Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
                         .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
@@ -382,7 +389,6 @@ struct OptionsView: View {
                     }
                     .buttonStyle(PlateButtonStyle(compact: true))
                 }
-                Spacer(minLength: 0)
                 HStack {
                     Text("MacMiner \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
                         .font(.system(size: 10)).foregroundStyle(Theme.muted)
@@ -390,9 +396,9 @@ struct OptionsView: View {
                     Button("Start over…") { model.resetGame() }.buttonStyle(PlateButtonStyle(kind: .danger, compact: true))
                     Button("Quit MacMiner") { NSApp.terminate(nil) }.buttonStyle(PlateButtonStyle(compact: true))
                 }
-                .padding(.bottom, 10)
+                .padding(.top, 8).padding(.bottom, 8)
             }
-            .padding(.horizontal, Space.edge).padding(.vertical, 4)
+            .padding(.horizontal, Space.edge).padding(.top, 2)
         }
     }
 
@@ -405,8 +411,9 @@ struct OptionsView: View {
             Spacer()
             control()
         }
-        .padding(.vertical, 5)
-        .frame(minHeight: 38)
+        .padding(.vertical, 2)
+        // The rows share the height: eight of them once Brunilda is ready to decide.
+        .frame(maxHeight: .infinity)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1) }
     }
 }

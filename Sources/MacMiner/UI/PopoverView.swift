@@ -20,19 +20,12 @@ struct PopoverView: View {
     var staticScene = false
     /// Snapshots only: a scene frame in place of the static background.
     var sceneImage: CGImage?
-    @State private var tab: PopoverTab
     @Environment(\.accessibilityReduceMotion) private var calm
 
-    /// The open Village building (nil: the overview).
-    @State private var villagePage: VillageView.Page?
-
-    init(model: AppModel, staticScene: Bool = false, sceneImage: CGImage? = nil, initialTab: PopoverTab = .shop,
-         villagePage: VillageView.Page? = nil) {
+    init(model: AppModel, staticScene: Bool = false, sceneImage: CGImage? = nil) {
         self.model = model
-        _villagePage = State(initialValue: villagePage)
         self.staticScene = staticScene
         self.sceneImage = sceneImage
-        _tab = State(initialValue: initialTab)
     }
 
     /// Fixed height of the panel below the scene: every tab must fit without scrolling.
@@ -55,16 +48,16 @@ struct PopoverView: View {
             .clipped()
             tabBar
             Group {
-                switch tab {
+                switch model.tab {
                 case .shop: ShopView(model: model)
                 case .contracts: ContractsView(model: model)
-                case .stats: VillageView(model: model, page: $villagePage)
+                case .stats: VillageView(model: model, page: Bindable(model).villagePage)
                 case .options: OptionsView(model: model)
                 }
             }
             // A quick fade between tabs; the layout never slides.
             .transition(.opacity)
-            .animation(calm ? nil : .easeOut(duration: 0.14), value: tab)
+            .animation(calm ? nil : .easeOut(duration: 0.14), value: model.tab)
             // Pinned to the top: content that is too tall must never push headers up (SwiftUI would center it).
             .frame(height: Self.panelHeight, alignment: .top)
             .clipped()
@@ -83,12 +76,13 @@ struct PopoverView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
+        let tab = model.tab
+        return HStack(spacing: 0) {
             ForEach(PopoverTab.allCases) { t in
                 Button {
                     // A second click on Village goes back to the overview.
-                    if t == .stats && tab == .stats { villagePage = nil }
-                    tab = t
+                    if t == .stats && tab == .stats { model.villagePage = nil }
+                    model.tab = t
                 } label: {
                     VStack(spacing: 4) {
                         HStack(spacing: 4) {
@@ -206,43 +200,59 @@ struct SceneOverlay: View {
     private func upcomingBiome(_ e: GameEngine) -> (biome: Biome, meters: Int)? {
         guard let end = e.biome.endDepth else { return nil }
         let meters = end - e.state.depth
-        return meters > 0 && meters <= 25 ? (Biome.at(depth: end), meters) : nil
+        return meters > 0 && meters <= 25 ? (Biome.at(depth: end, mine: e.mine), meters) : nil
     }
 
     /// The line above the layer bar: the guardian being fought, one at most 10 m below, or the next biome.
     private func below(_ e: GameEngine) -> (text: String, icon: String)? {
-        if let g = e.guardian {
+        if let name = e.guardianName(at: e.state.depth) {
             let left = e.layerSecondsLeft
-            return ("\(g.name)\(left < 86_400 ? " · \(NumberFormat.duration(left)) left" : "") · clicks count double", "shield.fill")
+            let hint = e.weakness.map { "phase \(e.ancientPhase + 1) of \(Ancient.phases), feels \($0.short)" } ?? "clicks count double"
+            return ("\(name)\(left < 86_400 ? " · \(NumberFormat.duration(left)) left" : "") · \(hint)", "shield.fill")
         }
         let depth = Guardian.next(from: e.state.depth), meters = depth - e.state.depth
-        if meters <= 10, let g = Guardian.at(depth) { return ("\(g.name) in \(meters) m", "arrow.down") }
+        if meters <= (Ancient.isAt(depth) ? 25 : 10), let name = e.guardianName(at: depth) { return ("\(name) in \(meters) m", "arrow.down") }
         return upcomingBiome(e).map { ("\($0.biome.name) in \($0.meters) m", "arrow.down") }
     }
 
     /// An event under way, at the top of the scene.
-    private func pill(_ text: String, _ icon: String) -> some View {
+    private enum PillKind { case brass, iron }
+    private func pill(_ text: String, _ icon: String, _ kind: PillKind = .brass) -> some View {
         Label(text, systemImage: icon)
             .font(.system(size: 10, weight: .bold))
             .lineLimit(1).fixedSize()
             .padding(.horizontal, 7).padding(.vertical, 3)
-            .foregroundStyle(Theme.onAccent)
-            .background(Theme.brassPlate, in: Capsule())
-            .overlay(Capsule().stroke(Theme.plateEdge))
+            .foregroundStyle(kind == .brass ? Theme.onAccent : Theme.text)
+            .background(kind == .brass ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.crust.opacity(0.75)), in: Capsule())
+            .overlay(Capsule().stroke(kind == .brass ? Theme.plateEdge : Theme.line))
+    }
+
+    /// Frostpeak's cold and the Sunken Mine's tide, on the right. Without its words when three events fill the row.
+    @ViewBuilder private func weather(_ e: GameEngine) -> some View {
+        let full = [e.isVeinActive, e.isAleActive, e.isOnShift, e.streak >= 2].filter { $0 }.count >= 3
+        switch e.mine {
+        case .old: EmptyView()
+        case .frozen: if !e.isWarm { pill("Cold \(NumberFormat.multiplier(Big(Mine.cold)))", "snowflake", .iron) }
+        case .sunken:
+            let icon = e.isHighTide ? "water.waves" : "water.waves.slash"
+            if full { Image(systemName: icon).font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.gem).fixedSize() }
+            else { pill("\(e.isHighTide ? "High" : "Low") tide · \(NumberFormat.duration(e.tideTurnsIn))", icon, .iron) }
+        }
     }
 
     var body: some View {
         let e = model.engine
         ZStack {
             VStack {
-                HStack(spacing: 5) {
+                HStack(spacing: 4) {
                     if e.isVeinActive {
                         pill("Gems ×\(Int(Balance.veinChanceMultiplier)) · \(Int(e.state.veinRemaining.rounded(.up))) s", "bolt.fill")
                     }
                     if e.isAleActive { pill("Ale ×\(Int(e.aleStrength)) · \(NumberFormat.duration(e.state.aleRemaining))", "mug.fill") }
                     if e.isOnShift { pill("Shift · \(NumberFormat.duration(e.state.shiftRemaining))", "timer") }
                     if e.streak >= 2 { pill("\(e.streak) hits", "burst.fill").accessibilityLabel("\(e.streak) weak spots hit in a row") }
-                    Spacer()
+                    Spacer(minLength: 0)
+                    weather(e)
                 }
                 .padding(8)
                 .allowsHitTesting(false)
@@ -330,6 +340,8 @@ struct ToastView: View {
             case .contract: Image(systemName: "scroll.fill").foregroundStyle(Theme.brass)
             case .relic(let r): PixelIcon(image: GuardianArt.relics[r]!, scale: 2)
             case .pip: PixelIcon(image: PipArt.image(.canary, .perch), scale: 0.9)
+            case .find(let f): PixelIcon(image: FindArt.icons[f]!, scale: 1.5)
+            case .letter: Image(systemName: "envelope.fill").foregroundStyle(Theme.brass)
             case .page: Image(systemName: "text.page.fill").foregroundStyle(Theme.brass)
             case .info: Image(systemName: "info.circle.fill").foregroundStyle(Theme.muted)
             }
@@ -390,10 +402,12 @@ struct RecapCard: View {
             n(a.rounds, "round of ale", "rounds of ale")
             if recap.rebirthReady { parts.append("Rebirth ready") }
             if recap.shiftOver { parts.append("shift over") }
+            if !recap.foreman.isEmpty { parts.insert("Brunilda chose \(recap.foreman.count)", at: 0) }
             if recap.choiceWaiting { parts.insert("a choice for you", at: 0) }
             return parts.isEmpty ? "Auto: saving up for the next buy" : "Auto: " + parts.joined(separator: " · ")
         }
         if recap.purchasesWaiting > 0 { parts.append("\(recap.purchasesWaiting) \(recap.purchasesWaiting == 1 ? "purchase" : "purchases") waiting") }
+        if !recap.foreman.isEmpty { parts.insert("Brunilda chose \(recap.foreman.count)", at: 0) }
         if recap.choiceWaiting { parts.insert("a choice to make", at: 0) }
         if recap.contractsReady > 0 { parts.append("\(recap.contractsReady) \(recap.contractsReady == 1 ? "contract" : "contracts") done") }
         if recap.expeditionBack { parts.append("Maggra is back") }

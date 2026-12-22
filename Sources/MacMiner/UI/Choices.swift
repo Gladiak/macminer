@@ -3,7 +3,7 @@ import MacMinerCore
 
 /// What can open over the scene. Nothing opens by itself except the moments, and those only with the popover open.
 enum SceneCard: Equatable {
-    case gift, fork, road(UpgradeID), visit, orders, gifts
+    case gift, fork, road(UpgradeID), visit, orders, gifts, trade(Int), letter, ancient, trial
 }
 
 /// Big news worth a pause: shown one at a time, until a click.
@@ -11,6 +11,9 @@ enum Moment: Equatable {
     case relic(Relic)
     case oath(Oath, shards: Int)
     case shaft(number: Int, shards: Int)
+    case collection(FindSet)
+    case rank(GuildRank)
+    case trial(Trial, depth: Int, record: Bool, medals: Int, shards: Int)
 }
 
 /// The buttons at the sides of the shaft: a choice that waits on the left, a visitor on the right. Each side has 140
@@ -27,10 +30,20 @@ struct SceneActions: View {
                 button("The shaft forks", "arrow.triangle.branch", .primary) { model.card = .fork }
             } else if let id = e.pathToChoose {
                 button("Choose a road", "signpost.right.fill", .primary) { model.card = .road(id) }
+            } else if e.letterToAnswer != nil {
+                button("Maggra writes", "envelope.fill", .primary) { model.card = .letter }
+            } else if let d = e.tradeToChoose {
+                button("A trade for \(d.name)", "hammer.fill", .primary) { model.card = .trade(d.id) }
+            } else if e.isMasteryOpen, e.state.late.mastery == nil {
+                button("Pick a mastery", "rhombus.fill", .primary) { model.shardPart = .mastery; model.visit(.shards) }
+            } else if e.isAncientNear {
+                button(e.isAncient ? "Its weak sides" : "Prepare the crew", "shield.lefthalf.filled", .secondary) { model.card = .ancient }
             }
             Spacer(minLength: 0)
             if let v = e.visit {
                 button(v == .mole ? "A polite mole" : v.name, v == .mole ? "suitcase.fill" : v == .grotto ? "sparkle" : "lightbulb.fill", .secondary) { model.card = .visit }
+            } else if let t = e.trial {
+                button("\(t.name) · \(NumberFormat.duration(e.state.late.trialLeft))", "hourglass", .secondary) { model.card = .trial }
             }
         }
     }
@@ -56,6 +69,10 @@ struct SceneCardView: View {
             case .fork: fork
             case .road(let id): road(id)
             case .visit: visit
+            case .trade(let id): trade(Dwarf.crew[id])
+            case .letter: letter
+            case .ancient: AncientCard(model: model) { header($0, $1) }
+            case .trial: trial
             }
         }
         .padding(12)
@@ -82,7 +99,7 @@ struct SceneCardView: View {
         }
     }
 
-    private func option(_ name: String, good: String, bad: String?, action: @escaping () -> Void) -> some View {
+    private func option(_ name: String, good: String, bad: String?, height: CGFloat? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
@@ -91,7 +108,7 @@ struct SceneCardView: View {
                 Spacer(minLength: 0)
             }
             .padding(9)
-            .frame(maxWidth: .infinity, minHeight: bad == nil ? 62 : 98, maxHeight: bad == nil ? 62 : 98, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: height ?? (bad == nil ? 62 : 98), maxHeight: height ?? (bad == nil ? 62 : 98), alignment: .topLeading)
             .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
             .contentShape(Rectangle())
@@ -130,7 +147,14 @@ struct SceneCardView: View {
         HStack(spacing: 10) {
             PixelIcon(image: GiftArt.icons[g]!, scale: 2).frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: height > 40 ? 2 : 0) {
-                Text(g.name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
+                HStack(spacing: 6) {
+                    Text(g.name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
+                    // A pair already in the book: say it before the choice, not after.
+                    if let c = model.engine.comboCompleted(by: g) {
+                        Label(c.name, systemImage: "link").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.green)
+                            .help("With a gift you hold: \(c.effect)")
+                    }
+                }
                 Text(g.effect).font(.system(size: 10.5, weight: .medium))
             }
             .lineLimit(1)
@@ -179,13 +203,98 @@ struct SceneCardView: View {
     @ViewBuilder private var fork: some View {
         let e = model.engine
         if let offer = e.forkOffer {
-            header("The shaft forks", "Two tunnels through the \(e.biome.name)\(e.biome.endDepth.map { ", down to \($0) m" } ?? ""). Which way?")
+            header("The shaft forks", "\(offer.count == 2 ? "Two" : "Three") tunnels through the \(e.biome.name)\(e.biome.endDepth.map { ", down to \($0) m" } ?? ""). Which way?")
             HStack(spacing: 8) {
-                ForEach(offer) { t in option(t.name, good: t.good, bad: t.bad) { model.choose(t) } }
+                ForEach(offer) { t in option(t.name, good: t.good, bad: t.bad, height: offer.count > 2 ? 112 : nil) { model.choose(t) } }
             }
             Button("Neither: keep to the main shaft") { model.choose(Tunnel.mainShaft) }
                 .buttonStyle(PlateButtonStyle(compact: true)).frame(maxWidth: .infinity)
         }
+    }
+
+    // MARK: Trades
+
+    private func trade(_ d: Dwarf) -> some View {
+        let e = model.engine, now = e.trade(of: d.id)
+        return Group {
+            header("\(d.name): \(now == nil ? "time for a trade" : "\(now!.name)")",
+                   now == nil ? "Fully trained. Now a trade, kept through the Rebirth."
+                              : "At the top again: the trade can change now.")
+            HStack(spacing: 8) { ForEach(Trade.of(dwarf: d.id)) { t in tradeTile(t, on: now == t) } }
+        }
+    }
+
+    private func tradeTile(_ t: Trade, on: Bool) -> some View {
+        let e = model.engine
+        return Button { if on { model.card = nil } else { model.choose(t) } } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t.name).font(.system(size: 12, weight: .bold)).foregroundStyle(on ? Theme.onAccent : Theme.brass)
+                Text(t.effect).font(.system(size: 10.5, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                // Every trade has two friends: lit when they are already in the crew.
+                ForEach(TradePair.allCases.filter { $0.trades.0 == t || $0.trades.1 == t }) { p in
+                    let friend = p.trades.0 == t ? p.trades.1 : p.trades.0, here = e.has(friend)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Label("with the \(friend.name)", systemImage: here ? "link" : "link.badge.plus").font(.system(size: 9, weight: .bold))
+                        Text(p.effect).font(.system(size: 9)).lineLimit(1).minimumScaleFactor(0.9)
+                    }
+                    .foregroundStyle(on ? Theme.onAccent : here ? Theme.green : Theme.muted)
+                }
+            }
+            .foregroundStyle(on ? Theme.onAccent : Theme.text)
+            .padding(9)
+            .frame(maxWidth: .infinity, minHeight: 122, maxHeight: 122, alignment: .topLeading)
+            .background(on ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.ironPlate), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel("\(t.name): \(t.effect)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    // MARK: Letters
+
+    @ViewBuilder private var letter: some View {
+        if let l = model.engine.letterToAnswer {
+            header("Maggra writes from the \(model.engine.currentExpedition?.name ?? "road")", "No hurry: without an answer she does what she had planned.")
+            Text(l.text).font(.system(size: 11.5)).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 9).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.bg, in: RoundedRectangle(cornerRadius: 7))
+            HStack(spacing: 8) {
+                ForEach(0..<2, id: \.self) { i in option(l.options[i].name, good: l.options[i].detail, bad: nil) { model.answer(i) } }
+            }
+        }
+    }
+
+    // MARK: Special shafts
+
+    @ViewBuilder private var trial: some View {
+        let e = model.engine
+        if let t = e.trial {
+            let goal = t.goals.first { $0 > max(e.best(t), e.state.maxDepth) }
+            header(t.name, "\(t.rule). The real shaft goes on without you, at its own pace.")
+            HStack(spacing: 0) {
+                fact("Now", "\(e.state.maxDepth) m")
+                fact("Record", e.best(t) > 0 ? "\(e.best(t)) m" : "none yet")
+                fact(goal == nil ? "Medals" : "Next medal", goal.map { "\($0) m" } ?? "all five")
+                fact("Time left", NumberFormat.duration(e.state.late.trialLeft))
+            }
+            .padding(.vertical, 8).background(Theme.bg, in: RoundedRectangle(cornerRadius: 7))
+            HStack(spacing: 8) {
+                Button("Keep digging") { model.card = nil }.buttonStyle(PlateButtonStyle(kind: .primary))
+                Button("Stop here and write it down") { model.endTrial() }.buttonStyle(PlateButtonStyle())
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func fact(_ name: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value).font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
+            Text(name).font(.system(size: 9.5)).foregroundStyle(Theme.muted)
+        }
+        .lineLimit(1).frame(maxWidth: .infinity)
     }
 
     @ViewBuilder private func road(_ id: UpgradeID) -> some View {
@@ -270,9 +379,82 @@ private struct GiftShelf: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(g.name).font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.brass)
                     Text(g.effect).font(.system(size: 10.5, weight: .medium))
+                    ForEach(GiftCombo.allCases.filter { model.engine.has($0) && ($0.gifts.0 == g || $0.gifts.1 == g) }) { c in
+                        Label("\(c.name): \(c.effect)", systemImage: "link").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.green)
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                    }
                 }
             }
         }
+    }
+}
+
+/// The three phases of an ancient guardian, what each one feels, and the buttons to be ready for it.
+private struct AncientCard<Header: View>: View {
+    let model: AppModel
+    @ViewBuilder let header: (String, String) -> Header
+
+    var body: some View {
+        let e = model.engine, depth = Ancient.next(from: e.state.depth), away = depth - e.state.depth
+        header(e.guardianName(at: depth) ?? "Ancient guardian",
+               away > 0 ? "In \(away) m. Three phases, three weak sides: prepared, it is just another troll."
+                        : "Phase \(e.ancientPhase + 1) of \(Ancient.phases). Each phase feels one thing more than the rest.")
+        VStack(spacing: 5) {
+            ForEach(Array(e.weaknesses(at: depth).enumerated()), id: \.offset) { i, w in row(i, w, fighting: away == 0) }
+        }
+    }
+
+    private func row(_ i: Int, _ w: Weakness, fighting: Bool) -> some View {
+        let e = model.engine, phase = fighting ? e.ancientPhase : -1
+        return HStack(spacing: 9) {
+            Text("\(i + 1)").font(.system(size: 11, weight: .heavy, design: .rounded)).foregroundStyle(phase == i ? Theme.onAccent : Theme.muted)
+                .frame(width: 20, height: 20).background(phase == i ? AnyShapeStyle(Theme.brassPlate) : AnyShapeStyle(Theme.bg), in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(w.name).font(.system(size: 12, weight: .bold)).foregroundStyle(phase == i ? Theme.brass : Theme.text)
+                    Text("damage ×\(w.factor.formatted(.number.locale(Locale(identifier: "en_US"))))").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.green)
+                }
+                Text(phase > i ? "Behind us" : advice(w)).font(.system(size: 10)).foregroundStyle(Theme.muted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            if phase <= i { action(w) }
+        }
+        .padding(.horizontal, 9).frame(height: 40)
+        .background(Theme.ironPlate, in: RoundedRectangle(cornerRadius: 7))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.line))
+        .opacity(phase > i ? 0.5 : 1)
+    }
+
+    private func advice(_ w: Weakness) -> String {
+        let e = model.engine
+        return switch w {
+        case .powder: e.isReady(w) ? "Every charge hurts it more" : "No Dynamite in the Shop yet"
+        case .dig: e.isReady(w) ? "The crew is on it" : "The crew has other orders"
+        case .ale: e.isReady(w) ? "Flowing" : e.state.aleCooldown > 0 ? "Next round in \(NumberFormat.duration(e.state.aleCooldown))" : "Costs \(NumberFormat.short(e.aleCost)) pixels"
+        case .shift: e.isReady(w) ? "Under way" : "Work next to them for a while"
+        case .hits: "Click the rock, the weak spots most of all"
+        }
+    }
+
+    @ViewBuilder private func action(_ w: Weakness) -> some View {
+        let e = model.engine
+        if w == .hits {
+            Image(systemName: "cursorarrow.click").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brass).frame(width: 24)
+        } else if e.isReady(w) {
+            Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.green).frame(width: 24)
+        } else {
+            switch w {
+            case .dig: button("Order: Dig", e.areOrdersOpen) { model.engine.give(.dig); model.save() }
+            case .ale: button("Pour it", e.canDrinkAle) { model.drinkAle() }
+            case .shift: button("Start \(WorkShift.short.minutes) min", e.currentShift == nil) { model.startShift(.short) }
+            default: EmptyView()
+            }
+        }
+    }
+
+    private func button(_ text: String, _ can: Bool, action: @escaping () -> Void) -> some View {
+        Button(text, action: action).buttonStyle(PlateButtonStyle(kind: can ? .primary : .secondary, compact: true)).disabled(!can).opacity(can ? 1 : 0.5)
     }
 }
 
@@ -316,6 +498,9 @@ struct MomentView: View {
         case .relic(let r): PixelIcon(image: GuardianArt.relics[r]!, scale: 6)
         case .oath: PixelIcon(image: VillageArt.sprites[.guildHall]!, scale: 1.3)
         case .shaft: PixelIcon(image: VillageArt.sprites[.shards]!, scale: 1.3)
+        case .collection(let s): HStack(spacing: 10) { ForEach(s.finds) { PixelIcon(image: FindArt.icons[$0]!, scale: 4) } }
+        case .rank(let r): PixelIcon(image: Sprites.pickaxe(PickaxeLook.allCases[r.rawValue]), scale: 6)
+        case .trial(_, _, _, let medals, _): PixelIcon(image: medals > 0 ? Sprites.medal : Sprites.shopIcons[.pickaxe]!, scale: 6)
         }
     }
 
@@ -324,6 +509,9 @@ struct MomentView: View {
         case .relic(let r): "Relic \(r.rawValue + 1) of \(Relic.allCases.count)"
         case .oath: "Oath kept"
         case .shaft(_, let shards): "+\(shards) Core Shards"
+        case .collection: "Collection complete"
+        case .rank: "The Guild has decided"
+        case .trial(let t, _, let record, _, _): record ? "\(t.name) · new record" : t.name
         }
     }
     private var title: String {
@@ -331,6 +519,9 @@ struct MomentView: View {
         case .relic(let r): r.name
         case .oath(let o, _): o.name
         case .shaft(let n, _): "Shaft number \(n)"
+        case .collection(let s): s.name
+        case .rank(let r): r.title
+        case .trial(_, let depth, _, _, _): "\(depth) m"
         }
     }
     private var detail: String {
@@ -338,6 +529,11 @@ struct MomentView: View {
         case .relic(let r): r.effect + ". It stays with the crew for good."
         case .oath(let o, let shards): "A seal for the Guild Hall and +\(shards) Core Shards. \(model.engine.seals(o)) of \(Oath.maxSeals) seals."
         case .shaft: "Fresh grass, clean boots. The same crew, somehow better at it."
+        case .collection(let s): s.rule + ". For good."
+        case .rank(let r): "Contracts pay \(Int((GuildRank.contractBonus * Double(r.rawValue) * 100).rounded()))% more, and there is a new look for the pickaxes: \(PickaxeLook.allCases[r.rawValue].name)."
+        case .trial(_, _, _, let medals, let shards): medals > 0
+            ? "\(medals == 1 ? "A medal" : "\(medals) medals") and +\(shards) Core Shards. The real shaft kept going meanwhile."
+            : "No medal this time. The real shaft kept going meanwhile, and nobody will mention it."
         }
     }
 }
@@ -363,13 +559,7 @@ struct OathPicker: View {
     let model: AppModel
 
     var body: some View {
-        let e = model.engine
         VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text("Oath for the next shaft").font(.system(size: 11, weight: .bold))
-                Spacer()
-                Text("\(e.sealsEarned)/\(Oath.allCases.count * Oath.maxSeals) seals").font(.system(size: 10).monospacedDigit()).foregroundStyle(Theme.muted)
-            }
             ForEach(0..<2, id: \.self) { row in
                 HStack(spacing: 4) {
                     ForEach(row == 0 ? [nil, .noPowder, .dryTavern] : [.singleLamp, .smallCrew, .oldWay] as [Oath?], id: \.self) { o in chip(o) }

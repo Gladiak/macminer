@@ -19,7 +19,7 @@ public enum Feat: Int, CaseIterable, Sendable, Identifiable {
         case .expeditions: "Good Boots"
         case .diamonds: "Best Friends"
         case .seals: "Our Word"
-        case .ancients: "Respect Your Elders"
+        case .ancients: "Elders First"
         case .combos: "Happy Accidents"
         case .museum: "Curators"
         case .medals: "Odd Jobs"

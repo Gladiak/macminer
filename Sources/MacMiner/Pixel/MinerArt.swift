@@ -287,7 +287,7 @@ enum MinerArt {
             art(0, 8, ["FFFFFSF", "eeFFSeF", "SFSSFSS"])
         }
     }
-    static func frame(id: Int, phase progress: Double, tier: PickaxeTier) -> PixelImage {
+    static func frame(id: Int, phase progress: Double, tier: PickaxeTier, look: PickaxeLook = .plain) -> PixelImage {
         let m = phase(id, progress)
         let f = m.f
         let p = pose(f, id, m.tap)
@@ -362,6 +362,10 @@ enum MinerArt {
             let v = radius * Double(j) / 25
             let u = shaft - 0.09 * v * v
             let q = point(u, v)
+            // The look of a rank paints over the metal.
+            let paint = look == .plain ? nil : Pal.head(look, at: Double(j + 25) / 50, lit: false)
+            let shadow = paint?.scaled(0.55) ?? shadow, blade = paint ?? blade
+            let edgeColor = look == .plain ? edgeColor : Pal.head(look, at: Double(j + 25) / 50, lit: true)
             if abs(j) < 19 || (big && j < 0) {
                 let b = point(u - 1.6, v)
                 tool.line(q.0, q.1, b.0, b.1, shadow)

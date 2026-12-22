@@ -7,7 +7,7 @@ import SpriteKit
 @MainActor
 final class MineLayers {
     private struct BlockKey: Hashable {
-        let style: Int
+        let look: Int
         let cycle: Int
         let variant: Int
         let surface: Bool
@@ -42,6 +42,9 @@ final class MineLayers {
     private var miners: [SKSpriteNode] = []
     private var frames = MinerArt.stations.map { _ in [Int: SKTexture]() }
     private var material: PickaxeTier?
+    private var metal: PickaxeLook?
+    /// The mountain on screen: a Rebirth can move the crew to another one.
+    private var mine = Mine.old
     private var lastDepth: Int?
     private var lastRow: Int?
     private var tiles: [BlockKey: SKTexture] = [:]
@@ -49,7 +52,7 @@ final class MineLayers {
     private var seams: [Int: SKTexture] = [:]
     private var sheets: [Int: SKTexture] = [:]
     private var details: [Int: SKTexture] = [:]
-    private lazy var sky = soft(MineArt.sky())
+    private lazy var sky = soft(MineArt.sky(mine))
     private lazy var gems = MineArt.gems.mapValues { texture($0) }
 
     private static let softener = CIContext(options: [.cacheIntermediates: false])
@@ -82,10 +85,10 @@ final class MineLayers {
     }
 
     /// Two biomes interlock over a couple of rows instead of meeting on a straight line.
-    static func biome(row: Int, column: Int) -> Biome {
-        let here = Biome.at(depth: max(0, row))
+    static func biome(row: Int, column: Int, mine: Mine = .old) -> Biome {
+        let here = Biome.at(depth: max(0, row), mine: mine)
         guard row >= 0, let end = here.endDepth, end - row <= 2 else { return here }
-        return Tiles.h(row, column, 31) < (end - row == 1 ? 0.45 : 0.18) ? Biome.at(depth: end) : here
+        return Tiles.h(row, column, 31) < (end - row == 1 ? 0.45 : 0.18) ? Biome.at(depth: end, mine: mine) : here
     }
 
     /// Which row of the biome's sheet a world row shows, and whether that sheet is mirrored.
@@ -165,6 +168,13 @@ final class MineLayers {
     func updateTerrain(engine: GameEngine, cy: Int, impact: Bool) {
         let T = MineScene.T, scale = MineScene.pixelScale, depth = engine.state.depth
         let first = Self.floorDiv(cy - 2, T)
+        if engine.mine != mine {
+            mine = engine.mine
+            sky = soft(MineArt.sky(mine))
+            meadow.texture = texture(MineArt.meadow(mine))
+            faces = [:]
+            lastDepth = nil
+        }
         terrain.position.y = MineScene.sceneSize.height + CGFloat(cy - first * T) * scale
         // Clamped just off screen: an effect node renders the bounds of all its children, hidden
         // ones included, and a meadow left hundreds of meters above would exceed the texture limit.
@@ -200,7 +210,7 @@ final class MineLayers {
 
     /// The next guardian sits in the rock at its depth and comes into view as the crew goes down.
     /// `hit` (0…1) is the flash of the last blow. Returns its top edge in art pixels, nil when out of view.
-    func updateGuardian(depth: Int, cy: Int, hit: Double, clock: Double) -> (kind: Guardian, y: Int, awake: Bool)? {
+    func updateGuardian(depth: Int, cy: Int, hit: Double, clock: Double, phase: Int) -> (kind: Guardian, y: Int, awake: Bool)? {
         let row = Guardian.next(from: depth), y = row * MineScene.T - cy
         // Parked just below the screen when far away: hidden nodes count in the bounds of the effect node.
         guard y < MineScene.H, let kind = Guardian.at(row) else {
@@ -212,8 +222,9 @@ final class MineLayers {
         // Asleep until the crew stands on its head; then it blinks now and then and glares at every blow.
         let eyes: GuardianArt.Eyes = !fighting ? .shut : hit > 0.4 ? .angry
             : clock.truncatingRemainder(dividingBy: 4.7) < 0.16 ? .shut : .open
-        let key = kind.rawValue * 3 + (eyes == .open ? 0 : eyes == .shut ? 1 : 2)
-        if faces[key] == nil { faces[key] = texture(GuardianArt.draw(kind, eyes: eyes)) }
+        let phases = Ancient.isAt(row) ? Ancient.phases - (fighting ? phase : 0) : nil
+        let key = (kind.rawValue * 3 + (eyes == .open ? 0 : eyes == .shut ? 1 : 2)) * 8 + (phases ?? 0)
+        if faces[key] == nil { faces[key] = texture(GuardianArt.draw(kind, eyes: eyes, mine: mine, phases: phases)) }
         guardian.texture = faces[key]
         guardian.colorBlendFactor = fighting ? CGFloat(hit) * 0.18 : 0
         let push = fighting && hit > 0.55 ? 1 : 0, scale = MineScene.pixelScale
@@ -231,9 +242,9 @@ final class MineLayers {
             let top = Self.top(column: block.column, depth: depth)
             block.node.isHidden = row < top
             guard row >= top else { continue }
-            let biome = Self.biome(row: row, column: block.column)
+            let biome = Self.biome(row: row, column: block.column, mine: mine)
             let key = BlockKey(
-                style: biome.style, cycle: biome.cycle, variant: Int(Tiles.h(row, block.column, 1) * 16),
+                look: biome.look, cycle: biome.cycle, variant: Int(Tiles.h(row, block.column, 1) * 16),
                 surface: row == top, meadow: row == Self.top(column: block.column, depth: 0))
             if tiles[key] == nil {
                 tiles[key] = texture(MineArt.slab(biome, variant: key.variant, surface: key.surface, meadow: key.meadow))
@@ -244,16 +255,16 @@ final class MineLayers {
             let sheet = Self.sheet(row: row)
             block.detail.isHidden = row <= Self.top(column: block.column, depth: 0)
             block.detail.xScale = sheet.flip ? -1 : 1
-            block.detail.texture = detail(style: biome.style, line: sheet.line, column: sheet.flip ? 14 - block.column : block.column)
+            block.detail.texture = detail(look: biome.look, line: sheet.line, column: sheet.flip ? 14 - block.column : block.column)
         }
     }
 
     /// One block's piece of the strata sheet.
-    private func detail(style: Int, line: Int, column: Int) -> SKTexture? {
-        let key = (style * MineArt.sheetRows + line) * 32 + column + 1
+    private func detail(look: Int, line: Int, column: Int) -> SKTexture? {
+        let key = (look * MineArt.sheetRows + line) * 32 + column + 1
         if let piece = details[key] { return piece }
-        let sheet = sheets[style] ?? texture(MineArt.strata(style: style))
-        sheets[style] = sheet
+        let sheet = sheets[look] ?? texture(MineArt.strata(look: look))
+        sheets[look] = sheet
         let width = CGFloat(MineScene.W + MineArt.sheetMargin * 2), side = CGFloat(MineScene.T)
         let height = CGFloat(MineArt.sheetRows)
         let piece = SKTexture(
@@ -267,7 +278,7 @@ final class MineLayers {
     }
 
     /// Animated points of the rock in view, in scene pixels. What was dug is gone.
-    func glints(depth: Int, cy: Int, _ body: (_ style: Int, _ index: Int, _ x: Int, _ y: Int) -> Void) {
+    func glints(depth: Int, cy: Int, _ body: (_ look: Int, _ index: Int, _ x: Int, _ y: Int) -> Void) {
         let height = MineArt.sheetRows * MineScene.T
         for sheet in Self.floorDiv(cy, height)...Self.floorDiv(cy + MineScene.H, height) {
             let flip = Self.sheet(row: sheet * MineArt.sheetRows).flip
@@ -277,9 +288,9 @@ final class MineLayers {
                     let row = Self.floorDiv(sheet * height + point.y, MineScene.T)
                     let column = Self.floorDiv(x - MineScene.OX, MineScene.T)
                     guard row > Self.top(column: column, depth: depth), row >= 0,
-                        Self.biome(row: row, column: column).style == style
+                        Self.biome(row: row, column: column, mine: mine).style == style
                     else { continue }
-                    body(style, index, x, sheet * height + point.y - cy)
+                    body(mine.look + style, index, x, sheet * height + point.y - cy)
                 }
             }
         }
@@ -324,13 +335,13 @@ final class MineLayers {
         stars.position.y = stars.isHidden ? 0 : y + 40
         let visible = Double(MineScene.H)
         let deepest = Int((camera + visible * 2) / Double(MineScene.T)) + 8
-        var biome = Biome.at(depth: max(0, Int(camera / Double(MineScene.T)) - 8))
+        var biome = Biome.at(depth: max(0, Int(camera / Double(MineScene.T)) - 8), mine: mine)
         while biome.startDepth <= max(0, deepest) {
             let start = MineArt.backdropY(row: max(1, biome.startDepth), camera: camera)
             let end = biome.endDepth.map { MineArt.backdropY(row: $0, camera: camera) } ?? .infinity
             if start < visible, end > 0 {
-                let wall = walls[biome.style] ?? soft(MineArt.wall(style: biome.style))
-                walls[biome.style] = wall
+                let wall = walls[biome.look] ?? soft(MineArt.wall(look: biome.look))
+                walls[biome.look] = wall
                 let height = Double(MineArt.panelHeight)
                 var y = start + max(0, (-start / height).rounded(.down)) * height
                 while y < min(visible, end) {
@@ -338,13 +349,13 @@ final class MineLayers {
                     y += height
                 }
                 if start > -Double(MineArt.seamHeight) {
-                    let seam = seams[biome.style] ?? soft(MineArt.seam(style: biome.style))
-                    seams[biome.style] = seam
+                    let seam = seams[biome.look] ?? soft(MineArt.seam(look: biome.look))
+                    seams[biome.look] = seam
                     place(seam, y: start - Double(MineArt.seamHeight), height: MineArt.seamHeight)
                 }
             }
             guard let next = biome.endDepth else { break }
-            biome = Biome.at(depth: next)
+            biome = Biome.at(depth: next, mine: mine)
         }
         for node in panels[used...] { node.isHidden = true }
     }
@@ -379,8 +390,9 @@ final class MineLayers {
     // MARK: Crew
 
     /// `leadY` is the screen height of the Dig Boss's boots; the others stand on their terraces.
-    func updateCrew(_ crew: [Dwarf], tier: PickaxeTier, sequence: Double, leadY: Int) {
-        if tier != material {
+    func updateCrew(_ crew: [Dwarf], tier: PickaxeTier, look: PickaxeLook, sequence: Double, leadY: Int) {
+        if tier != material || look != metal {
+            metal = look
             frames = miners.map { _ in [:] }
             material = tier
         }
@@ -392,7 +404,7 @@ final class MineLayers {
             let count = station.frameCount
             let index = Int((cycle - floor(cycle)) * Double(count))
             if frames[id][index] == nil {
-                let image = MinerArt.frame(id: id, phase: Double(index) / Double(count), tier: tier)
+                let image = MinerArt.frame(id: id, phase: Double(index) / Double(count), tier: tier, look: look)
                 frames[id][index] = texture(image)
             }
             node.texture = frames[id][index]

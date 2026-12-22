@@ -76,7 +76,7 @@ public enum TradePair: String, CaseIterable, Sendable, Identifiable {
         case .warDrums: "+40% damage to guardians"
         case .spoilsOfWar: "Guardians leave 1 more rare gem"
         case .goodBusiness: "Contracts pay 30% more"
-        case .luckyBlast: "One explosion in 25 opens a gem vein"
+        case .luckyBlast: "1 blast in 25 opens a vein"
         case .fireworks: "+20% digging while away"
         case .tallTales: "Expeditions bring 1 more gem"
         case .moonlight: "+10% gem chance"

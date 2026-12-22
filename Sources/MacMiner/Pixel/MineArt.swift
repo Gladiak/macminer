@@ -51,6 +51,20 @@ enum MineArt {
     }
     /// `surface`: the block has open air above it. `meadow`: it is the natural ground, with grass.
     static func slab(_ biome: Biome, variant k: Int, surface: Bool, meadow: Bool = false) -> PixelImage {
+        guard biome.mine == .old else {
+            var home = biome
+            home.mine = .old
+            var img = Grade.of(biome.look, turn: Double(biome.cycle) * 23).apply(slab(home, variant: k, surface: surface, meadow: meadow))
+            if surface && biome.mine == .frozen {
+                // Snow settles on every ledge, deep in the meadow and thin far below.
+                let deep = biome.style == 0 ? 4 : 2
+                for x in 0..<24 {
+                    let h = deep + noise(x / 4, k) % 3
+                    for y in 0..<h { img[x, y] = RGBA(y == 0 ? 0xFFFFFF : y < h - 1 ? 0xE3EEF8 : 0xA9C3DC) }
+                }
+            }
+            return img
+        }
         var c = PixelCanvas(width: 24, height: 24)
         let t = biome.style
         let shift = Double(biome.cycle) * 23
@@ -264,7 +278,8 @@ enum MineArt {
     }
 
     /// The forest behind the meadow: only the first meters have it.
-    static func sky() -> PixelImage {
+    static func sky(_ mine: Mine = .old) -> PixelImage {
+        guard mine == .old else { return Grade.of(mine.look).apply(sky()) }
         var c = PixelCanvas(width: 184, height: skyHeight)
         let back = RGBA(0x172b2a), light = RGBA(0xbec953)
         c.clear(back)
@@ -306,7 +321,9 @@ enum MineArt {
     ]
 
     /// Far wall of the shaft, one repeating panel for each biome.
-    static func wall(style t: Int) -> PixelImage {
+    static func wall(look: Int) -> PixelImage {
+        let t = look % 5
+        guard look < 5 else { return Grade.of(look).apply(wall(look: t)) }
         let H = panelHeight
         var c = PixelCanvas(width: 184, height: H)
         let a = accents[t], p = far[t]
@@ -431,8 +448,10 @@ enum MineArt {
 
     /// Ragged top edge where a biome begins on the far wall, drawn over the one above it.
     static let seamHeight = 12
-    static func seam(style t: Int) -> PixelImage {
-        let source = wall(style: t)
+    static func seam(look: Int) -> PixelImage {
+        let t = look % 5
+        guard look < 5 else { return Grade.of(look).apply(seam(look: t)) }
+        let source = wall(look: t)
         var img = PixelImage(width: 184, height: seamHeight)
         let edge = t == 0 ? foliage[3] : accents[t][1]
         for x in 0..<184 {
@@ -473,7 +492,9 @@ enum MineArt {
         [(12, 66), (171, 186), (46, 120), (137, 30)],
     ]
 
-    static func strata(style t: Int) -> PixelImage {
+    static func strata(look: Int) -> PixelImage {
+        let t = look % 5
+        guard look < 5 else { return Grade.of(look).apply(strata(look: t)) }
         let H = sheetRows * MineScene.T
         var c = PixelCanvas(width: 184, height: H)
         let a = accents[t], p = rock[t]
@@ -607,7 +628,8 @@ enum MineArt {
 
     /// Tree, tufts and mushrooms on the walls, at the size of the detailed blocks. The bottom row is the ground.
     static let meadowHeight = 46
-    static func meadow() -> PixelImage {
+    static func meadow(_ mine: Mine = .old) -> PixelImage {
+        guard mine == .old else { return Grade.of(mine.look).apply(meadow()) }
         var hi = PixelCanvas(width: 368, height: meadowHeight * 2)
         var c = PixelCanvas(width: 184, height: meadowHeight)
         let a = accents[0], p = rock[0], y = meadowHeight
@@ -681,10 +703,11 @@ enum MineArt {
     }
 
     /// The part of a sheet's treasures that moves: glitter on crystals and gold, running lava.
-    static func glint(_ c: inout PixelCanvas, style t: Int, index: Int, _ x: Int, _ y: Int, clock: Double) {
+    static func glint(_ c: inout PixelCanvas, look: Int, index: Int, _ x: Int, _ y: Int, clock: Double) {
+        let t = look % 5
         let i = Int(clock * 50) % 320
         let time = Double(i) * Double.pi * 2 / 320
-        let a = accents[t]
+        let a = look < 5 ? accents[t] : accents[t].map(Grade.of(look).apply)
         switch t {
         case 1:
             c.glow(x, y, 14, RGBA(0xffa820), 0.5)

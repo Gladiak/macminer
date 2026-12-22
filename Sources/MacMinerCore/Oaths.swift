@@ -22,8 +22,8 @@ public enum Oath: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .noPowder: "no Dynamite"
         case .dryTavern: "no training and no ale"
-        case .singleLamp: "the Lantern stays at level 0"
-        case .smallCrew: "the Crew stops at level \(Self.smallCrewLevel)"
+        case .singleLamp: "no Lantern"
+        case .smallCrew: "Crew up to level \(Self.smallCrewLevel)"
         case .oldWay: "Core Shards give nothing"
         }
     }

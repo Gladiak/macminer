@@ -81,12 +81,14 @@ struct LookRecap: Equatable {
     let expeditionBack: Bool
     let shiftOver: Bool
     var choiceWaiting = false
+    /// What the foreman picked meanwhile.
+    var foreman: [String] = []
     /// What "Auto Spend best" did meanwhile (nil when it is off).
     let auto: SpendReport?
 }
 
 struct Toast: Identifiable, Equatable {
-    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, relic(Relic), pip, page, info }
+    enum Kind: Equatable { case gem(GemType), unlock, biome, vein, contract, relic(Relic), pip, page, find(Find), letter, info }
     let id = UUID()
     let kind: Kind
     let text: String
@@ -108,8 +110,16 @@ final class AppModel {
     /// The card open over the scene, and the big news still to show (the first is on screen).
     var card: SceneCard?
     private(set) var moments: [Moment] = []
-    /// The oath picked in the Guild Hall for the next shaft.
+    /// The oath and the mountain picked in the Guild Hall for the next shaft.
     var nextOath: Oath?
+    var nextMine = Mine.old
+    /// Where the player is: the tab, the open building (nil: the overview) and the part of each building with more than
+    /// one. Here and not in the views, so a card can lead to a panel and nothing is lost on the way back.
+    var tab = PopoverTab.shop
+    var villagePage: VillageView.Page?
+    var hallPart = HallPart.rebirth
+    var shardPart = ShardPart.tree
+    var museumPart = MuseumPart.finds
     /// Goes up when gems reach the counter: its icon jumps.
     private(set) var gemPulse = 0
     var buyMode: BuyMode = .one
@@ -120,6 +130,8 @@ final class AppModel {
     var notifyRareGems: Bool { didSet { defaults.set(notifyRareGems, forKey: "notifyRare"); if notifyRareGems { requestNotifications() } } }
     /// "Auto Spend best": the engine plays by itself while the popover is closed.
     var autoSpend: Bool { didSet { defaults.set(autoSpend, forKey: "autoSpend"); autoReport = SpendReport(); onBarChange?() } }
+    /// Brunilda makes the usual choices while the popover is closed, once she knows them.
+    var foreman: Bool { didSet { defaults.set(foreman, forKey: "foreman"); foremanTook = []; onBarChange?() } }
     var launchAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -138,6 +150,8 @@ final class AppModel {
     /// What "Auto Spend best" did since the popover was closed.
     @ObservationIgnored private var autoReport = SpendReport()
     @ObservationIgnored private var lastAuto = Date.distantPast
+    /// What the foreman picked since the popover was closed.
+    @ObservationIgnored private var foremanTook: [String] = []
     @ObservationIgnored private var recapTask: Task<Void, Never>?
     /// Shorter gaps get no summary.
     static let recapMinimum: Double = 10 * 60
@@ -169,6 +183,7 @@ final class AppModel {
         notifyRareGems = UserDefaults.standard.object(forKey: "notifyRare") as? Bool ?? false
 
         autoSpend = UserDefaults.standard.bool(forKey: "autoSpend")
+        foreman = UserDefaults.standard.bool(forKey: "foreman")
 
         var state = GameState()
         var error: String?
@@ -214,9 +229,11 @@ final class AppModel {
         } else if dt > 0 {
             engine.tick(dt)
         }
-        if autoSpend, !isPopoverOpen, now.timeIntervalSince(lastAuto) >= AutoSpend.interval {
+        if autoSpend || foreman, !isPopoverOpen, now.timeIntervalSince(lastAuto) >= AutoSpend.interval {
             lastAuto = now
-            autoReport.merge(engine.autoSpend())
+            // Choices first: a gift taken now already counts for the purchases.
+            if foreman { foremanTook += engine.foremanRound() }
+            if autoSpend { autoReport.merge(engine.autoSpend()) }
         }
         if now.timeIntervalSince(lastSave) >= 30 { save() }
         if isPopoverOpen { watchScene(now) }
@@ -280,6 +297,7 @@ final class AppModel {
         lastLook = (Date(), s.maxDepth, s.totalPixels, s.totalGems)
         recap = nil
         autoReport = SpendReport()
+        foremanTook = []
     }
 
     /// Called when the popover opens: a short summary if it stayed closed for a while.
@@ -294,6 +312,7 @@ final class AppModel {
                           purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
                           expeditionBack: e.isExpeditionBack, shiftOver: e.isShiftOver, choiceWaiting: e.hasChoice,
                           auto: autoSpend ? autoReport : nil)
+        recap?.foreman = foremanTook
         recapTask?.cancel()
         recapTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(12))
@@ -390,11 +409,13 @@ final class AppModel {
         case let .expeditionClaimed(loot), let .shiftClaimed(loot):
             showToast(.gem(loot.found.keys.max { $0.rawValue < $1.rawValue } ?? .sapphire),
                       "\(Self.describe(loot)) · +\(NumberFormat.short(loot.gems))")
-        case let .guardianFelled(g, _, relic, loot):
+        case let .guardianFelled(g, depth, relic, loot):
             if let relic {
                 moments.append(.relic(relic))
             } else {
-                showToast(.info, "\(g.name) felled! \(Self.describe(loot))")
+                let ancient = Ancient.isAt(depth)
+                showToast(.info, "\(engine.guardianName(at: depth) ?? g.name) felled!\(ancient ? "" : " " + Self.describe(loot))",
+                          detail: ancient ? Self.describe(loot) : nil, seconds: ancient ? 5 : 2.6)
             }
         case .aleStarted:
             showToast(.info, "A round for everyone! Pixels ×\(Int(engine.aleStrength))")
@@ -421,6 +442,31 @@ final class AppModel {
         case let .visitAccepted(v, loot):
             if let loot, let best = loot.found.keys.max(by: { $0.rawValue < $1.rawValue }) { showToast(.gem(best), Self.describe(loot) + " for the collection") }
             if v == .stranger { showToast(.info, "It waved back. Then it went out.") }
+        case let .comboFound(c):
+            showToast(.unlock, "\(c.name)! Two gifts that get along", detail: c.effect, seconds: 6)
+        case let .masteryChosen(m):
+            showToast(.unlock, "The crew studies: \(m.name)")
+        case let .tradeChosen(t):
+            let pairs = engine.pairs(with: t)
+            showToast(.unlock, "\(Dwarf.crew[t.dwarf].name) is the \(t.name)", detail: pairs.first.map { "\($0.name): \($0.effect)" }, seconds: pairs.isEmpty ? 2.6 : 5)
+        case let .findAdded(f, completed):
+            if completed { moments.append(.collection(f.set)) }
+            else { showToast(.find(f), engine.copies(f) > 1 ? "Another \(f.name.lowercased()) for the Museum" : "For the Museum: \(f.name)") }
+        case let .promoted(r):
+            moments.append(.rank(r))
+        case .letterArrived:
+            showToast(.letter, "A letter from Maggra")
+        case let .mapFound(p):
+            showToast(.letter, "Maggra brought a map: \(p.name)", detail: p.prize, seconds: 5)
+        case let .placeExplored(p):
+            showToast(.letter, "\(p.name) found", detail: p.prize, seconds: 5)
+        case .trialStarted:
+            card = nil
+            scene?.snapCamera()
+        case let .trialOver(t, depth, record, medals, shards):
+            if card == .trial { card = nil }
+            scene?.snapCamera()
+            moments.append(.trial(t, depth: depth, record: record, medals: medals, shards: shards))
         case let .pipGrew(level):
             let plumage = Plumage.allCases[level]
             showToast(.pip, "\(engine.state.pipName): \(engine.pipTitle.lowercased())", detail: "New plumage in Settings: \(plumage.name)", seconds: 5)
@@ -572,13 +618,14 @@ final class AppModel {
         NSApp.activate()
         let a = NSAlert()
         let oath = nextOath.flatMap { engine.openOaths.contains($0) && engine.areOathsOpen ? $0 : nil }
+        let mine = engine.areMinesOpen ? nextMine : .old
         a.messageText = "Rebirth for \(shards) Core Shards?"
         a.informativeText = """
             The crew opens a new shaft and starts again from \(engine.rebirthStartDepth) m. \
             Depth, pixels, gems, upgrades and contracts reset. \
             You keep the shards (+\(Int(Rebirth.passivePerShard * 100) * shards)% pixels and gems for good), \
             the shard tree, the gem collection and the records. A backup is saved first.
-            """ + (oath.map { "\n\nOath of the new shaft, \($0.name): \($0.rule) until \($0.goal(seals: engine.seals($0))) m." } ?? "")
+            """ + (mine == .old ? "" : "\n\nThe new shaft opens at \(mine.name). \(mine.rule).") + (oath.map { "\n\nOath of the new shaft, \($0.name): \($0.rule) until \($0.goal(seals: engine.seals($0))) m." } ?? "")
         a.addButton(withTitle: "Rebirth")
         a.addButton(withTitle: "Cancel")
         guard a.runModal() == .alertFirstButtonReturn else { return }
@@ -588,7 +635,7 @@ final class AppModel {
             alert("Backup failed", "Rebirth canceled: \(error.localizedDescription)")
             return
         }
-        engine.rebirth(oath: oath)
+        engine.rebirth(oath: oath, mine: mine)
         nextOath = nil
         card = nil
         scene?.snapCamera()
@@ -609,6 +656,23 @@ final class AppModel {
         card = nil
         save()
         onBarChange?()
+    }
+
+    func choose(_ t: Trade) { if engine.choose(t) { settled() } }
+    func answer(_ option: Int) { if engine.answerLetter(option) { settled() } }
+    func choose(_ m: Mastery) { if engine.choose(m) { settled() } }
+
+    /// Opens a building of the Village, on the part asked for.
+    func visit(_ page: VillageView.Page) {
+        (card, tab, villagePage) = (nil, .stats, page)
+    }
+
+    func start(_ t: Trial) {
+        if engine.start(t) { card = engine.giftOffer != nil ? .gift : nil; save(); onBarChange?() }
+    }
+
+    func endTrial() {
+        if engine.endTrial() != nil { save(); onBarChange?() }
     }
 
     /// One choice made: the next one opens if it was waiting behind it.
@@ -670,6 +734,18 @@ final class AppModel {
 
     func drinkAle() {
         if engine.drinkAle() { onBarChange?() }
+    }
+
+    func followMap() {
+        if engine.followMap() { save() }
+    }
+
+    func swapFinds(for f: Find) {
+        if engine.swapFinds(for: f) { save() }
+    }
+
+    func buyMastery(_ node: MasteryNode) {
+        if engine.buy(node) { save(); onBarChange?() }
     }
 
     func buyShard(_ node: ShardNode) {

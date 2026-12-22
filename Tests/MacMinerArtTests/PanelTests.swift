@@ -23,11 +23,19 @@ struct PanelTests {
             for u in UpgradeID.allCases { s.levels[u] = 30 }
             s.hires = Set(Hire.allCases)
             s.shards = 12
-            s.lifetimeShards = 90
-            s.rebirths = 3
+            s.lifetimeShards = 340
+            s.rebirths = 12
             for g in GemType.allCases { s.gemsFound[g] = 1200 }
             s.shardTree[.fourthContract] = 1
-            for d in Dwarf.crew { s.dwarfLevels[d.id] = 7 }
+            for d in Dwarf.crew { s.dwarfLevels[d.id] = Tavern.maxLevel(dwarf: d.id) }
+            // Weeks of play: something in every corner of the Village.
+            s.late.trades = [0: .quartermaster, 1: .breaker, 2: .dowser]
+            s.late.finds = Dictionary(uniqueKeysWithValues: Find.allCases.dropLast(3).map { ($0, 2) })
+            s.late.combos = GiftCombo.allCases.dropLast()
+            s.late.trialBest = [.draft: 640, .stair: 1350, .thunder: 310]
+            s.late.mineBest = [.frozen: 1240, .sunken: 1240]
+            s.late.maps = [.crystalLake, .fossilBed]
+            s.late.ancients = 12
             // An oath under way, and a full day in the journal.
             s.oath = .smallCrew
             s.gifts = Array(Gift.allCases.prefix(12))
@@ -49,12 +57,84 @@ struct PanelTests {
         #expect(height(VillageView(model: model(late: late), page: .constant(page))) <= PopoverView.panelHeight)
     }
 
+    @Test("Every part of the Guild Hall, the Core Shards and the Museum fits", arguments: [false, true])
+    func parts(late: Bool) {
+        let m = model(late: late)
+        func check(_ page: VillageView.Page, _ what: String) {
+            let size = NSHostingController(rootView: VillageView(model: m, page: .constant(page)))
+                .sizeThatFits(in: CGSize(width: MineScene.sceneSize.width, height: PopoverView.panelHeight))
+            #expect(size.height <= PopoverView.panelHeight && size.width <= MineScene.sceneSize.width, "\(what)")
+        }
+        for mine in Mine.allCases {
+            for oath in [nil] + Oath.allCases.map(Optional.some) {
+                (m.nextMine, m.nextOath) = (mine, oath)
+                check(.guildHall, "rebirth, \(mine), \(oath?.name ?? "no oath")")
+            }
+        }
+        for p in HallPart.allCases { m.hallPart = p; check(.guildHall, p.rawValue) }
+        for p in MuseumPart.allCases { m.museumPart = p; check(.museum, p.rawValue) }
+        m.shardPart = .mastery
+        check(.shards, "the choice of a mastery")
+        for mastery in Mastery.allCases {
+            m.engine.choose(mastery)
+            check(.shards, mastery.name)
+        }
+        guard late else { return }
+        m.engine.start(.stair)
+        for p in HallPart.allCases { m.hallPart = p; check(.guildHall, "in a special shaft, \(p.rawValue)") }
+    }
+
+    @Test("Expeditions fit with a map, a trip under way and a letter to answer")
+    func trips() {
+        let m = model(late: true)
+        #expect(m.engine.canFollowMap)
+        #expect(height(VillageView(model: m, page: .constant(.expeditions))) <= PopoverView.panelHeight)
+        for l in Letter.all.indices {
+            var s = m.engine.state
+            (s.expeditionLength, s.expeditionRemaining, s.expeditionSerial) = (Expedition.deep.length, 5000, l)
+            m.engine.replaceState(s)
+            #expect(height(VillageView(model: m, page: .constant(.expeditions))) <= PopoverView.panelHeight)
+            #expect(m.engine.letterToAnswer == Letter.all[l] && fits(m, .letter), "letter \(l)")
+        }
+    }
+
+    private func fits(_ m: AppModel, _ c: SceneCard) -> Bool {
+        let size = NSHostingController(rootView: SceneCardView(model: m, card: c)).sizeThatFits(in: MineScene.sceneSize)
+        return size.height <= MineScene.sceneSize.height && size.width <= MineScene.sceneSize.width
+    }
+
+    @Test("The cards of the long run fit over the scene")
+    func lateCards() {
+        let m = model(late: true)
+        for d in Dwarf.crew { #expect(fits(m, .trade(d.id)), "\(d.name)") }
+        for depth in [500, 990, 1500, 2000, 3500] {
+            var s = m.engine.state
+            (s.depth, s.maxDepth) = (depth, depth)
+            m.engine.replaceState(s)
+            #expect(fits(m, .ancient), "\(depth) m")
+        }
+        for t in Trial.allCases {
+            m.engine.start(t)
+            #expect(fits(m, .trial), "\(t.name)")
+            m.engine.endTrial()
+        }
+        // With "Old Bones" the shaft forks in three.
+        var s = m.engine.state
+        for find in FindSet.bedrock.finds { s.late.finds[find] = 1 }
+        for seed in UInt64(1)...12 {
+            s.seed = seed
+            m.engine.replaceState(s)
+            #expect(fits(m, .fork), "seed \(seed)")
+        }
+    }
+
     @Test("Every lost page and a full day of the journal fit")
     func journal() {
         let m = model(late: true)
+        #expect(height(JournalView(model: m, part: .pages), offered: PopoverView.panelHeight - 42) <= PopoverView.panelHeight - 42)
         #expect(height(JournalView(model: m, part: .days), offered: PopoverView.panelHeight - 42) <= PopoverView.panelHeight - 42)
-        // The page plate leaves 224 points for title, text and signature, 316 wide.
-        for p in LostPage.all {
+        // The page plate leaves 200 points for title, text and signature under the mountains, 316 wide.
+        for p in Mine.allCases.flatMap({ m.engine.pages(in: $0) }) {
             let text = Text(p.text(bird: "Bartholomew!")).font(.system(size: 13, design: .serif)).lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true).frame(width: 316)
             #expect(height(text) <= 160, "page \(p.number)")
@@ -63,9 +143,6 @@ struct PanelTests {
 
     @Test("Every card fits over the scene")
     func cards() {
-        func fits(_ m: AppModel, _ c: SceneCard) -> Bool {
-            NSHostingController(rootView: SceneCardView(model: m, card: c)).sizeThatFits(in: MineScene.sceneSize).height <= MineScene.sceneSize.height
-        }
         let m = model(late: true)
         for seed in UInt64(1)...12 {
             var s = m.engine.state

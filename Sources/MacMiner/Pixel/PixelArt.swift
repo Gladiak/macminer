@@ -226,6 +226,21 @@ enum Pal {
         }
     }
 
+    /// The metal of a rank's look; `at` runs along the head, for the rainbow.
+    static func head(_ look: PickaxeLook, at t: Double, lit: Bool) -> RGBA {
+        let c: RGBA = switch look {
+        case .plain: RGBA(0xB9C2CF)
+        case .ember: RGBA(0xFF7B3A)
+        case .moss: RGBA(0x7FC05A)
+        case .tide: RGBA(0x39B7D8)
+        case .rose: RGBA(0xF08AA8)
+        case .moon: RGBA(0xD6E4FF)
+        case .sun: RGBA(0xFFC93A)
+        case .rainbow: [RGBA(0xF0605A), RGBA(0xFF9F45), RGBA(0xFFDF5A), RGBA(0x7FD06A), RGBA(0x4FC3E8)][min(4, max(0, Int(t * 5)))]
+        }
+        return lit ? c.mixed(with: RGBA(0xFFFFFF), 0.5) : c
+    }
+
     static func pickaxe(_ t: PickaxeTier) -> RGBA {
         switch t {
         case .wood: RGBA(0xB07A45)
@@ -253,6 +268,21 @@ enum Sprites {
     @MainActor static let hammerIcon = PixelImage(rows: ["............", ".kkkkkkkkk..", "kGGGGGGGGgk.", "kGwGGGGGGgk.", "kgggggggggk.", ".kkkkHhkkk..", "....kHhk....", "....kHhk....", "....kHhk....", "....kHhk....", "....kHhk....", ".....kk....."], palette: Pal.base)
     @MainActor static let mapIcon = PixelImage(rows: ["............", "............", ".kkkkkkkkkk.", ".kNNmNNNmNk.", ".kUNmNNNmNk.", ".kUUmrNrmNk.", ".kNUmNrNmUk.", ".kNNmrNrmUk.", ".kNNmNNNmNk.", ".kkkkkkkkkk.", "............", "............"], palette: Pal.base.merging(["N": RGBA(0xEFE3C2), "m": RGBA(0xB8A47E)]) { $1 })
     @MainActor static let mugIcon = PixelImage(rows: ["............", "..kkkkkkk...", ".kwwwNwwwk..", ".kNwwwwNwk..", ".kYTYYYYykkk", ".kYTYYYYyk.k", ".kYTYYYYyk.k", ".kYTYYYYykkk", ".kYTYYYYyk..", ".kyyyyyyyk..", "..kkkkkkk...", "............"], palette: Pal.base)
+
+    /// A Guild medal, 12×12.
+    @MainActor static let medal = PixelImage(rows: [".kRk....kRk.", ".kRRk..kRRk.", "..kRRkkRRk..", "...kRRRRk...", "....kkkk....", "...kTLYYk...", "..kTYYYYyk..", "..kLYkkYyk..", "..kYYkkYyk..", "..kYYYYyyk..", "...kyyyyk...", "....kkkk...."], palette: Pal.base)
+
+    /// The crew's pickaxe with the look of a rank, 12×12.
+    static func pickaxe(_ look: PickaxeLook) -> PixelImage {
+        let rows = ["..kkkkkkkk..", ".kLGGGGGGLk.", "kLGkkHhkkGLk", "kGk.kHhk.kGk", ".k..kHhk..k.", "....kHhk....",
+                    "....kHhk....", "....kHhk....", "....kHhk....", "....kHhk....", "....kHhk....", ".....kk....."]
+        var img = PixelImage(rows: rows, palette: Pal.base)
+        for y in 0..<4 { for x in 0..<12 {
+            let ch = Array(rows[y])[x]
+            if ch == "G" || ch == "L" { img[x, y] = Pal.head(look, at: Double(x) / 11, lit: ch == "L") }
+        } }
+        return img
+    }
 
     /// Small gem set in the blocks (5×4).
     static func embeddedGem(_ g: GemType) -> PixelImage {
@@ -314,7 +344,7 @@ enum Tiles {
     @MainActor private static var styleCache: [Int: Style] = [:]
 
     @MainActor static func style(for biome: Biome) -> Style {
-        let key = biome.style * 100_000 + biome.cycle
+        let key = biome.look * 100_000 + biome.cycle
         if let s = styleCache[key] { return s }
         let s = computeStyle(biome)
         styleCache[key] = s
@@ -323,6 +353,10 @@ enum Tiles {
 
     private static func computeStyle(_ biome: Biome) -> Style {
         let s = styles[biome.style]
+        if biome.mine != .old {
+            let g = Grade.of(biome.look, turn: Double(biome.cycle) * 23)
+            return Style(palette: s.palette.map(g.apply), ore: g.apply(s.ore), glow: s.glow.map(g.apply))
+        }
         let rot = Double(biome.cycle) * 47
         guard rot != 0 else { return s }
         return Style(palette: s.palette.map { $0.hueRotated(rot) }, ore: s.ore.hueRotated(rot), glow: s.glow?.hueRotated(rot))
