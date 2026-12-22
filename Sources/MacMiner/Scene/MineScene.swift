@@ -30,22 +30,23 @@ final class MineScene: SKScene {
     private var slow = 0.0
     private var ring: (y: Double, t: Double, col: RGBA)?
     private var mid = PixelCanvas(width: W, height: H)
-    private var fg = PixelCanvas(width: W, height: H)
+    private var fg = PixelCanvas(width: fgW, height: fgH)
     private var lightBytes = [UInt8](repeating: 255, count: LW * LH * 4)
     private var glowBytes = [UInt8](repeating: 0, count: LW * LH * 4)
     private var lightProd = [Float](repeating: 1, count: LW * LH)
     private var glowAcc = [Float](repeating: 0, count: LW * LH * 3)
 
     private let midTex = SKMutableTexture(size: CGSize(width: W, height: H))
-    private let fgTex = SKMutableTexture(size: CGSize(width: W, height: H))
+    /// The foreground at half size, one row taller for the fraction of the scroll.
+    private static let fgW = W / 2, fgH = H / 2 + 1
+    private let fgTex = SKMutableTexture(size: CGSize(width: fgW, height: fgH))
+    private var fgRow = Int.min
     private let lightTex = SKMutableTexture(size: CGSize(width: LW, height: LH))
     private let glowTex = SKMutableTexture(size: CGSize(width: LW, height: LH))
 
     // Nodes
     private let tilt = SKEffectNode()
     private let world = SKNode()
-    private let bgBlur = SKEffectNode()
-    private let fgBlur = SKEffectNode()
     private var lightSprite: SKSpriteNode!
     private var glowSprite: SKSpriteNode!
     private var fgSprite: SKSpriteNode!
@@ -88,7 +89,7 @@ final class MineScene: SKScene {
     private var dwarfSpots: [Int: CGPoint] = [:]
     private var engineListener: UUID?
     private var shownDepth = -1
-    private var useTilt = true, useBlur = true, useDust = true, useFg = true
+    private var useTilt = true, useDust = true, useFg = true
 
     init(engine: GameEngine) {
         self.engine = engine
@@ -118,11 +119,7 @@ final class MineScene: SKScene {
         addChild(tilt)
         tilt.addChild(world)
 
-        layers.attach(to: world, background: bgBlur)
-        bgBlur.filter = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 0.75])
-        bgBlur.shouldEnableEffects = true
-        bgBlur.zPosition = 0
-        world.addChild(bgBlur)
+        layers.attach(to: world)
 
         pip.attach(to: world)
         let midSprite = sprite(midTex)
@@ -156,11 +153,11 @@ final class MineScene: SKScene {
             world.addChild(n)
         }
 
-        fgSprite = sprite(fgTex)
-        fgBlur.addChild(fgSprite)
-        fgBlur.filter = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 2.4])
-        fgBlur.zPosition = 5
-        world.addChild(fgBlur)
+        fgSprite = sprite(fgTex, linear: true)
+        fgSprite.size = CGSize(width: CGFloat(Self.fgW) * Self.pixelScale * 2, height: CGFloat(Self.fgH) * Self.pixelScale * 2)
+        fgSprite.alpha = 0.38
+        fgSprite.zPosition = 5
+        world.addChild(fgSprite)
 
         gradeSprite = SKSpriteNode(texture: EffectTextures.grade, size: Self.sceneSize)
         gradeSprite.anchorPoint = .zero
@@ -198,9 +195,9 @@ final class MineScene: SKScene {
 
     private func applyQuality() {
         switch quality {
-        case .high: (useTilt, useBlur, useDust, useFg) = (true, true, true, true)
-        case .balanced: (useTilt, useBlur, useDust, useFg) = (false, true, true, true)
-        case .saver: (useTilt, useBlur, useDust, useFg) = (false, false, false, false)
+        case .high: (useTilt, useDust, useFg) = (true, true, true)
+        case .balanced: (useTilt, useDust, useFg) = (false, true, true)
+        case .saver: (useTilt, useDust, useFg) = (false, false, false)
         }
         if useTilt {
             let f = TiltShiftFilter()
@@ -212,10 +209,7 @@ final class MineScene: SKScene {
             tilt.filter = nil
             tilt.shouldEnableEffects = false
         }
-        bgBlur.shouldEnableEffects = useBlur
-        fgBlur.shouldEnableEffects = useBlur
-        fgBlur.isHidden = !useFg
-        fgBlur.alpha = 0.38
+        fgSprite.isHidden = !useFg
         for n in dustNodes { n.isHidden = !useDust }
         view?.preferredFramesPerSecond = quality.framesPerSecond
     }
@@ -538,8 +532,10 @@ final class MineScene: SKScene {
         drawMid()
         showRewards()
         if useFg { drawForeground() }
-        computeLights()
-        upload()
+        // Lights are soft and slow: at 60 frames a second every other one is enough. A flash can't wait.
+        let lit = framesDrawn & 1 == 0 || quality != .high || flash > 0
+        if lit { computeLights() }
+        upload(lights: lit)
         updateDust(dt)
         updatePip(dt)
         updateOverlay()
@@ -731,27 +727,29 @@ final class MineScene: SKScene {
 
     // MARK: Drawing: foreground
 
+    /// Dark rocks out of focus at the edges, closer than the shaft and faster. A quarter of the pixels, enlarged
+    /// smoothly: it looks blurred and needs no filter. Redrawn only when it moves on by a row.
     private func drawForeground() {
-        let W = Self.W, H = Self.H
+        let W = Self.fgW, H = Self.fgH
+        let fy = camY * 1.35 / 2, whole = Int(fy.rounded(.down)), seg = 32
+        fgSprite.position.y = Self.sceneSize.height - fgSprite.size.height + CGFloat(fy - Double(whole)) * Self.pixelScale * 2
+        guard whole != fgRow else { return }
+        fgRow = whole
         fg.clear()
-        let fy = camY * 1.35, seg = 64.0
-        let k0 = Int((fy / seg).rounded(.down)) - 1
+        let k0 = MineLayers.floorDiv(whole, seg) - 1
         for k in k0...(k0 + 3) {
-            let baseY = Double(k) * seg - fy, left = (k & 1) == 0
-            let len = 26 + h(k, 3, 9) * 30, wid = 14 + h(k, 4, 9) * 16
+            let baseY = k * seg - whole, left = (k & 1) == 0
+            let len = 13 + h(k, 3, 9) * 15, wid = 7 + h(k, 4, 9) * 8
             for yy in 0..<Int(len) {
-                let y = Int((baseY + Double(yy)).rounded())
+                let y = baseY + yy
                 if y < 0 || y >= H { continue }
-                let w = max(0, Int((wid * sin(.pi * min(1, Double(yy) / len * 1.05 + 0.03)) * (0.82 + 0.18 * h(k, yy >> 1, 5))).rounded()))
-                if left {
-                    fg.fill(0, y, w, 1, RGBA(0x0A0710))
-                    fg.plot(w - 1, y, RGBA(r: 255, g: 170, b: 90, a: 115))
-                } else {
-                    fg.fill(W - w, y, w, 1, RGBA(0x0A0710))
-                    fg.plot(W - w, y, RGBA(r: 255, g: 170, b: 90, a: 115))
-                }
+                let w = max(0, Int((wid * sin(.pi * min(1, Double(yy) / len * 1.05 + 0.03)) * (0.82 + 0.18 * h(k, yy, 5))).rounded()))
+                fg.fill(left ? 0 : W - w, y, w, 1, RGBA(0x0A0710))
+                fg.plot(left ? w : W - w - 1, y, RGBA(0x0A0710).alpha(0.45))
             }
         }
+        let f = fg
+        fgTex.modifyPixelData { ptr, len in if let ptr { f.writeTexture(into: ptr, length: len) } }
     }
 
     // MARK: Lights
@@ -800,10 +798,10 @@ final class MineScene: SKScene {
         }
     }
 
-    private func upload() {
-        let m = mid, f = fg
+    private func upload(lights: Bool) {
+        let m = mid
         midTex.modifyPixelData { ptr, len in if let ptr { m.writeTexture(into: ptr, length: len) } }
-        if useFg { fgTex.modifyPixelData { ptr, len in if let ptr { f.writeTexture(into: ptr, length: len) } } }
+        guard lights else { return }
         let lb = lightBytes, gb = glowBytes, LW = Self.LW, LH = Self.LH
         lightTex.modifyPixelData { ptr, len in if let ptr { Self.copyFlipped(lb, LW, LH, ptr, len) } }
         glowTex.modifyPixelData { ptr, len in if let ptr { Self.copyFlipped(gb, LW, LH, ptr, len) } }

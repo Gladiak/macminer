@@ -226,6 +226,23 @@ enum DevSnapshot {
         scene.quality = GraphicsQuality(rawValue: args.firstIndex(of: "--quality").map { args[$0 + 1] } ?? "high") ?? .high
         view.presentScene(scene)
         if let i = args.firstIndex(of: "--pip"), i + 1 < args.count { scene.pip.rehearse(args[i + 1]) }
+        // --bench SEC: processor time of the scene and of one closed-popover second, no image.
+        if let i = args.firstIndex(of: "--bench"), i + 1 < args.count, let seconds = Double(args[i + 1]) {
+            func cpu() -> Double {
+                var r = rusage()
+                getrusage(RUSAGE_SELF, &r)
+                return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(2))
+            let from = cpu(), frames = scene.framesDrawn, start = Date()
+            RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+            let wall = Date().timeIntervalSince(start)
+            print(String(format: "scene %.1f%% CPU, %.0f fps", (cpu() - from) / wall * 100, Double(scene.framesDrawn - frames) / wall))
+            let t = cpu()
+            for _ in 0..<1000 { engine.tick(1); _ = engine.needsAttention; _ = BarStat.title([.pixels, .gems, .depth], engine: engine) }
+            print(String(format: "closed: %.3f ms a second", (cpu() - t)))
+            return nil
+        }
         func play(_ seconds: Double) -> CGImage? {
             let until = Date().addingTimeInterval(seconds)
             while Date() < until {

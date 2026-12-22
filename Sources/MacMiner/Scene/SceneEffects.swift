@@ -35,6 +35,18 @@ final class TiltShiftFilter: CIFilter {
         guard let input = inputImage else { return nil }
         let e = input.extent
         guard e.height > 0, e.width.isFinite else { return input }
+        // The mask depends on the size alone: built once, not at every frame.
+        let mask = bands(e)
+        let blurred = CIFilter(name: "CIMaskedVariableBlur", parameters: [
+            kCIInputImageKey: input.clampedToExtent(), "inputMask": mask, kCIInputRadiusKey: radius,
+        ])!.outputImage
+        return blurred?.cropped(to: e)
+    }
+
+    private var made: (extent: CGRect, mask: CIImage)?
+
+    private func bands(_ e: CGRect) -> CIImage {
+        if let made, made.extent == e { return made.mask }
         let top = CIFilter(name: "CILinearGradient", parameters: [
             "inputPoint0": CIVector(x: 0, y: e.maxY), "inputColor0": CIColor.white,
             "inputPoint1": CIVector(x: 0, y: e.maxY - e.height * band), "inputColor1": CIColor.black,
@@ -46,10 +58,8 @@ final class TiltShiftFilter: CIFilter {
         let mask = CIFilter(name: "CIAdditionCompositing", parameters: [
             kCIInputImageKey: top, kCIInputBackgroundImageKey: bottom,
         ])!.outputImage!.cropped(to: e)
-        let blurred = CIFilter(name: "CIMaskedVariableBlur", parameters: [
-            kCIInputImageKey: input.clampedToExtent(), "inputMask": mask, kCIInputRadiusKey: radius,
-        ])!.outputImage
-        return blurred?.cropped(to: e)
+        made = (e, mask)
+        return mask
     }
 }
 

@@ -49,8 +49,21 @@ final class MineLayers {
     private var seams: [Int: SKTexture] = [:]
     private var sheets: [Int: SKTexture] = [:]
     private var details: [Int: SKTexture] = [:]
-    private lazy var sky = texture(MineArt.sky())
+    private lazy var sky = soft(MineArt.sky())
     private lazy var gems = MineArt.gems.mapValues { texture($0) }
+
+    private static let softener = CIContext(options: [.cacheIntermediates: false])
+
+    /// The backdrop is a little out of focus. The blur is baked into its textures once, instead of filtering the
+    /// whole layer again at every frame.
+    private func soft(_ image: PixelImage) -> SKTexture {
+        let input = CIImage(cgImage: image.cgImage(scale: 2))
+        let blurred = input.clampedToExtent().applyingGaussianBlur(sigma: 0.75).cropped(to: input.extent)
+        guard let out = Self.softener.createCGImage(blurred, from: input.extent) else { return texture(image) }
+        let tex = SKTexture(cgImage: out)
+        tex.filteringMode = .linear
+        return tex
+    }
 
     private func texture(_ image: PixelImage) -> SKTexture {
         let tex = SKTexture(cgImage: image.cgImage())
@@ -83,16 +96,16 @@ final class MineLayers {
 
     // MARK: Setup
 
-    func attach(to world: SKNode, background: SKNode) {
+    func attach(to world: SKNode) {
         let scale = MineScene.pixelScale
-        background.addChild(far)
+        world.addChild(far)
         var c = PixelCanvas(width: 184, height: 40)
         for i in 0..<60 {
             let x = Int(Tiles.h(i, 1, 90) * 184), y = Int(Tiles.h(i, 2, 90) * 40)
             c.plot(x, y, RGBA(0xE8EEFF).alpha(0.35 + 0.6 * Tiles.h(i, 3, 90)))
         }
         for y in -4...4 { for x in -4...4 where x * x + y * y <= 17 && (x - 2) * (x - 2) + (y + 1) * (y + 1) > 12 { c.plot(118 + x, 12 + y, RGBA(0xFFF3D0)) } }
-        stars.texture = texture(c.image)
+        stars.texture = soft(c.image)
         stars.size = CGSize(width: 368, height: 80)
         stars.anchorPoint = .zero
         stars.zPosition = 0.4
@@ -316,7 +329,7 @@ final class MineLayers {
             let start = MineArt.backdropY(row: max(1, biome.startDepth), camera: camera)
             let end = biome.endDepth.map { MineArt.backdropY(row: $0, camera: camera) } ?? .infinity
             if start < visible, end > 0 {
-                let wall = walls[biome.style] ?? texture(MineArt.wall(style: biome.style))
+                let wall = walls[biome.style] ?? soft(MineArt.wall(style: biome.style))
                 walls[biome.style] = wall
                 let height = Double(MineArt.panelHeight)
                 var y = start + max(0, (-start / height).rounded(.down)) * height
@@ -325,7 +338,7 @@ final class MineLayers {
                     y += height
                 }
                 if start > -Double(MineArt.seamHeight) {
-                    let seam = seams[biome.style] ?? texture(MineArt.seam(style: biome.style))
+                    let seam = seams[biome.style] ?? soft(MineArt.seam(style: biome.style))
                     seams[biome.style] = seam
                     place(seam, y: start - Double(MineArt.seamHeight), height: MineArt.seamHeight)
                 }
@@ -353,7 +366,7 @@ final class MineLayers {
         camp.forEach { $0.removeFromParent() }
         camp = owned.map { b in
             let art = VillageArt.sprites[b]!
-            let n = SKSpriteNode(texture: texture(art), size: CGSize(width: Double(art.width) * 0.75, height: Double(art.height) * 0.75))
+            let n = SKSpriteNode(texture: soft(art), size: CGSize(width: Double(art.width) * 0.75, height: Double(art.height) * 0.75))
             n.anchorPoint = CGPoint(x: 0.5, y: 0)
             n.zPosition = 0.5
             n.color = NSColor(srgbRed: 0.09, green: 0.12, blue: 0.16, alpha: 1)
