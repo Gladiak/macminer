@@ -27,6 +27,15 @@ enum DevSnapshot {
             for (id, v) in args[i + 1].split(separator: ",").enumerated() { if let n = Int(v), n > 0 { state.dwarfLevels[id] = n } }
         }
         if args.contains("--hired") { state.hires = Set(Hire.allCases) }
+        // --expedition deep:5400 → the Deep survey with 5400 s left (0 = back with the pack).
+        if let i = args.firstIndex(of: "--expedition"), i + 1 < args.count {
+            let p = args[i + 1].split(separator: ":")
+            if let x = Expedition.allCases.first(where: { "\($0)" == p.first.map(String.init) }) {
+                state.expeditionSerial = 1
+                state.expeditionLength = x.length
+                state.expeditionRemaining = p.count > 1 ? Double(p[1]) ?? x.length : x.length
+            }
+        }
         // --inlays ruby:3,quartz:2 fills the sockets in order; --found N sets every gem's finds.
         if let i = args.firstIndex(of: "--found"), i + 1 < args.count, let n = Int(args[i + 1]) {
             for g in GemType.allCases { state.gemsFound[g] = max(0, n >> g.rawValue) }
@@ -62,7 +71,8 @@ enum DevSnapshot {
                 let e = model.engine
                 model.recap = LookRecap(elapsed: 2 * 3600 + 10 * 60, meters: 18, pixels: e.pixelsPerSecond * 7800,
                                         gems: e.expectedGemsPerSecond * 7800, contractsReady: e.contractsReady,
-                                        rebirthReady: e.canRebirth, purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle)
+                                        rebirthReady: e.canRebirth, purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
+                                        expeditionBack: e.isExpeditionBack)
             }
             let tab = args.firstIndex(of: "--tab").flatMap { PopoverTab(rawValue: args[$0 + 1]) } ?? .shop
             let view = NSHostingView(rootView: PopoverView(model: model, staticScene: true, sceneImage: args.contains("--with-scene") ? renderScene(engine: GameEngine(state: state), args: args) : nil, initialTab: tab, villagePage: args.firstIndex(of: "--village").flatMap { VillageView.Page(rawValue: args[$0 + 1]) }))

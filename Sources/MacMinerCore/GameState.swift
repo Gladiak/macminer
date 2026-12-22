@@ -44,6 +44,10 @@ public struct GameState: Codable, Sendable, Equatable {
     /// Both survive the Rebirth.
     public var sockets: [Int: Inlay] = [:]
     public var bestPickaxeLevel: Int = 0
+    /// Expeditions (v7): length of the one under way or back (0 = none), seconds left, expeditions sent.
+    public var expeditionLength: Double = 0
+    public var expeditionRemaining: Double = 0
+    public var expeditionSerial: Int = 0
     public var createdAt: Date
     public var lastSaved: Date
 
@@ -74,6 +78,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case shards, lifetimeShards, shardTree, rebirths, bestDepth
         case dwarfLevels, hires, aleRemaining, aleCooldown
         case sockets, bestPickaxeLevel
+        case expeditionLength, expeditionRemaining, expeditionSerial
         case createdAt, lastSaved
     }
 
@@ -117,6 +122,9 @@ public struct GameState: Codable, Sendable, Equatable {
         let rawSockets = try c.decodeIfPresent([String: Inlay].self, forKey: .sockets) ?? [:]
         sockets = Dictionary(uniqueKeysWithValues: rawSockets.compactMap { k, v in Int(k).map { ($0, v) } })
         bestPickaxeLevel = try c.decodeIfPresent(Int.self, forKey: .bestPickaxeLevel) ?? 0
+        expeditionLength = try c.decodeIfPresent(Double.self, forKey: .expeditionLength) ?? 0
+        expeditionRemaining = try c.decodeIfPresent(Double.self, forKey: .expeditionRemaining) ?? 0
+        expeditionSerial = try c.decodeIfPresent(Int.self, forKey: .expeditionSerial) ?? 0
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         lastSaved = try c.decode(Date.self, forKey: .lastSaved)
     }
@@ -162,6 +170,9 @@ public struct GameState: Codable, Sendable, Equatable {
             try c.encode(Dictionary(uniqueKeysWithValues: sockets.map { (String($0.key), $0.value) }), forKey: .sockets)
         }
         if bestPickaxeLevel != 0 { try c.encode(bestPickaxeLevel, forKey: .bestPickaxeLevel) }
+        if expeditionLength != 0 { try c.encode(expeditionLength, forKey: .expeditionLength) }
+        if expeditionRemaining != 0 { try c.encode(expeditionRemaining, forKey: .expeditionRemaining) }
+        if expeditionSerial != 0 { try c.encode(expeditionSerial, forKey: .expeditionSerial) }
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(lastSaved, forKey: .lastSaved)
     }

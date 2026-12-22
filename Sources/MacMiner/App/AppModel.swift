@@ -41,6 +41,7 @@ struct LookRecap: Equatable {
     let rebirthReady: Bool
     let purchasesWaiting: Int
     let aleReady: Bool
+    let expeditionBack: Bool
 }
 
 struct Toast: Identifiable, Equatable {
@@ -175,7 +176,8 @@ final class AppModel {
         recap = LookRecap(elapsed: elapsed, meters: max(0, s.maxDepth - look.depth),
                           pixels: s.totalPixels - look.pixels, gems: s.totalGems - look.gems,
                           contractsReady: e.contractsReady, rebirthReady: e.canRebirth,
-                          purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle)
+                          purchasesWaiting: e.spendPreview().purchases, aleReady: e.canDrinkAle,
+                          expeditionBack: e.isExpeditionBack)
         recapTask?.cancel()
         recapTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(12))
@@ -188,12 +190,13 @@ final class AppModel {
     func spendBest() {
         let r = engine.spendBest()
         recap = nil
-        if r.purchases > 0 || r.contractsClaimed > 0 {
+        if r.purchases > 0 || r.contractsClaimed > 0 || r.expedition != nil {
             var parts: [String] = []
             if r.purchases > 0 {
                 parts.append("Bought \(r.purchases): " + r.bought.prefix(2).map { $0.count > 1 ? "\($0.name) ×\($0.count)" : $0.name }.joined(separator: ", ")
                              + (r.bought.count > 2 ? "…" : ""))
             }
+            if let loot = r.expedition { parts.append("Maggra's pack: +\(NumberFormat.short(loot.gems)) gems") }
             if r.contractsClaimed > 0 { parts.append("\(r.contractsClaimed) \(r.contractsClaimed == 1 ? "contract" : "contracts")") }
             showToast(.info, parts.joined(separator: " · "))
             save()
@@ -253,6 +256,12 @@ final class AppModel {
             showToast(.info, "\(i.gem.name) set in the pickaxe, grade \(i.grade)")
         case let .socketOpened(n):
             showToast(.unlock, "New socket in the pickaxe! (\(n) of \(Forge.maxSockets))")
+        case .expeditionReturned:
+            showToast(.info, "Maggra is back with a pack!")
+            notifyExpedition()
+        case let .expeditionClaimed(loot):
+            showToast(.gem(loot.found.keys.max { $0.rawValue < $1.rawValue } ?? .sapphire),
+                      "\(Self.describe(loot)) · +\(NumberFormat.short(loot.gems))")
         case .aleStarted:
             showToast(.info, "A round for everyone! Pixels ×2")
         case .rebirthAvailable:
@@ -442,6 +451,19 @@ final class AppModel {
         if engine.emptySocket(socket) { save(); onBarChange?() }
     }
 
+    func startExpedition(_ x: Expedition) {
+        if engine.startExpedition(x) { save() }
+    }
+
+    func claimExpedition() {
+        if engine.claimExpedition() != nil { save(); onBarChange?() }
+    }
+
+    /// "Sapphire ×3, Diamond" for toasts.
+    static func describe(_ loot: ExpeditionLoot) -> String {
+        GemType.allCases.reversed().compactMap { g in loot.found[g].map { $0 > 1 ? "\(g.name) ×\($0)" : g.name } }.joined(separator: ", ")
+    }
+
     func drinkAle() {
         if engine.drinkAle() { onBarChange?() }
     }
@@ -469,6 +491,16 @@ final class AppModel {
     private func requestNotifications() {
         guard canNotify else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { _, _ in }
+    }
+
+    /// Maggra is back: worth a notification when the popover is closed (same setting as rare gems).
+    private func notifyExpedition() {
+        guard notifyRareGems, canNotify, !isPopoverOpen else { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Maggra is back!"
+        c.body = "Her pack of rare gems is waiting in the Village."
+        c.sound = nil
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
     }
 
     private func notifyRare(_ g: GemType, value: Big) {

@@ -3,7 +3,7 @@ import Foundation
 /// The save file (also used for export/import).
 public struct SaveFile: Codable, Sendable {
     public static let appName = "MacMiner"
-    public static let currentVersion = 6
+    public static let currentVersion = 7
 
     public var app: String
     public var version: Int

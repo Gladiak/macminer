@@ -5,6 +5,8 @@ public struct SpendReport: Sendable, Equatable {
     /// Purchases by name, in the order of their first purchase.
     public var bought: [(name: String, count: Int)] = []
     public var contractsClaimed = 0
+    /// Maggra's pack, if "Spend best" opened it.
+    public var expedition: ExpeditionLoot?
     /// The best next purchase that could not be afforded, with the amount still missing.
     public var savingFor: (name: String, missing: Big, gems: Bool)?
 
@@ -16,7 +18,7 @@ public struct SpendReport: Sendable, Equatable {
 
     public static func == (a: SpendReport, b: SpendReport) -> Bool {
         a.bought.map(\.name) == b.bought.map(\.name) && a.bought.map(\.count) == b.bought.map(\.count)
-            && a.contractsClaimed == b.contractsClaimed
+            && a.contractsClaimed == b.contractsClaimed && a.expedition == b.expedition
     }
 }
 
@@ -26,9 +28,9 @@ extension GameEngine {
     public var contractsReady: Int { state.contracts.filter { $0.isComplete(state) }.count }
 
     /// Something to collect: the menu bar shows a dot.
-    public var needsAttention: Bool { contractsReady > 0 || canRebirth }
+    public var needsAttention: Bool { contractsReady > 0 || canRebirth || isExpeditionBack }
 
-    /// Claims the completed contracts, then buys the best purchase in each currency for as long as it is
+    /// Claims the completed contracts and Maggra's pack, then buys the best purchase in each currency for as long as it is
     /// affordable, and stops to save up when it is not (the "Best buy!" rule). Pixels go to upgrades and
     /// dwarf training, gems to upgrades and Forge inlays; specialists are hired as soon as possible.
     /// The Elevator and the Round of ale are left to the player.
@@ -38,6 +40,7 @@ extension GameEngine {
         var r = SpendReport()
         if claimContracts {
             for c in state.contracts where c.isComplete(state) { if claimContract(c.id) { r.contractsClaimed += 1 } }
+            r.expedition = claimExpedition()
         }
         if tavern {
             for h in Hire.allCases where canHire(h) && (forge || h != .smith) { hire(h); r.add(h.name) }

@@ -25,6 +25,9 @@ public enum GameEvent: Sendable {
     case aleEnded
     case inlaid(Inlay)
     case socketOpened(count: Int)
+    case expeditionStarted(Expedition)
+    case expeditionReturned
+    case expeditionClaimed(ExpeditionLoot)
 }
 
 public struct OfflineReport: Sendable, Equatable {
@@ -174,6 +177,7 @@ public final class GameEngine {
     }
 
     private func tickEvents(_ dt: Double) {
+        advanceExpedition(by: dt)
         if state.aleCooldown > 0 { state.aleCooldown = max(0, state.aleCooldown - dt) }
         if state.aleRemaining > 0 {
             state.aleRemaining -= dt
@@ -183,7 +187,9 @@ public final class GameEngine {
             state.veinRemaining -= dt
             if state.veinRemaining <= 0 {
                 state.veinRemaining = 0
-                state.nextVeinIn = Double.random(in: Balance.veinIntervalRange)
+                // Deterministic like everything in the engine: the seed and the layers dug pick the next interval.
+                let r = Balance.veinIntervalRange
+                state.nextVeinIn = r.lowerBound + (r.upperBound - r.lowerBound) * WorldHash.unit(state.layersBroken, 0, 31, seed: state.seed)
                 emit(.veinEnded)
             }
         } else {
@@ -351,6 +357,7 @@ public final class GameEngine {
         if r.layers == 0 { state.layerDamage += damage }
         state.aleRemaining = max(0, ale - elapsed)
         state.aleCooldown = max(0, state.aleCooldown - elapsed)
+        advanceExpedition(by: elapsed)  // real time, no offline cap
         state.nextVeinIn = max(0, state.nextVeinIn - credited)
         return OfflineReport(elapsed: elapsed, credited: credited, capped: elapsed > cap,
                              pixels: state.totalPixels - pixelsBefore, gems: state.gems - gemsBefore, layers: r.layers)
@@ -466,6 +473,40 @@ public final class GameEngine {
         refillContracts()
         emit(.reborn(shards: earned))
         return earned
+    }
+
+    // MARK: Expeditions (lengths and loot in Expeditions.swift)
+
+    private func advanceExpedition(by dt: Double) {
+        guard state.expeditionRemaining > 0 else { return }
+        state.expeditionRemaining -= dt
+        if state.expeditionRemaining <= 0 {
+            state.expeditionRemaining = 0
+            emit(.expeditionReturned)
+        }
+    }
+
+    @discardableResult
+    public func startExpedition(_ x: Expedition) -> Bool {
+        guard canStartExpedition else { return false }
+        state.expeditionSerial += 1
+        state.expeditionLength = x.length
+        state.expeditionRemaining = x.length
+        emit(.expeditionStarted(x))
+        return true
+    }
+
+    /// Opens Maggra's pack: the gems join the purse and the collection.
+    @discardableResult
+    public func claimExpedition() -> ExpeditionLoot? {
+        guard isExpeditionBack, let loot = expeditionLoot() else { return nil }
+        state.gems += loot.gems
+        state.totalGems += loot.gems
+        for (g, n) in loot.found { state.gemsFound[g, default: 0] += n }
+        state.expeditionLength = 0
+        state.expeditionRemaining = 0
+        emit(.expeditionClaimed(loot))
+        return loot
     }
 
     // MARK: Forge (bonuses and prices in Forge.swift)

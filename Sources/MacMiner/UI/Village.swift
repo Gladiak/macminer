@@ -2,12 +2,12 @@ import SwiftUI
 import MacMinerCore
 
 /// The Village tab: one card per building; a card opens its panel, with a way back. Nothing scrolls.
-/// Buildings: Tavern, Forge, Guild Hall, Core Shards, Records (workbook §5b).
+/// Buildings: Tavern, Forge, Expeditions, Guild Hall, Core Shards, Records (workbook §5b).
 struct VillageView: View {
     let model: AppModel
     @State private var page: Page?
 
-    enum Page: String { case tavern, forge, guildHall, shards, records }
+    enum Page: String { case tavern, forge, expeditions, guildHall, shards, records }
 
     init(model: AppModel, initialPage: Page? = nil) {
         self.model = model
@@ -18,6 +18,7 @@ struct VillageView: View {
         switch page {
         case .tavern: VillagePanel(title: "Tavern", back: back) { TavernView(model: model) }
         case .forge: VillagePanel(title: "Forge", back: back) { ForgeView(model: model) }
+        case .expeditions: VillagePanel(title: "Expeditions", back: back) { ExpeditionsView(model: model) }
         case .guildHall: VillagePanel(title: "Guild Hall", back: back) { GuildHallView(model: model) }
         case .shards: VillagePanel(title: "Core Shards", back: back) { ShardTreeView(model: model) }
         case .records: VillagePanel(title: "Records", back: back) { RecordsView(model: model) }
@@ -26,6 +27,14 @@ struct VillageView: View {
     }
 
     private func back() { page = nil }
+
+    private var expeditionStatus: String {
+        let e = model.engine
+        guard e.isExpeditionOpen else { return "Hire \(Hire.scout.name) at the Tavern (from \(Hire.scout.depth) m)" }
+        if e.isExpeditionBack { return "Maggra is back with a pack!" }
+        if let x = e.currentExpedition { return "\(x.name) · back in \(NumberFormat.duration(e.state.expeditionRemaining))" }
+        return "Maggra is ready to set out"
+    }
 
     private var forgeStatus: String {
         let e = model.engine
@@ -54,6 +63,8 @@ struct VillageView: View {
             VillageCard(symbol: "hammer.fill", title: "Forge", status: forgeStatus, highlight: e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false) {
                 page = .forge
             }
+            VillageCard(symbol: "map.fill", title: "Expeditions", status: expeditionStatus,
+                        highlight: e.isExpeditionBack || e.canStartExpedition) { page = .expeditions }
             VillageCard(symbol: "building.columns.fill", title: "Guild Hall",
                         status: e.canRebirth ? "Rebirth ready: +\(e.shardsOnOffer) Core Shards"
                                              : "Rebirth from \(Rebirth.minDepth) m · this run \(s.maxDepth) m",
@@ -259,7 +270,8 @@ private struct HireRow: View {
         let hired = e.isHired(hire)
         let reached = e.state.maxDepth >= hire.depth
         TavernRow(title: hire.name, badge: hire.role, dimmed: !hired && !reached) {
-            Image(systemName: hire == .smith ? "hammer.fill" : "flame.fill").font(.system(size: 13)).foregroundStyle(Theme.bronze)
+            Image(systemName: hire == .smith ? "hammer.fill" : hire == .scout ? "map.fill" : "flame.fill")
+                .font(.system(size: 13)).foregroundStyle(Theme.bronze)
         } detail: {
             Text(hire.effect).foregroundStyle(hired ? Theme.text.opacity(0.85) : Theme.muted)
         } trailing: {
@@ -469,6 +481,111 @@ private struct GemRow: View {
         .frame(maxHeight: .infinity)
         .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line.opacity(0.5)))
+    }
+}
+
+// MARK: - Expeditions
+
+/// Maggra's expeditions: send her away, open the pack when she is back.
+struct ExpeditionsView: View {
+    let model: AppModel
+
+    var body: some View {
+        let e = model.engine
+        if !e.isExpeditionOpen {
+            VStack(spacing: 8) {
+                Image(systemName: "map.fill").font(.system(size: 26)).foregroundStyle(Theme.bronze.opacity(0.6))
+                Text("No one to lead the way").font(.system(size: 13, weight: .bold))
+                Text("Hire \(Hire.scout.name), the Scout, at the Tavern (from \(Hire.scout.depth) m). She goes away for 1 to 8 hours, even with your Mac off, and comes back with rare gems for the Forge.")
+                    .font(.system(size: 10)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 24).frame(maxHeight: .infinity)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Maggra brings back rare gems only, worth their value at your deepest point (\(e.state.deepestEver) m). Time away counts even with your Mac off.")
+                    .font(.system(size: 10)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                if let x = e.currentExpedition {
+                    ExpeditionStatus(model: model, expedition: x).frame(maxHeight: .infinity)
+                } else {
+                    ForEach(Expedition.allCases) { x in ExpeditionRow(model: model, expedition: x).frame(maxHeight: .infinity) }
+                }
+                CollectionStrip(model: model)
+            }
+            .padding(.horizontal, 8).padding(.bottom, 6)
+        }
+    }
+}
+
+private struct ExpeditionRow: View {
+    let model: AppModel
+    let expedition: Expedition
+
+    var body: some View {
+        TavernRow(title: expedition.name, badge: "\(Int(expedition.length / 3600)) h") {
+            Image(systemName: expedition == .night ? "moon.stars.fill" : expedition == .deep ? "mountain.2.fill" : "figure.walk")
+                .font(.system(size: 13)).foregroundStyle(Theme.bronze)
+        } detail: {
+            Text("\(expedition.finds) rare gems · \(String(format: "%.3g", Double(expedition.finds) / (expedition.length / 3600))) an hour")
+                .foregroundStyle(Theme.muted)
+        } trailing: {
+            PriceButton(text: "Send", pixels: false, enabled: model.engine.canStartExpedition) { model.startExpedition(expedition) }
+                .accessibilityLabel("Send Maggra on the \(expedition.name), \(NumberFormat.duration(expedition.length))")
+        }
+    }
+}
+
+private struct ExpeditionStatus: View {
+    let model: AppModel
+    let expedition: Expedition
+
+    var body: some View {
+        let e = model.engine
+        let back = e.isExpeditionBack
+        VStack(spacing: 10) {
+            Image(systemName: back ? "shippingbox.fill" : "map.fill").font(.system(size: 28)).foregroundStyle(Theme.bronze)
+            Text(back ? "Maggra is back from the \(expedition.name)!" : "Maggra is on the \(expedition.name)")
+                .font(.system(size: 13, weight: .bold))
+            if back {
+                Button { model.claimExpedition() } label: {
+                    Text("Open the pack").font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 18).frame(minHeight: 28)
+                        .foregroundStyle(Theme.onAccent)
+                        .background(Theme.brassPlate, in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Theme.plateEdge))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else {
+                let done = 1 - e.state.expeditionRemaining / expedition.length
+                ProgressBar(fraction: done).padding(.horizontal, 40)
+                Text("Back in \(NumberFormat.duration(e.state.expeditionRemaining)) with \(expedition.finds) rare gems")
+                    .font(.system(size: 10)).foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line.opacity(0.5)))
+    }
+}
+
+/// The rare part of the collection, which feeds the Forge's grades.
+private struct CollectionStrip: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Collection").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.gold)
+            ForEach([GemType.sapphire, .emerald, .amethyst, .diamond]) { g in
+                HStack(spacing: 3) {
+                    PixelIcon(image: Sprites.gemIcon(g), scale: 1.2)
+                    Text("\(model.engine.state.gemsFound[g, default: 0])").font(.system(size: 10, weight: .bold).monospacedDigit())
+                }
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 4).frame(height: 18)
     }
 }
 

@@ -63,9 +63,8 @@ public enum DwarfAbility: Sendable {
 }
 
 /// A specialist hired at the Tavern. Hires survive the Rebirth.
-/// Maggra Deepdelve (Scout, Expeditions) arrives with her feature.
 public enum Hire: String, CaseIterable, Codable, Sendable, Identifiable {
-    case smith, lamplighter
+    case smith, lamplighter, scout
 
     public var id: String { rawValue }
 
@@ -73,6 +72,7 @@ public enum Hire: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .smith: "Grenna Ashforge"
         case .lamplighter: "Odo Lanternwick"
+        case .scout: "Maggra Deepdelve"
         }
     }
 
@@ -80,6 +80,7 @@ public enum Hire: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .smith: "Smith"
         case .lamplighter: "Lamplighter"
+        case .scout: "Scout"
         }
     }
 
@@ -88,6 +89,7 @@ public enum Hire: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .smith: 150
         case .lamplighter: 300
+        case .scout: 450
         }
     }
 
@@ -95,6 +97,7 @@ public enum Hire: String, CaseIterable, Codable, Sendable, Identifiable {
         switch self {
         case .smith: "Opens the Forge: gems inlaid in the pickaxe"
         case .lamplighter: "+2% gem chance, gem veins last 50% longer"
+        case .scout: "Leads expeditions that bring back rare gems"
         }
     }
 

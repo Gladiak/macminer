@@ -81,7 +81,7 @@ Gem types (draft): the value is how many gems a find is worth.
 
 - [x] **v1.1 Rebirth** in the Guild Hall: Core Shards from 500 m, passive +5% per lifetime shard, shard tree (done 2026-12-22)
 - [x] **v1.4 Companion pack:** menu bar dot, "Since you last looked", Spend best, Round of ale 30 min every 2 h (done 2026-12-22)
-- [ ] **v1.5 Expeditions:** Maggra Deepdelve sends a dwarf away for 1–8 h
+- [x] **v1.5 Expeditions:** Maggra Deepdelve leads 1, 4 or 8 h expeditions for rare gems (done 2026-12-22)
 - [x] **v1.3 Forge:** Grenna the Smith, pickaxe sockets, gem inlays (done 2026-12-22)
 - [x] **v1.2 Tavern:** dwarf levels and abilities, Odo the Lamplighter, Round of ale (done 2026-12-22; the Smith arrives with the Forge, the Scout with Expeditions)
 - [ ] **v1.3 Forge:** pickaxe sockets, gem inlays by type and grade
@@ -89,7 +89,7 @@ Gem types (draft): the value is how many gems a find is worth.
 
 ### Later
 
-- [ ] Expeditions (Maggra Deepdelve): send a dwarf away for 1–8 h for a chest
+- [x] Expeditions (Maggra Deepdelve): done in v1.5
 - [ ] Gemologist: a permanent bonus for completing a biome's gem set
 - [ ] Forks in the shaft every 100 m (gem-rich or pixel-rich branch)
 - [ ] Guardian layers every 100 m, with a reward
@@ -232,7 +232,7 @@ The dwarves stop being decoration: each one levels up and has an ability of thei
   | ---------------- | ----------- | ---------- | --------------------------------------------- |
   | Grenna Ashforge  | Smith       | 150 m      | The **Forge**                                 |
   | Odo Lanternwick  | Lamplighter | 300 m      | +2% base gem chance, gem vein lasts 50% longer |
-  | Maggra Deepdelve | Scout       | 450 m      | Later: Expeditions (sends a dwarf away for 1–8 h) |
+  | Maggra Deepdelve | Scout       | 450 m      | Expeditions (v1.5)                            |
 
   Hires survive the Rebirth.
 - **Round of ale:** costs 4 minutes of current pixel production and doubles production for 10 minutes. Cooldown 1 h, no effect on offline progress. It rewards opening the popover without forcing it: there is no penalty for not using it.
@@ -282,6 +282,28 @@ MacMiner works while you work: you open it now and then, collect, and close it (
 - **Spend best.** One click in the Shop header (and in the card): claims finished contracts, hires specialists, then buys the best purchase in each currency while it is affordable and stops to save up when it is not, the same rule as "Best buy!". Pixels go to upgrades and dwarf training, gems to upgrades and inlays; the Elevator and the Round of ale stay manual. It is `GameEngine.spendBest()`, the same greedy player the pacing simulations use.
 - **Round of ale:** 30 min of ×2 pixels for 12 min of income, every 2 h (was 10 min every hour, which rewarded opening often).
 - **Simulated (test `companionPacing`):** a player who opens every 2 h, presses Spend best and drinks a round finds 26–65 purchases waiting on day 1, 7–27 on day 2 and 3–8 on day 3, plus 1–2 contracts almost every time; the ale is always ready again. The test asks for at least 3 purchases per opening on days 1–3. By day 4 openings find 2–5: the late run flattens until the next Rebirth.
+
+### Expeditions (v1.5)
+
+**Status: implemented in v1.5** (`Expeditions.swift`, `GameEngine` › Expeditions, `ExpeditionsView` in `UI/Village.swift`), as designed below. Simulated (`companionPacing`, opening every 2 h and sending the short scout each time): 37 expeditions in 4 days, and a collection of 135 Sapphires, 103 Emeralds, 49 Amethysts and 18 Diamonds (about 5 Diamonds without expeditions), with Quartz 4, Ruby 4, Sapphire 4, Amethyst 3 and Emerald 3 inlaid. Purchases waiting per opening are unchanged. The companion player, who spends only every 2 h, passes 450 m and hires Maggra after about a day (the continuous player reaches 500 m in ~11.5 h). Maggra's return also sends a notification when the popover is closed, under the same setting as rare gems (now called "Notifications").
+
+The companion loop in its purest form: send someone away, come back later for the pack. Designed on 2026-12-22 from the roadmap line "Maggra sends a dwarf away for 1–8 h".
+
+- **Unlock:** hire Maggra Deepdelve, the Scout, at the Tavern from 450 m (30 layers' worth of HP at that depth, like the other hires). She is kept through the Rebirth.
+- **Who goes:** Maggra leads every expedition herself, so the crew keeps digging. Sending one of the four diggers away would cut income and punish the player for using the feature.
+- **Three lengths**, chosen for the moments a companion game is opened:
+
+  | Expedition   | Length | Rare finds | Per hour |
+  | ------------ | ------ | ---------- | -------- |
+  | Short scout  | 1 h    | 3          | 3        |
+  | Deep survey  | 4 h    | 10         | 2.5      |
+  | Night march  | 8 h    | 18         | 2.25     |
+
+  Short ones pay more per hour for those who open often; the long one covers a night or a workday.
+- **The loot is rare gems only** (Sapphire, Emerald, Amethyst, Diamond; weights 50 / 30 / 15 / 5, shifted toward rare by the Geologist and Ilsa as in the mine). They count for the collection, so expeditions are the steady way to raise the rare grades at the Forge, and they are worth their gem value at the **deepest point ever reached**, so after a Rebirth the loot does not shrink. They give no pixels and no shards: an income bonus would compound like the Tavern's first draft did.
+- **Time:** an expedition counts real time, also with the app closed or the Mac asleep, with no offline cap. One expedition at a time; the pack waits until it is opened.
+- **Signals:** the menu bar dot also lights when Maggra is back; the "Since you last looked" card says so; Spend best opens the pack. Starting a new expedition stays a choice of the player.
+- Randomness is deterministic (`WorldHash`, with the game's seed and the expedition's serial number).
 
 ### Technical notes
 
@@ -421,6 +443,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | v1.2 Tavern implemented: dwarf training with capped abilities (open-ended levels made the first 500 m take 1 h), Odo the Lamplighter, Round of ale; save v5 | ✅ user request; caps decided in simulation |
 | 2026-12-22 | v1.3 Forge implemented: the collection limits the total grades per gem type, softer bonuses, bulk finds by type; save v6. First Rebirth now ~half a day (rebirthPacing bound 12 h → 9 h) | ✅ user request; numbers decided in simulation |
 | 2026-12-22 | Pacing kept faster (first Rebirth ~half a day); measured per opening instead of per minute. v1.4 companion pack: menu bar dot, "Since you last looked", Spend best, Round of ale 30 min every 2 h | ✅ user answer (§9, 16) and request |
+| 2026-12-22 | v1.5 Expeditions: Maggra leads them herself (the crew keeps digging), 1/4/8 h, rare gems only valued at the deepest point, real time without cap, no pixels or shards; save v7 | ✅ user request; design by Claude, recorded in §5b |
 
 ## 11. Notes
 

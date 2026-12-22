@@ -311,7 +311,7 @@ struct OptionsView: View {
                     Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
                         .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
-                option("Rare gem notifications", "Emerald or better, no sound") {
+                option("Notifications", "Emerald or better, Maggra back; no sound") {
                     Toggle("", isOn: $model.notifyRareGems).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
                 option("Save file", "A .json file, for backups or moving to another Mac") { EmptyView() }

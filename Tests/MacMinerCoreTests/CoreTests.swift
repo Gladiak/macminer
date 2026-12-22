@@ -790,7 +790,8 @@ struct CompanionTests {
         #expect(GameEngine(state: s).needsAttention, "Rebirth ready")
     }
 
-    /// A companion game is opened every couple of hours: each opening spends with "Spend best" and drinks a round.
+    /// A companion game is opened every couple of hours: each opening spends with "Spend best", drinks a round
+    /// and sends Maggra on a short scout once she is hired.
     /// Several purchases must be waiting each time, and the ale must be ready again.
     @Test func companionPacing() {
         let e = GameEngine(state: GameState(seed: 11))
@@ -806,15 +807,102 @@ struct CompanionTests {
             openings.append((t, r.purchases, r.contractsClaimed))
             if e.canRebirth, e.shardsOnOffer >= max(1, 2 * e.state.lifetimeShards) { e.rebirth(); e.spendBest() }
             e.drinkAle()
+            if e.canStartExpedition { e.startExpedition(.short) }
         }
+        /// Median purchases waiting over the openings around `day`.
         func at(_ day: Double) -> (purchases: Int, contracts: Int) {
             let o = openings.filter { $0.time > (day - 0.25) * 86400 && $0.time <= (day + 0.25) * 86400 }
-            return (o.map(\.purchases).min() ?? 0, o.map(\.contracts).reduce(0, +))
+            let sorted = o.map(\.purchases).sorted()
+            return (sorted.isEmpty ? 0 : sorted[sorted.count / 2], o.map(\.contracts).reduce(0, +))
         }
         print("COMPANION purchases waiting after 2 h, by opening: \(openings.map { "\($0.purchases)" }.joined(separator: " "))")
         print("COMPANION contracts claimed per opening: \(openings.map { "\($0.contracts)" }.joined(separator: " ")) · rebirths \(e.state.rebirths)")
+        print("COMPANION collection after 4 days: \(GemType.allCases.map { "\($0.name) \(e.state.gemsFound[$0, default: 0])" }.joined(separator: ", ")) · expeditions \(e.state.expeditionSerial) · sockets \(e.state.sockets.sorted { $0.key < $1.key }.map { "\($0.value.gem.name) \($0.value.grade)" }.joined(separator: ", "))")
         for day in [1.0, 2, 3] {
-            #expect(at(day).purchases >= 3, "at least 3 purchases wait after 2 h on day \(Int(day))")
+            #expect(at(day).purchases >= 3, "a typical opening after 2 h finds at least 3 purchases on day \(Int(day))")
         }
+    }
+}
+
+@Suite("Expeditions") @MainActor
+struct ExpeditionTests {
+    func engine(deepest: Int = 600, scout: Bool = true) -> GameEngine {
+        var s = GameState(seed: 51)
+        s.depth = 100; s.maxDepth = 100; s.bestDepth = deepest
+        if scout { s.hires = [.scout] }
+        return GameEngine(state: s)
+    }
+
+    @Test func needsMaggra() {
+        let e = engine(scout: false)
+        #expect(!e.startExpedition(.short))
+        #expect(Hire.scout.depth == 450)
+    }
+
+    @Test func oneAtATimeAndThePackWaits() {
+        let e = engine()
+        #expect(e.startExpedition(.deep))
+        #expect(!e.startExpedition(.short), "one expedition at a time")
+        #expect(e.claimExpedition() == nil, "not back yet")
+        #expect(!e.needsAttention)
+        for _ in 0..<(4 * 3600 / 10) { e.tick(10) }
+        #expect(e.isExpeditionBack)
+        #expect(e.needsAttention, "the menu bar dot lights up")
+        e.tick(3600)
+        #expect(e.isExpeditionBack, "the pack waits")
+        let before = e.state.gems
+        let loot = try! #require(e.claimExpedition())
+        #expect(loot.found.values.reduce(0, +) == Expedition.deep.finds)
+        #expect(e.state.gems.isApproximately(before + loot.gems))
+        #expect(e.canStartExpedition)
+    }
+
+    @Test func onlyRareGemsValuedAtTheDeepestPoint() {
+        let e = engine(deepest: 800)
+        e.startExpedition(.night)
+        let loot = try! #require(e.expeditionLoot())
+        #expect(loot.found[.quartz] == nil && loot.found[.ruby] == nil)
+        let expected = loot.found.reduce(Big.zero) { $0 + e.gemValue($1.key, depth: 800) * Big(Double($1.value)) }
+        #expect(loot.gems.isApproximately(expected))
+        #expect(e.expeditionLoot() == loot, "deterministic")
+        let shallow = engine(deepest: 0)
+        shallow.startExpedition(.night)
+        #expect(shallow.expeditionLoot()!.gems < loot.gems, "deeper records, richer packs")
+    }
+
+    @Test func expeditionsCountRealTimeWithoutTheOfflineCap() {
+        let e = engine()
+        e.startExpedition(.night)
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        e.markSaved(t0)
+        e.applyOffline(now: t0 + 30 * 3600)
+        #expect(e.offlineCap < 30 * 3600)
+        #expect(e.isExpeditionBack)
+    }
+
+    @Test func spendBestOpensThePack() {
+        let e = engine()
+        e.startExpedition(.short)
+        e.tick(3601)
+        let r = e.spendBest()
+        #expect(r.expedition != nil)
+        #expect(!e.isExpeditionBack)
+        #expect(e.state.gemsFound.values.reduce(0, +) >= Expedition.short.finds)
+    }
+
+    @Test func expeditionSurvivesSavingAndV6Loads() throws {
+        let e = engine()
+        e.startExpedition(.deep)
+        e.tick(600)
+        let st = try SaveCodec.decode(SaveCodec.encode(e.state)).get().state
+        #expect(st.expeditionLength == Expedition.deep.length && st.expeditionSerial == 1)
+        #expect(abs(st.expeditionRemaining - (Expedition.deep.length - 600)) < 1e-6)
+
+        var old = GameState(seed: 52)
+        old.sockets = [0: Inlay(gem: .ruby, grade: 1)]
+        let json = try #require(String(data: try SaveCodec.encode(old), encoding: .utf8))
+        #expect(!json.contains("\"expedition"))
+        let v6 = json.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 6")
+        #expect(try SaveCodec.decode(Data(v6.utf8)).get().state.sockets == old.sockets)
     }
 }

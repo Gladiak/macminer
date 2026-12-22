@@ -304,7 +304,7 @@ struct RecapCard: View {
             HStack(spacing: 8) {
                 Text(waiting).font(.system(size: 10)).foregroundStyle(Theme.brass).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
-                if recap.purchasesWaiting > 0 || recap.contractsReady > 0 { SpendBestButton(model: model) }
+                if recap.purchasesWaiting > 0 || recap.contractsReady > 0 || recap.expeditionBack { SpendBestButton(model: model) }
             }
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -316,6 +316,7 @@ struct RecapCard: View {
         var parts: [String] = []
         if recap.purchasesWaiting > 0 { parts.append("\(recap.purchasesWaiting) \(recap.purchasesWaiting == 1 ? "purchase" : "purchases") waiting") }
         if recap.contractsReady > 0 { parts.append("\(recap.contractsReady) \(recap.contractsReady == 1 ? "contract" : "contracts") done") }
+        if recap.expeditionBack { parts.append("Maggra is back") }
         if recap.rebirthReady { parts.append("Rebirth ready") }
         if recap.aleReady { parts.append("ale ready") }
         return parts.isEmpty ? "Saving up for the next buy" : parts.joined(separator: " · ")
