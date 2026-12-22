@@ -163,10 +163,10 @@ struct ChoiceTests {
         #expect(near(ratio(.trophyWall) { dps($0) }, 1.08), "two relics at 250 m")
         #expect(near(ratio(.cursedPick) { dps($0) }, 1.4) && near(ratio(.cursedPick) { $0.gemChance }, 0.5))
         #expect(near(ratio(.glassHammer) { income($0) }, 1.4) && with([.glassHammer]).guardianDamageFactor == 0.5)
-        #expect(near(ratio(.goldenRubble) { income($0) }, 1 + with([]).gemChance / 2))
-        #expect(near(ratio(.drillSergeant) { dps($0) }, 1.1) && near(ratio(.snowball) { dps($0) }, 1.04))
+        #expect(near(ratio(.goldenRubble) { income($0) }, 1 + with([]).gemChance))
+        #expect(near(ratio(.drillSergeant) { dps($0) }, 1.1) && near(ratio(.snowball) { dps($0) }, 1.05))
         #expect(near(ratio(.overtime) { dps($0) }, 1) && near(ratio(.overtime, { $0.shiftLength = 1500; $0.shiftRemaining = 9 }) { dps($0) }, 1.5))
-        #expect(near(ratio(.haggler) { $0.costFactor }, 0.9) && with([.loadedDice]).rarityLevel == with([]).rarityLevel + 8)
+        #expect(near(ratio(.haggler) { $0.costFactor }, 0.9) && with([.loadedDice]).rarityLevel == with([]).rarityLevel + 20)
         #expect(near(ratio(.strongBrew, { $0.aleRemaining = 60 }) { income($0) }, 1.5))
         #expect(with([.spoils]).guardianLoot(300).found.values.reduce(0, +) == 6)
         #expect(near(ratio(.powderKeg) { $0.explosionMultiplier(level: 10).doubleValue - 1 }, 2))
@@ -176,7 +176,7 @@ struct ChoiceTests {
         #expect(near(ratio(.heavyHands) { $0.manualHitDamage.doubleValue }, 3) && near(ratio(.heavyHands) { $0.weakSpotDamage.doubleValue }, 3))
         let vein = with([.deepVeins]), short = with([])
         vein.tick(601); short.tick(601)
-        #expect(vein.state.veinRemaining > short.state.veinRemaining * 1.9)
+        #expect(vein.state.veinRemaining > short.state.veinRemaining * 2.8)
     }
 
     @Test func glassHammerSlowsTheFightAndNothingElse() {
@@ -194,7 +194,7 @@ struct ChoiceTests {
         func all() -> [Double] { [e.dps.doubleValue, e.pixelsPerSecond.doubleValue, e.expectedFindsPerSecond] }
         let base = all()
         func change(_ o: CrewOrder) -> [Double] { e.give(o); return zip(all(), base).map { ($0 / $1 * 1000).rounded() / 1000 } }
-        #expect(change(.dig) == [1.3, 0.85, 0.85])
+        #expect(change(.dig) == [1.6, 0.85, 0.85])
         #expect(change(.haul) == [1, 1.2, 0.7])
         #expect(change(.prospect) == [1, 0.85, 1.4])
         #expect(change(.steady) == [1, 1, 1])

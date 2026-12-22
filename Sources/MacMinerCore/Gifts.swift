@@ -9,7 +9,7 @@ public enum Gift: String, CaseIterable, Codable, Sendable, Identifiable {
 
     /// Gifts to choose from each time.
     static let offered = 3
-    static let brew = 3.0, dice = 8, extraFinds = 4
+    static let brew = 3.0, dice = 20, extraFinds = 4
 
     public var id: String { rawValue }
 
@@ -39,18 +39,18 @@ public enum Gift: String, CaseIterable, Codable, Sendable, Identifiable {
         case .oldMaps: "Tunnels lose their drawback"
         case .powderKeg: "Explosions twice as strong"
         case .trophyWall: "+4% damage for each relic"
-        case .goldenRubble: "More pixels: half your gem chance"
-        case .deepVeins: "Gem veins last twice as long"
+        case .goldenRubble: "Pixels up by as much as your gem chance"
+        case .deepVeins: "Gem veins last 3 times as long"
         case .strongBrew: "Ale gives ×3, not ×2"
         case .spoils: "Guardians leave 4 more rare gems"
         case .haggler: "Shop prices −10%"
-        case .loadedDice: "Rarer gems, like 8 Geologist levels"
+        case .loadedDice: "Rarer gems, like 20 Geologist levels"
         case .overtime: "+50% damage during work shifts"
         case .heavyHands: "Your clicks hit 3 times as hard"
         case .cursedPick: "Damage ×1.4, gem chance halved"
         case .glassHammer: "Pixels ×1.4, guardians twice as tough"
         case .drillSergeant: "+1% swings per training level"
-        case .snowball: "+4% damage for each gift you hold"
+        case .snowball: "+5% damage for each gift you hold"
         case .bothRoads: "Tools at level 50 take both roads"
         }
     }
@@ -86,10 +86,10 @@ extension GameEngine {
     // Together, by what they change.
     var giftDamage: Double {
         (has(.trophyWall) ? 1 + 0.04 * Double(relicsFound) : 1) * (has(.cursedPick) ? 1.4 : 1) * (has(.overtime) && isOnShift ? 1.5 : 1)
-            * (has(.snowball) ? 1 + 0.04 * Double(state.gifts.count) : 1)
+            * (has(.snowball) ? 1 + 0.05 * Double(state.gifts.count) : 1)
     }
     var giftSwings: Double { has(.drillSergeant) ? 1 + 0.01 * Double(state.dwarfLevels.values.reduce(0, +)) : 1 }
-    var giftPixels: Double { (has(.glassHammer) ? 1.4 : 1) * (has(.goldenRubble) ? 1 + 0.5 * gemChance : 1) }
+    var giftPixels: Double { (has(.glassHammer) ? 1.4 : 1) * (has(.goldenRubble) ? 1 + gemChance : 1) }
     var giftGemChance: Double { has(.cursedPick) ? 0.5 : 1 }
 }
 
@@ -113,7 +113,7 @@ public enum CrewOrder: String, CaseIterable, Codable, Sendable, Identifiable {
     public var good: String {
         switch self {
         case .steady: "A bit of everything"
-        case .dig: "Digging +30%"
+        case .dig: "Digging +60%"
         case .haul: "Pixels +20%"
         case .prospect: "Gems +40%"
         }
@@ -131,11 +131,11 @@ public enum CrewOrder: String, CaseIterable, Codable, Sendable, Identifiable {
     public static let depth = 30
 
     // Pixels and gems come with the layers: digging faster would raise them too, so they are divided by it.
-    var damage: Double { self == .dig ? 1.3 : 1 }
+    var damage: Double { self == .dig ? 1.6 : 1 }
     var pixels: Double {
         switch self {
         case .steady: 1
-        case .dig: 0.85 / 1.3
+        case .dig: 0.85 / 1.6
         case .haul: 1.2
         case .prospect: 0.85
         }
@@ -143,7 +143,7 @@ public enum CrewOrder: String, CaseIterable, Codable, Sendable, Identifiable {
     var gemChance: Double {
         switch self {
         case .steady: 1
-        case .dig: 0.85 / 1.3
+        case .dig: 0.85 / 1.6
         case .haul: 0.7
         case .prospect: 1.4
         }

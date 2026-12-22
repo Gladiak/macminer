@@ -235,7 +235,7 @@ public final class GameEngine {
         } else {
             state.nextVeinIn -= dt * veinRate
             if state.nextVeinIn <= 0 {
-                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1) * (has(.echo) ? 2 : 1) * (has(.deepVeins) ? 2 : 1)
+                state.veinRemaining = Balance.veinDuration * (isHired(.lamplighter) ? Tavern.lamplighterVeinFactor : 1) * (has(.echo) ? 2 : 1) * (has(.deepVeins) ? 3 : 1)
                 emit(.veinStarted)
             }
         }
