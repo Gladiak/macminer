@@ -10,7 +10,7 @@ MacMiner is an idle game that lives in your Mac's menu bar. Four dwarves dig a m
 - [Tunnels](#tunnels)
 - [Work shifts](#work-shifts)
 - [Guild Contracts](#guild-contracts)
-- [The Village](#the-village): [Tavern](#tavern), [Forge](#forge), [Expeditions](#expeditions), [Guild Hall and Rebirth](#guild-hall-and-rebirth), [Core Shards](#core-shards), [Journal](#journal), [Records](#records)
+- [The Village](#the-village): [Tavern](#tavern), [Forge](#forge), [Expeditions](#expeditions), [Guild Hall and Rebirth](#guild-hall-and-rebirth), [Other mountains](#other-mountains), [Feats and ranks](#feats-and-ranks), [Special shafts](#special-shafts), [Core Shards](#core-shards), [Journal](#journal), [Museum](#museum)
 - [Pip](#pip) and the [visitors](#visitors)
 - [Spend best and Auto Spend best](#spend-best-and-auto-spend-best)
 - [While you are away](#while-you-are-away)
@@ -111,7 +111,7 @@ Every guardian leaves **2 rare gems** and **a gift of your choice**, in every ru
 | 1,800 m | Strongbox | your latest gift survives a Rebirth |
 | 2,000 m | Crown Below | new shafts start 200 m deeper, still at most half your record |
 
-They stand on a shelf in the Village, under **Records**. If you had already dug past a guardian when they arrived, its relic is yours.
+They stand on a shelf in the Village, in the **Museum**. If you had already dug past a guardian when they arrived, its relic is yours.
 
 ### The gifts of the guardians
 
@@ -137,6 +137,22 @@ A fallen guardian offers **three gifts: take one**. It lasts until the next Rebi
 | Both Roads | tools at level 50 take both roads | level 50 close by |
 
 The button with the parcel, at the top of the Shop, shows the ones you hold.
+
+**Some gifts get along.** Twelve pairs do something more when you hold both. Nobody tells you which: hold two that match and the pair is written in the Museum for good, and from then on a small link points it out in the offers. (The full list is at the [end of this manual](#gift-pairs-spoilers), for the impatient.)
+
+### Ancient guardians
+
+Every **500 m** the guardian wears a crown. It is one of the ancients, much tougher than the others, and it fights in **three phases**: a jewel on the crown goes dark with each one. In every phase it feels one thing more than the rest:
+
+| It feels | Damage |
+| --- | --- |
+| Explosions | ×4 |
+| The Dig order | ×2 |
+| A crew full of ale | ×2.5 |
+| A work shift | ×2.5 |
+| Your clicks | ×5 |
+
+**Prepare the crew** appears 25 m above it and shows the three weak sides in order, with a button to start a shift or give the order from there. Without any preparation the first one takes about three hours; ready for all three phases, a good deal less. It leaves 6 more rare gems and a find for the Museum.
 
 ## Tunnels
 
@@ -200,7 +216,7 @@ A shift is a timer for your own work. Start one of **25 or 50 minutes** at the t
 - **Nothing is lost.** You can open the game as often as you like. If you end a shift early you keep what it has earned so far: one gem every 12 and a half minutes.
 - With **Notifications** on, a silent one tells you when the shift is over.
 - Pausing the game pauses the shift. Time with the Mac asleep counts.
-- Records shows your full shifts and the time spent on them.
+- The Museum, under **Numbers**, shows your full shifts and the time spent on them.
 
 ## Guild Contracts
 
@@ -230,6 +246,17 @@ Each of the seven buildings has its own panel. The small buildings at the top ju
 | Grenna, the Smith | 150 m | 221K pixels | opens the Forge |
 | Odo, the Lamplighter | 300 m | 163M pixels | +2% gem chance, gem veins last 50% longer |
 | Maggra, the Scout | 450 m | 120B pixels | opens the Expeditions |
+
+**Trades.** A dwarf trained to the top can take a trade, one of two. The first dwarf is ready after one Rebirth, then one more for each. A trade stays through the Rebirth; it can change whenever that dwarf is back at the top.
+
+| Dwarf | One trade | or the other |
+| --- | --- | --- |
+| Brunilda | **Drummer:** +12% swings | **Quartermaster:** Shop prices −6% |
+| Durgo | **Powder Hand:** explosions +35% | **Giant Breaker:** +50% damage to guardians |
+| Ilsa | **Appraiser:** gem value +15% | **Dowser:** gem veins 40% more often |
+| Bofrik | **Storyteller:** ale lasts half again as long | **Night Watch:** +25% digging while away |
+
+Every trade has two friends among the others, and two friends in the crew add something of their own: a Drummer with a Giant Breaker is worth +40% damage to guardians, a Dowser with a Night Watch +10% gem chance. The card shows both friends before you decide.
 
 **Round of ale:** pay 12 minutes of income and pixels are doubled for 30 minutes. You can pour one every 2 hours. It only works while MacMiner is running, so don't order it just before you shut down your Mac.
 
@@ -262,6 +289,17 @@ Maggra leaves for real hours, also with your Mac off, and comes back with rare g
 
 Short trips bring more per hour, long ones suit a night or a workday. Her pack waits until you open it.
 
+**Letters.** Halfway through a long trip, and now and then on a short one, Maggra writes home with a question. Two answers, no right one: some bring gems, some are a gamble, some lead to a **map**. If you don't answer she does what she had planned, and nothing is lost.
+
+**Maps** lead to a place, two hours away and with the usual handful of rare gems on top of the prize:
+
+| Place | Prize |
+| --- | --- |
+| Fossil Bed | something the Museum lacks |
+| Crystal Lake | 10 more rare gems |
+| Buried Tavern | three hours of ale for everyone |
+| Shard Field | 4 Core Shards |
+
 ### Guild Hall and Rebirth
 
 From **500 m** you can open a new shaft. The run starts over and you earn **Core Shards**: 22 at 500 m, 35 at 615 m, 53 at 750 m, 93 at 1,000 m.
@@ -271,7 +309,7 @@ From **500 m** you can open a new shaft. The run starts over and you earn **Core
 | depth, pixels, gems | Core Shards and everything bought with them |
 | Shop levels | specialists |
 | dwarf training | Forge sockets and inlays |
-| active contracts | relics, gem collection and records |
+| active contracts | trades, relics, finds, ranks and records |
 
 Every shard you have ever earned adds **+5% to pixels and gems for good**, also after you spend it. The first run takes about 11 hours of digging to reach 500 m; the second gets there in about half an hour.
 
@@ -289,6 +327,49 @@ The game asks for confirmation and saves a backup first.
 
 Every kept oath leaves a seal in the Guild Hall: 25 in all.
 
+**Brunilda decides.** After eight Rebirths a new switch in the Settings lets her pick your *usual* gifts, tunnels and roads while the window is closed, and order the crew to Dig in front of a guardian. She only takes what you have taken at least twice. Anything new, and anything she isn't sure about, waits for you.
+
+### Other mountains
+
+Once you have reached **1,000 m**, the next shaft can open in another mountain. Choose it in the Guild Hall before the Rebirth. Shafts dug elsewhere give **×1.25 Core Shards** and keep a record of their own; each mountain has five biomes, eight lost pages and a case in the Museum.
+
+| Mountain | Rule | How to dig it |
+| --- | --- | --- |
+| **Frostpeak** | the crew is cold and swings at ×0.8, but ale, gem veins and work shifts warm it up to ×1.5 | days when you work in shifts, the Storyteller, Deep Veins |
+| **Sunken Mine** | every 90 minutes of play the tide turns: high water means twice the gems and ×0.8 damage, low water ×1.3 damage | Prospect when the water is in, Dig when it is out |
+
+The pill at the top right of the scene tells you about the cold and the tide.
+
+### Feats and ranks
+
+Fourteen feats with five stars each, 70 in all: depth, layers, Rebirths, shifts, seals and so on, down to being nice to the bird. The bar behind a feat shows how far the next star is; click it for the numbers.
+
+Stars make **ranks**, and every rank adds +10% to what contracts pay and a new look for the pickaxes, to choose in the same panel:
+
+| Rank | Stars | Pickaxes |
+| --- | --- | --- |
+| Apprentice | 0 | Plain |
+| Digger | 6 | Ember |
+| Journeyman | 13 | Moss |
+| Shaftwright | 21 | Tide |
+| Stonewarden | 30 | Rose |
+| Guild Master | 40 | Moon |
+| Deep Lord | 51 | Sun |
+| Legend Below | 63 | Rainbow |
+
+### Special shafts
+
+From **500 m** the Guild lends you four old shafts with odd rules. You start from the grass with nothing but your permanent bonuses and dig for **one hour**. Your real shaft goes on without you in the meantime, and the hour counts even with your Mac off.
+
+| Shaft | Rule | Medals at |
+| --- | --- | --- |
+| The Draft | six gifts to choose at the entrance, none on the way | 300, 500, 750, 1,000, 1,300 m |
+| Giants' Stair | guardians 5 times as tough, two gifts from each | 300, 550, 800, 1,050, 1,350 m |
+| Thunder Shaft | the crew barely swings; explosions do the work | 300, 550, 800, 1,050, 1,350 m |
+| Lone Pick | only the Pickaxe is for sale, at half price | 150, 300, 500, 700, 950 m |
+
+Medals pay 3, 6, 9, 12 and 15 Core Shards. A record stays for good, and you can try again whenever you like, as many times as you like. Nothing expires.
+
 ### Core Shards
 
 Spend shards on permanent bonuses:
@@ -304,15 +385,40 @@ Spend shards on permanent bonuses:
 | Contract Ledger | +25% contract rewards | 8 |
 | Fourth Contract | one more contract | 1 |
 
+**Mastery.** With **150 shards ever earned** the crew can master one craft of three. The other two stay closed. At the top of a new shaft (the first 100 m) you can change your mind, and every shard spent on the branch comes back.
+
+| Craft | First | Second | Mastery, after 8 levels of the two |
+| --- | --- | --- | --- |
+| **Blaster** | explosions +15% per level | explosions 2 s sooner per level | one explosion in 12 opens a gem vein |
+| **Jeweler** | gem value +12% per level | gem veins 20% more often per level | pixels ×3 during gem veins |
+| **Delver** | +1% damage every 100 m, per level | guardians 10% weaker per level | new shafts start 150 m deeper |
+
 ### Journal
 
 The dwarves keep a diary. They have a pencil, a few opinions and no idea what a Mac is. Every day with something worth telling gets a page: biomes, guardians, choices, first gems, shifts, and what Pip did.
 
-The second part of the book holds the **lost pages**. Somebody dug here before you, and left notes: 24 of them, the first at 25 m and the last at 2,500 m. Read them in order. The deeper you go, the stranger it gets.
+The second part of the book holds the **lost pages**. Somebody dug here before you, and left notes: 24 of them, the first at 25 m and the last at 2,500 m. Read them in order. The deeper you go, the stranger it gets. The other mountains had companies of their own, with a cook and a bell ringer who could write.
 
-### Records
+### Museum
 
-Your deepest point, your Rebirths, statistics, the shelf of relics and the gem collection. Click a relic to read what it does.
+Four rooms:
+
+- **Finds.** Things turn up in the rock: a boot, a fern, a clock that runs backwards. Bofrik writes the labels. There are 28, in seven cases of four, one for each biome of the first mountain and one for each of the others. A full case **changes a rule for good**:
+
+| Case | From | Full, it means |
+| --- | --- | --- |
+| Things in the Mud | Topsoil | every contract also pays a rare gem |
+| Old Bones | Bedrock | the shaft forks in three, not two |
+| What the Crystals Kept | Crystal Caverns | the Forge asks for a third fewer finds |
+| Fireproof | Magma Seams | explosions come 5 seconds sooner |
+| Not From Here | Ancient Core | crew orders lose their drawback |
+| Under the Ice | Frostpeak | the crew swings 25% faster on ale |
+| Washed Ashore | Sunken Mine | +50% digging while the app is closed |
+
+  Not every shaft hides something in every biome. Click an empty place: three spare copies can be swapped for what is missing.
+- **Relics.** Those of the guardians. Click one to read what it does.
+- **Gift pairs.** The ones you have discovered, and the blank pages.
+- **Numbers.** Your deepest points, Rebirths, statistics and the gem collection.
 
 ## Pip
 
@@ -335,13 +441,13 @@ The mine also follows your clock: rosy at dawn, amber in the evening, blue at ni
 **Spend best**, in the Shop, plays a whole round in one click:
 
 - claims contracts, opens Maggra's pack and the one of a finished shift;
-- spends Core Shards, cheapest bonus first;
+- spends Core Shards, cheapest bonus first, on the tree and on the mastery you have chosen;
 - hires specialists and buys the best upgrades, training and inlays you can afford;
 - pours the ale when no purchase would pay back sooner, and saves up for it if needed;
 - buys the Elevator and trains Bofrik when they are cheap;
-- sends Maggra on the 1-hour expedition.
+- sends Maggra after a map if she has one, or on the 1-hour expedition.
 
-It **never chooses for you**: gifts, tunnels, roads, orders and oaths are yours, and so are the visitors.
+It **never chooses for you**: gifts, tunnels, roads, orders, oaths, trades, masteries, letters and special shafts are yours, and so are the visitors.
 
 To choose Core Shards or a longer expedition yourself, do it before you press it.
 
@@ -360,7 +466,7 @@ The **Rebirth, your work shifts and your choices are always yours**: the lamp li
 
 - **Menu bar:** what to show next to the dwarf.
 - **Graphics quality:** High, Balanced or Saver. The scene stops completely while the window is closed.
-- **Auto Spend best**, **Launch at login**, **Notifications** (silent; an Emerald or better, Maggra's return, or the end of a shift).
+- **Auto Spend best**, **Brunilda decides** (after eight Rebirths), **Launch at login**, **Notifications** (silent; an Emerald or better, Maggra's return, or the end of a shift).
 - **Canary:** Pip's name and plumage.
 - **Export and Import:** your game as a `.json` file, for example to move it to another Mac. Importing saves a backup of the current game first.
 - **Backups:** opens the folder with the automatic copies.
@@ -378,7 +484,10 @@ The game saves every 30 seconds, when you close the window and when you quit.
 - **Take gifts that agree with each other.** Snowball first, Haggler early, Old Maps when the tunnel hurts.
 - **Order the crew to Dig before a long meeting on a guardian**, and back to Steady afterwards.
 - **Swear the oath with the smallest prize first.** If a goal is too deep, swear another one and come back stronger.
-- **Send Maggra on the Night march in the evening** and on short scouts during the day.
+- **Send Maggra on the Night march in the evening** and on short scouts during the day. The long ones write home, and letters are where maps come from.
+- **Before 500, 1,000 and 1,500 m look at the card of the ancient.** Order the crew to Dig, save the ale and a work shift for the phases that feel them.
+- **Trades are better in pairs.** Pick the first one with the second in mind.
+- **Special shafts are worth a visit after a few Rebirths:** Ancestral Pick counts there, and a new medal pays more than it costs.
 - **When to do a Rebirth:** as soon as you like the first time. After that, wait until the shards on offer are about double all those you have earned, or until purchases take hours.
 - **First shards:** Ancestral Pick and Guild Discount are cheap and help every run. Later put the spare ones in the Ancestral Pick: it is what takes you below 1,000 m.
 
@@ -392,10 +501,31 @@ The game saves every 30 seconds, when you close the window and when you quit.
 
 **A button says "gifts to choose" and the lamp is on.** A guardian fell and left you something. Take one of the three. No choice is wrong for good: a Rebirth clears them all.
 
-**How deep does it go?** A crew you look at every couple of hours passes 1,000 m in the third week and 1,500 m after about six. Below 2,000 m the biomes return in new colors, and the last page is at 2,500 m.
+**How deep does it go?** A crew you look at every couple of hours passes 1,000 m in the second week and 1,600 m after about six. Somebody with four looks a day on workdays gets to 1,000 m in the fourth week. Below 2,000 m the biomes return in new colors, and the last page is at 2,500 m.
 
 **A contract asks me to land hits.** Click the scene. Auto Spend best can't do this one for you, but with the Long Fuse the dynamite can.
 
 **macOS says it can't open the app.** MacMiner is not notarized. Open **System Settings › Privacy & Security** and choose **Open Anyway**.
 
 **Where is my save?** In `~/Library/Application Support/MacMiner/`.
+
+**I sent a crew down a special shaft. Where is my mine?** Still there, still digging. **Stop here** in the Guild Hall, or on the button in the scene, brings you back at once, and the depth reached is written down.
+
+**Did I waste the shards I spent on the wrong mastery?** No. Change it in the first 100 m of a shaft and they all come back.
+
+## Gift pairs (spoilers)
+
+| Pair | Together | |
+| --- | --- | --- |
+| Powder Keg + Golden Rubble | Golden Blast | one explosion in 40 frees a rare gem |
+| Snowball + Trophy Wall | Avalanche | damage ×1.25 |
+| Deep Veins + Loaded Dice | Mother Lode | gems worth double during veins |
+| Strong Brew + Overtime | One for the Road | ale stands still during work shifts |
+| Glass Hammer + Spoils | Shatter | the Glass Hammer spares you its drawback |
+| Cursed Pick + Loaded Dice | Devil's Bargain | the Cursed Pick no longer scares gems away |
+| Haggler + Snowball | Bulk Discount | Shop prices −1% for each gift you hold |
+| Drill Sergeant + Heavy Hands | Boot Camp | +15% swings |
+| Old Maps + Spoils | Treasure Map | Museum finds twice as often |
+| Both Roads + Overtime | Double Shift | full work shifts pay double |
+| Golden Rubble + Strong Brew | Liquid Gold | pixels ×1.3 while the ale flows |
+| Powder Keg + Trophy Wall | Fireworks | explosions half again as strong |

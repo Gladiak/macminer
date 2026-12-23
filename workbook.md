@@ -162,7 +162,20 @@ What changed: the Ancestral Pick compounds (×1.25 per level); The Old Way asks 
 
 The first two days are the same as before. The median opening finds 14 to 34 purchases for the companion, and fewer than three about one time in eighteen. A shaft lasts two to three days, about one for the keen player. The test `aMonth` keeps this from going back.
 
-**What is still weak:** the shard tree is full after three weeks except for the Ancestral Pick; most novelties come in the first two days (some thirty of them), then one every day or two; a shaft's last hours have few purchases, which is the signal for a Rebirth but can feel slow; the worker needs almost six weeks for 1,000 m.
+**After §5f** (same players, same 45 days, taking turns among the three mountains):
+
+| Landmark | Companion | Worker | Auto | Keen |
+| --- | --- | --- | --- | --- |
+| 1,000 m | day 12 | day 24 | day 6 | day 8 |
+| 1,400 m | day 33 | never | day 15 | day 19 |
+| 2,000 m | never | never | day 28 | day 38 |
+| Deepest in 45 days | 1,697 m | 1,170 m | 2,722 m | 2,238 m |
+| Rank | Guild Master | Stonewarden | Deep Lord | Deep Lord |
+| Finds (of 28) | 28 | 20 | 28 | 28 |
+
+The first Rebirth stays where it was, on day 2. Without the new rules the companion gets to 1,677 m: they add things to decide, not a slope. Each mastery ends within 60 m of the others, each mountain within 100 m.
+
+**What was still weak before §5f:** the shard tree is full after three weeks except for the Ancestral Pick; most novelties come in the first two days (some thirty of them), then one every day or two; a shaft's last hours have few purchases, which is the signal for a Rebirth but can feel slow; the worker needs almost six weeks for 1,000 m.
 
 **v3** saves: levels, gems and records are kept. Spendable pixels start from zero. If with the new HP the current layer would be too hard, the game climbs back up to a layer that breaks in ~10 s. New fields are only written if they differ from their initial value, so the checksum of v1/v2 files stays valid.
 
@@ -388,11 +401,11 @@ Built on 2026-12-22 (`Guardians.swift`, `GuardianArt.swift`).
 
 At each biome border the crew finds two tunnels and you choose one until the next border: "Gem gallery: more gems, fewer pixels", "Soft rock: thinner layers, no veins", "Old ruins: a second guardian, a better relic". If you don't choose, the crew takes the main shaft with no bonus and no penalty. Runs become different, and the choice depends on what you need: gems for the Forge or depth for shards.
 
-### D. The Museum (medium)
+### D. The Museum (medium): done, see §5f
 
 A new Village building run by a Gemologist. While digging the crew finds fossils, coins and old dwarven tools, a few for each biome. A complete set gives a small capped bonus and fills a display case. It is the long-term collection for players who have finished the shard tree.
 
-### E. New mines (large)
+### E. New mines (large): done, see §5f
 
 After the first descent to 1,000 m the Guild Hall offers other mountains for a Rebirth: a frozen mine where layers are harder but gems are whole clusters, a sunken one where pumps must keep up. Each has its own biomes, rule and record. It is the second layer of prestige, and it needs new art.
 
@@ -429,6 +442,29 @@ Asked for as "new features useful for the progression and interesting to play, n
 - **Orders:** Steady, Dig, Haul, Prospect, free to change at any time. Digging faster also raises pixels and gems, so Dig divides them by its own factor first.
 - **Weak spots:** only while the popover is open, one every 4–8 s, worth 3 s of digging and up to 7.2 s in a streak, a gem every fifth hit. A miss costs one step. An hour of hitting all of them is worth 400 m against 387: a pastime, not a duty.
 - **Every gift and order is measured** over a simulated day against a run without it. Golden Rubble, Loaded Dice, Deep Veins, Snowball and the Dig order were too weak and were raised. Overtime and Heavy Hands depend on the player.
+
+## 5f. The long run (built on 2026-12-23)
+
+Ten proposals, all approved at once ("implementa tutti i punti proposti"). The aim is the second month: things that change *how* one digs, spread from day 2 to week 6. Save v10; the state is in `LateGame`, absent from the file until something in it changes.
+
+| # | What | Opens | Main numbers |
+| --- | --- | --- | --- |
+| 1 | Gift pairs (`Combos`) | first two gifts that match | 12 pairs, discovered by holding them |
+| 2 | Mastery (`Masteries`) | 150 shards ever | 1 of 3 branches, 8 levels then the capstone (80 shards); free to change in the first 100 m |
+| 3 | Trades (`Trades`) | dwarf at the top, and 1, 2, 3, 4 Rebirths | 1 of 2 each, 8 pairs |
+| 4 | Ancients (`Ancients`) | every 500 m | 40 layers, 3 phases, weak sides ×2 to ×5 |
+| 5 | Letters and maps (`Letters`) | with Maggra | every long trip, 1 short in 4; 4 places |
+| 6 | Museum (`Museum`) | first find | 28 finds, 7 sets, odds 40% per stretch, 3 spares for 1 |
+| 7 | Feats and ranks (`Feats`) | always | 14 × 5 stars, 8 ranks, +10% contracts each |
+| 8 | Special shafts (`Trials`) | 500 m | 4 rules, one hour, 5 medals of 3 to 15 shards |
+| 9 | The foreman (`Foreman`) | 8 Rebirths | takes only what was taken twice, off by default |
+| 10 | Other mountains (`Mines`) | 1,000 m | shards ×1.25; Frostpeak ×0.8/×1.5 pace, Sunken Mine tides of 90 min |
+
+- **A special shaft parks the real one** (`Run`), which goes on earning as if the player were away. One hour of real time, so it is never a chore and never a trap.
+- **Bonuses change rules rather than multiply income**, as for the relics. Where they do multiply they are small and exclusive.
+- **Records became the Museum.** Guild Hall and Core Shards got parts instead of more buildings: seven is what the header holds.
+- **The other mountains share the drawings of the first.** `Grade` keeps the light of every pixel and gives the rock one hue and what shines another. Snow on the ledges, falling snow, bubbles and a tide complete them.
+- **An ancient shows its phases** with the jewels of its crown.
 
 ## 6. Biomes
 
@@ -526,7 +562,10 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 14. **New dwarves:** Grenna Ashforge (Smith), Odo Lanternwick (Lamplighter), Maggra Deepdelve (Scout), as proposed.
 15. **Forge swap:** emptying a socket gives back half the gems.
 16. **Open (2026-12-22): pacing with all three features.** With Tavern and Forge the idle player reaches 500 m after ~11.5 h instead of the planned day, and at one day buys something only every ~25–30 min (target: under 10 min). Options: (a) keep it, a faster game; (b) raise the Rebirth threshold back toward a day (e.g. 550 m); (c) slow the base curve (HP growth). *Author's answer (2026-12-22):* (a), keep it faster. MacMiner is a companion game: it works while you work, you open it now and then, collect and close it. The first Rebirth inside the first workday is right. Pacing is measured per opening, not per minute: what waits when you come back after 1–3 h (test `companionPacing`), and the "one purchase every 10 min" target is dropped. Next: the companion pack (menu bar signal, summary on opening, Spend best, a longer Round of ale), then Expeditions.
-17. **Open (2026-12-22): what comes next.** Proposals in §5c: A work shifts, B guardians and relics, C forks in the shaft, D the Museum, E new mines, F smaller additions. Suggested order: A, B, C. *Author's answer:* A first, then B (both done). C and part of F done in the night of 2026-12-22, on a free hand from the author ("hai piena libertà"). D and E still open.
+17. **Open (2026-12-22, closed on 2026-12-23): what comes next.** Proposals in §5c: A work shifts, B guardians and relics, C forks in the shaft, D the Museum, E new mines, F smaller additions. Suggested order: A, B, C. *Author's answer:* A first, then B (both done). C and part of F done in the night of 2026-12-22, on a free hand from the author ("hai piena libertà"). D and E still open.
+
+18. **Open (2026-12-23): other mountains or home?** Frostpeak and the Sunken Mine end some 90 m deeper than the first mountain after 45 days, because of the ×1.25 shards. Keep the small reward for traveling, or bring it to par?
+19. **Open (2026-12-23): special shafts and the clock.** An hour of real time, also while away. Should they last as long as the player likes, with the record per hour?
 
 ## 10. Decision log
 
@@ -599,6 +638,9 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-22 | Buttons over the scene at the sides, and a test on the width of the Shop rows, which a chip too many could widen together with the popover | ✅ user request ("always check layout and alignment") |
 | 2026-12-22 | README with emoji and a jolly tone, manual with every addition | ✅ user request |
 | 2026-12-23 | Review of the progression over 45 days: Ancestral Pick compounds, The Old Way +50 m per seal, five relics from 1,200 to 2,000 m (§5) | ✅ user request; changes by Claude, from simulations |
+| 2026-12-23 | The open window costs half as much processor time: 16% to 9% at 60 frames, 7.6% after the engine reads its state without copies | ✅ user request ("si ottimizza") |
+| 2026-12-23 | All ten proposals for the long run (§5f): gift pairs, masteries, trades, ancients, letters and maps, Museum, feats and ranks, special shafts, foreman, two mountains; save v10 | ✅ user request; design by Claude, numbers decided in simulation |
+| 2026-12-23 | Records is now the Museum; Guild Hall, Core Shards and Museum have parts at the top of their panel | ✅ design by Claude, inside the request to check layout and navigation |
 
 ## 11. Notes
 

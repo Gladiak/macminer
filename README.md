@@ -40,9 +40,15 @@ The essentials are below. The [player's manual](MANUAL.md) has every feature, nu
 - 🍺 **The Tavern.** Train the four dwarves with pixels: each one has an ability that grows level after level (more swings, heavier blows, better gems, longer shifts while you're away). Hire Odo the Lamplighter from 300 m, and stand the crew a round of ale to double pixels for half an hour. This is called management.
 - 🔥 **The Forge.** Hire Grenna the Smith and she inlays your gems in the pickaxe: every type gives its own bonus (Quartz swings, Ruby damage, Sapphire critical hits, Emerald more gems, Amethyst richer gems, Diamond a bit of everything). Gems found unlock higher grades, and a better pickaxe opens more sockets, up to six.
 - 🏕️ **Expeditions.** From 450 m Maggra the Scout sets out for 1, 4 or 8 hours, even with your Mac off, and comes back with rare gems for the collection and the Forge.
-- ♻️ **Rebirth.** From 500 m the Guild Hall lets you open a new shaft: the run starts over in exchange for **Core Shards**. Every shard ever earned adds +5% to pixels and gems for good, and shards buy permanent bonuses on the shard tree. Feeling brave? Swear an **oath** first: no dynamite, no ale, or worse.
-- 👹 **Face the guardians.** Every 100 m a troll, a golem, a wyrm or a warden blocks the shaft. It won't move and it won't discuss it. When it falls you choose **one gift out of three**, for the rest of the run: sixteen gifts, and some get along suspiciously well. The first time, it may also leave one of fifteen **relics**, which change a rule of the game for good.
+- ♻️ **Rebirth.** From 500 m the Guild Hall lets you open a new shaft: the run starts over in exchange for **Core Shards**. Every shard ever earned adds +5% to pixels and gems for good, and shards buy permanent bonuses on the shard tree and one **mastery** out of three. Feeling brave? Swear an **oath** first: no dynamite, no ale, or worse.
+- 👹 **Face the guardians.** Every 100 m a troll, a golem, a wyrm or a warden blocks the shaft. It won't move and it won't discuss it. When it falls you choose **one gift out of three**, for the rest of the run: sixteen gifts, and some get along suspiciously well. The first time, it may also leave one of fifteen **relics**, which change a rule of the game for good. Every 500 m sits an **ancient** one, with a crown, three phases and opinions about dynamite.
 - 🗺️ **Choose the tunnel.** At every biome border the shaft forks: more gems, softer rock, a cellar full of mushrooms. Each tunnel gives something and takes something.
+- 🎓 **Give them a career.** A dwarf trained to the top picks one trade of two: Brunilda can drum, Durgo can blow things up *professionally*. Every trade has friends among the others, so staff meetings finally have a point.
+- 🏛️ **Fill the Museum.** Boots, bones, a clock that runs backwards: 28 finds with labels by Bofrik, who has never been wrong in his life (ask him). A full case bends a rule of the game for good.
+- 🏔️ **Change mountain.** After 1,000 m the next shaft can open at **Frostpeak**, where only beer and overtime keep the crew warm, or in the **Sunken Mine**, where the tide comes in on schedule and nobody can swim.
+- 🎪 **Take the odd jobs.** Four special shafts with silly rules, one hour each, a record of their own and no expiry date. In the Thunder Shaft the crew leans on its pickaxes and lets the dynamite work. They want it to be all like that.
+- 🎖️ **Climb the Guild.** Fourteen feats and eight ranks, from Apprentice to *Legend Below*, each with a pickaxe color to show off to the troll.
+- ✉️ **Answer the mail.** Halfway through a long trip Maggra writes home: there is a door that should not be there, do I kick it? Management is you.
 - 🐤 **Meet Pip.** Every mine needs a canary. Yours gets fonder of you every day, wears nine plumages and contributes nothing to production. Nobody dares to bring it up.
 - 📖 **Read the journal.** The dwarves write down their days. And somebody who dug here before you left 24 **lost pages** on the way to the bottom.
 - ⏲️ **Work in shifts.** Start a shift of 25 or 50 minutes and the dwarf's beard becomes its timer. At the end the crew has rare gems for you; stopping early costs nothing.
@@ -63,11 +69,17 @@ The essentials are below. The [player's manual](MANUAL.md) has every feature, nu
   <img src="docs/screenshots/popover-forge.png" width="300" alt="Forge: six pickaxe sockets and the six gem types with their grades">
   &nbsp;
   <img src="docs/screenshots/popover-expeditions.png" width="300" alt="Expeditions: Maggra on a Deep survey, back in an hour and a half">
+  &nbsp;
+  <img src="docs/screenshots/popover-museum.png" width="300" alt="The Museum: seven cases of finds, two of them complete, each with the rule it changes">
+  &nbsp;
+  <img src="docs/screenshots/popover-ancient.png" width="300" alt="The card of an ancient guardian: three phases, each with its weak side and what the crew can do about it">
+  &nbsp;
+  <img src="docs/screenshots/popover-feats.png" width="300" alt="The Guild Hall: rank, pickaxe looks and fourteen feats with their stars">
 </p>
 
 ## 🏔️ The mine
 
-MacMiner draws its pixel art in Swift. Each biome has its own rock faces, ledges and lighting. Roots give way to timber supports, crystal clusters, lava streams and gold inlays. Beyond 2,000 meters the biomes repeat with new colors. The light follows your clock, from a rosy dawn to a blue night, and dynamite leaves smoke, rubble and no eyebrows.
+MacMiner draws its pixel art in Swift. Each biome has its own rock faces, ledges and lighting. Roots give way to timber supports, crystal clusters, lava streams and gold inlays. Beyond 2,000 meters the biomes repeat with new colors. Two more mountains wait for whoever gets to 1,000. The light follows your clock, from a rosy dawn to a blue night, and dynamite leaves smoke, rubble and no eyebrows.
 
 <p align="center">
   <img src="docs/screenshots/scene-topsoil.png" width="32%" alt="Topsoil with roots and grassy ledges">
@@ -77,7 +89,12 @@ MacMiner draws its pixel art in Swift. Each biome has its own rock faces, ledges
 <p align="center">
   <img src="docs/screenshots/scene-magma-seams.png" width="32%" alt="Magma Seams with glowing lava flows">
   <img src="docs/screenshots/scene-ancient-core.png" width="32%" alt="Ancient Core with gilded pillars and runes">
-  <img src="docs/screenshots/scene-guardian.png" width="32%" alt="The crew fighting the Lava Wyrm at 500 m, with a weak spot shining on it">
+  <img src="docs/screenshots/scene-guardian.png" width="32%" alt="The crew fighting the ancient Lava Wyrm at 500 m, with a weak spot shining on it">
+</p>
+<p align="center">
+  <img src="docs/screenshots/scene-frostpeak.png" width="32%" alt="Frostpeak: snow on the ledges, blue ice and timber">
+  <img src="docs/screenshots/scene-cold-fire.png" width="32%" alt="Cold Fire, at Frostpeak: streams of pale blue flame in the rock">
+  <img src="docs/screenshots/scene-sunken-mine.png" width="32%" alt="The Coral Halls of the Sunken Mine at high tide">
 </p>
 
 Each dwarf shifts their weight, swings and recovers at a different pace. Watch for Ilsa’s quick second strike and Bofrik’s slow wind-up.
@@ -140,6 +157,12 @@ The screenshots on this page are generated by the app itself:
 .build/debug/MacMiner --snapshot docs/screenshots/popover-forge.png --popover --with-scene --tab stats --village forge --depth 420 --pickaxe 80 --squad 14 --gems 2400 --hired --found 200 --inlays quartz:3,ruby:2,sapphire:2
 .build/debug/MacMiner --snapshot docs/screenshots/popover-expeditions.png --popover --with-scene --tab stats --village expeditions --depth 480 --pickaxe 80 --squad 12 --gems 900 --hired --found 160 --expedition deep:5400
 .build/debug/MacMiner --snapshot docs/screenshots/popover-contracts.png --popover --with-scene --tab contracts --depth 140 --pickaxe 9 --squad 6 --gems 5 --pixels 9000
+.build/debug/MacMiner --snapshot docs/screenshots/popover-museum.png --popover --with-scene --tab stats --village museum --late --depth 720 --pickaxe 90 --squad 14 --best 1300 --rebirths 9
+.build/debug/MacMiner --snapshot docs/screenshots/popover-ancient.png --popover --with-scene --card ancient --late --depth 998 --pickaxe 90 --squad 14 --best 1300 --rebirths 9 --gifts snowball,trophyWall
+.build/debug/MacMiner --snapshot docs/screenshots/popover-feats.png --popover --with-scene --tab stats --village guildHall --part feats --late --look rose --depth 720 --pickaxe 90 --squad 14 --best 1300 --rebirths 9 --mine frozen
+.build/debug/MacMiner --snapshot docs/screenshots/scene-frostpeak.png --depth 124 --pickaxe 50 --squad 10 --late --mine frozen
+.build/debug/MacMiner --snapshot docs/screenshots/scene-cold-fire.png --depth 640 --pickaxe 90 --squad 14 --late --mine frozen
+.build/debug/MacMiner --snapshot docs/screenshots/scene-sunken-mine.png --depth 330 --pickaxe 75 --squad 12 --late --mine sunken --high-tide
 .build/debug/MacMiner --snapshot docs/screenshots/scene-guardian.png --depth 500 --pickaxe 75 --squad 10 --weak-spot 4
 .build/debug/MacMiner --snapshot docs/screenshots/scene-topsoil.png --depth 36 --pickaxe 0 --squad 1
 .build/debug/MacMiner --snapshot docs/screenshots/scene-crystal-caverns.png --depth 230 --pickaxe 50 --squad 10
