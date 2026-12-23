@@ -14,12 +14,12 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 
 | Path                           | Contents                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany`, `Den`, `Tales` (stories by the fire), `DayPages` (the album), `Keepsakes` (and the feasts), `Lamp` (when the crew calls) |
+| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany`, `Den`, `Tales` (stories by the fire), `DayPages` (the album), `Keepsakes` (and the feasts), `Lamp` (when the crew calls); `FirstShaft` (what opens when for a new player, and what the crew suggests) |
 | `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `NotchController`, `AppModel`, icon, dev tools  |
 | `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `GuildHall`, `Shards`, `MuseumView`, `Choices` (cards over the scene), `JournalView`, `NotchView` (the mine around the notch), `NotchTheater` (its little scenes), `DenView` (the crew's den behind it), `Theme` |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects; `PipActor` (the canary), `Ambience` (air of the biomes, hour of the day) |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font; `Grade` recolors the first mountain into the others                                       |
-| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians, choices and company in `ChoiceTests`, the long run in `LateGameTests`); art and layout tests in the app's own target |
+| `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians, choices and company in `ChoiceTests`, the first minutes in `FirstShaftTests`, the long run in `LateGameTests`); art and layout tests in the app's own target |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
 | `MANUAL.md`                    | Player's manual: every feature, number and tip                               |
@@ -56,6 +56,7 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--mastery delver:4 --trades drummer,breaker --finds N --look sun` | Mastery and its levels, trades, finds, pickaxe look |
 | `--mine frozen\|sunken`, `--next-mine sunken`, `--high-tide` | The mountain of this shaft and of the next one; water in          |
 | `--trial draft\|stair\|thunder\|lonePick:SEC` | A special shaft under way with SEC seconds left                   |
+| `--fresh SEC`                          | What a new player finds after SEC seconds (clicks the rock, buys the best, claims nothing); with `--popover` and `--tab` |
 | `--find-sheet`                         | Sheet of the finds                                                       |
 | `--expedition short\|deep\|night:SEC` | An expedition under way with SEC seconds left (0 = back)                  |
 | `--shift 25\|50:SEC`                    | A work shift under way with SEC seconds left (0 = over)                  |
@@ -105,6 +106,7 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 - "Spend best" and "Auto Spend best" are the same round, `autoSpend(byHand:)`. New things to buy or collect go there. **Choices never do** (gifts, tunnels, roads, orders, oaths, visitors, trades, masteries, letters, special shafts): a new choice joins `hasChoice`, which lights the lamp.
 - A new choice must be worth taking: measure one day of play with and without it. Give it a price or a match with something else, or everybody will take it every time.
 - `aMonth` plays thirty days and fails when an opening has nothing to do, when ten days bring no new depth, or when nothing new happens for four days.
+- **The first shaft opens one thing at a time** (`FirstShaft`), and says the next step in one short line (`Nudge`). Both follow from the game, nothing is saved, and nothing applies after a Rebirth. A new feature needs its own depth, at least ten seconds of play away from the others (`FirstShaftTests`), and never in the first half minute.
 - No streaks across days, no daily rewards, nothing that expires with a loss.
 - Numbers that can grow without limit use `Big` (mantissa × 10^exponent), not `Double`. To display them use `NumberFormat` (`short`, `rate`, `multiplier`, `percent`, `duration`), which uses English formatting with a decimal point ("1.23K", "×1.50", "7.4%").
 - Randomness in the engine is deterministic: use `WorldHash` with the game's seed, not `random()`. Purely visual scene effects may be random.

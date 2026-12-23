@@ -485,6 +485,29 @@ Five additions, none of which gives or costs anything. State in `LateGame` (`tal
 - **What stays in the den.** Each thing follows from the game, so there is nothing to save and nothing to buy: rug, marks, trophy, two pictures, a seal, and one object for each story told to the end.
 - **The feasts.** Four, by the date, back every year. No gifts and no countdown: a reward would turn them into an appointment.
 
+## 5i. The first ten minutes (built on 2026-12-23)
+
+A new game was simulated second by second, with somebody who clicks for a minute and buys what the Shop recommends. **Some thirty new things turned up in the first minute**: a weak spot after 5 s, a lost page at 23 s, crew orders at 28 s, a fork at 53 s, and a Village of seven buildings of which five had nothing in them. A story asked to be read ten seconds into the game. And on the first launch nothing opened at all: only one more icon in the menu bar.
+
+- **The mine opens by itself** when there is no save, and whenever MacMiner is opened again while it runs.
+- **One thing at a time** (`FirstShaft.swift`). Seconds are those of the simulated player:
+
+| Opens | Before | Now |
+| --- | --- | --- |
+| Weak spots | 5 s | 10 m, 16 s |
+| Tavern | 0 s | 30 m, 27 s |
+| Journal | 0 s | 60 m, 1 min 15 s |
+| First fork | 50 m, 53 s | 80 m, 2 min 15 s |
+| Guild Hall | 0 s | 100 m, 3 min 45 s |
+| First gift | 4 to 5 min | the same |
+| Museum | 0 s | 110 m, 6 min |
+| Crew orders | 30 m, 28 s | 120 m, 7 min |
+| Forge, Expeditions, Core Shards | 0 s (empty) | 150, 450 and 500 m |
+
+- **The crew says the next step** (`Nudge`), one short line over the layer bar: click the rock, buy the Pickaxe, the Lantern, the weak spot, the contract, the Tavern, and at last that the window can be closed. They follow from the game, so there is nothing to save, and they end at 140 m.
+- **Smaller:** ×10 and MAX come after ten purchases; the Shop recommends nothing in gems before the first gem; the income says "pixels/s", so the nugget has a name.
+- After a Rebirth nothing of this applies. The curve is the same: `pacing` and `aMonth` give the numbers they gave.
+
 ## 6. Biomes
 
 | Biome                | Depth      | Mood (HD-2D lighting)                    |
@@ -673,6 +696,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | Manual and README images brought up to 1.4.0: the notch, the den, stories and day pages have their own chapters; previews no longer follow the date they are taken on | ✅ user request |
 | 2026-12-23 | The scene no longer stutters with the Settings open: the panel asked macOS about the login item at every redraw, about 41 ms each time, twice a second and at every click (48 frames a second with 6 clicks a second, now 60). It is asked when the Settings open, away from the main thread; the window bench now measures stalls | ✅ user report |
 | 2026-12-23 | Release **1.4.1**: only the fix for the stutter with the Settings open. Saves stay at v11 | ✅ user request |
+| 2026-12-23 | The first ten minutes (§5i): the mine opens by itself on the first launch, features open one at a time, the crew says the next step. First fork from 50 to 80 m in the first shaft only, crew orders from 30 to 120 m | ✅ user request ("the first ten minutes"); design by Claude |
 
 ## 11. Notes
 

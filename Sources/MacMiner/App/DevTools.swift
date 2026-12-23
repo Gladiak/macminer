@@ -19,7 +19,7 @@ enum DevSnapshot {
         state.levels[.pickaxe] = intArg("--pickaxe", 24)
         state.levels[.lantern] = 4
         state.gems = Big(args.firstIndex(of: "--gems").flatMap { Double(args[$0 + 1]) } ?? 1234)
-        state.purchases = intArg("--purchases", 0)
+        state.purchases = intArg("--purchases", state.levels.values.reduce(0, +))
         state.shards = intArg("--shards", 0)
         state.lifetimeShards = intArg("--lifetime-shards", state.shards)
         state.rebirths = intArg("--rebirths", 0)
@@ -129,6 +129,9 @@ enum DevSnapshot {
         state.gifts = (word("--gifts") ?? "").split(separator: ",").compactMap { Gift(rawValue: String($0)) }
         state.order = word("--order").flatMap(CrewOrder.init(rawValue:)) ?? .steady
 
+        // --fresh SEC: what somebody new finds after SEC seconds, in place of everything above.
+        if let i = args.firstIndex(of: "--fresh"), i + 1 < args.count { state = newcomer(after: Double(args[i + 1]) ?? 0) }
+
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let engine = GameEngine(state: state)
@@ -174,6 +177,7 @@ enum DevSnapshot {
 
         if args.contains("--popover") {
             let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
+            model.isPreview = true
             model.engine.replaceState(state)
             // Whatever an earlier run left in the temporary folder is no news.
             model.offlineReport = nil
@@ -249,6 +253,18 @@ enum DevSnapshot {
         }
         guard let last else { print("snapshot: no texture"); return }
         if count == 1 { AppIcon.writePNG(last, to: output) }
+    }
+
+    /// A new game played for a while by somebody who clicks the rock for a minute and buys what the Shop calls the best every four seconds,
+    /// but claims, chooses and trains nothing.
+    private static func newcomer(after seconds: Double) -> GameState {
+        let e = GameEngine(state: GameState(seed: 4242))
+        for step in 1..<max(2, Int(seconds * 10)) {
+            e.tick(0.1)
+            if step < 600, step % 10 == 0 { e.manualHit() }
+            if step % 40 == 0 { for c in [Currency.pixels, .gems] { if let id = e.bestBuy(in: c), e.canAfford(id) { e.buy(id) } } }
+        }
+        return e.state
     }
 
     /// `--popover --bench SEC [--clicks N]`: processor time of the whole window, live, off the screen, with N clicks a second on the rock;

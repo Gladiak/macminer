@@ -17,11 +17,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ws.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.model?.save() }
         }
-        if model.offlineReport != nil || CommandLine.arguments.contains("--open") {
+        // A new player has nothing to look for in the menu bar yet: the mine opens by itself, under its icon.
+        if model.isNewGame || model.offlineReport != nil || CommandLine.arguments.contains("--open") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
                 MainActor.assumeIsolated { self?.statusBar?.togglePopover() }
             }
         }
+    }
+
+    /// MacMiner opened again from the Finder or Spotlight while it runs: show the mine.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        model?.onRequestOpenPopover?()
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) {

@@ -16,7 +16,7 @@ struct ChoiceTests {
 
     @Test func everyBorderOffersTwoTunnelsUntilTheNext() {
         #expect(engine(depth: 49).forkOffer == nil, "no fork in the topsoil")
-        let e = engine(depth: 60)
+        let e = engine(depth: 90)
         let offer = e.forkOffer ?? []
         #expect(Set(offer).count == 2 && !offer.contains(.mainShaft))
         #expect(e.needsAttention && e.tunnel == .mainShaft)

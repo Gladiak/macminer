@@ -216,4 +216,21 @@ struct PanelTests {
         // One question to macOS takes over a millisecond: two thousand would take seconds.
         #expect(time < .milliseconds(500))
     }
+
+    @Test("In the first shaft every tab fits, and so does everything the crew says over the scene")
+    func firstShaft() {
+        let m = model(late: false)
+        for depth in [0, 45, 90, 130] {
+            var s = GameState(seed: 7)
+            (s.depth, s.maxDepth) = (depth, depth)
+            m.engine.replaceState(s)
+            #expect(height(ShopView(model: m)) <= PopoverView.panelHeight)
+            #expect(height(VillageView(model: m, page: .constant(nil))) <= PopoverView.panelHeight)
+        }
+        let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        for n in Nudge.allCases {
+            let width = (n.text as NSString).size(withAttributes: [.font: font]).width + 20
+            #expect(width <= MineScene.sceneSize.width - 24, "\(n)")
+        }
+    }
 }

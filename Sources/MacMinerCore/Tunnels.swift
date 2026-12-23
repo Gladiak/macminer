@@ -124,7 +124,7 @@ extension GameEngine {
 
     /// The two tunnels to choose from (nil: nothing to choose).
     public var forkOffer: [Tunnel]? {
-        guard biome.startDepth > 0, state.tunnel == nil || state.tunnelDepth != biome.startDepth else { return nil }
+        guard biome.startDepth > 0, areForksOpen, state.tunnel == nil || state.tunnelDepth != biome.startDepth else { return nil }
         return Self.tunnels(at: biome.startDepth, rebirths: state.rebirths, seed: state.seed, count: has(.bedrock) ? 3 : 2)
     }
 

@@ -20,13 +20,33 @@ MacMiner is an idle game that lives in your Mac's menu bar. Four dwarves dig a m
 
 ## Your first five minutes
 
-1. Click the dwarf in the menu bar. The mine opens and the crew is already digging.
-2. Wait a few seconds for the first **pixels**, then buy a **Pickaxe** level in the Shop.
+The first time you start MacMiner the mine opens by itself, under a small dwarf in the menu bar. Click that dwarf to open it again. If you can't find it, open MacMiner once more from the Applications folder.
+
+1. Brunilda is already digging. Click the rock to help her.
+2. With the first 50 **pixels** buy a **Pickaxe** level in the Shop.
 3. Keep buying the upgrade marked **Best buy**, or press **Spend best** to let the game do it.
-4. When a gem turns up, spend it on the **Lantern**: more gems will follow.
-5. Open **Contracts** and claim what is complete. Then close the window and go back to work.
+4. With the first three gems buy the **Lantern**: more gems will follow.
+5. Open **Contracts** and claim what is complete. Then close the window and go back to work: the crew digs on.
+
+A line over the rock says the next step, and goes away once you have done it. The rest of the game opens as you dig:
+
+| Depth | What opens |
+| --- | --- |
+| 10 m | weak spots in the rock |
+| 30 m | the Tavern |
+| 60 m | the Journal |
+| 80 m | the first fork |
+| 100 m | the first guardian, with a gift to choose, the Guild Hall and the stories |
+| 110 m | the Museum |
+| 120 m | the crew orders |
+| 150 m | the Forge |
+| 450 m | the Expeditions |
+| 500 m | the Rebirth and the Core Shards |
+
+This is only for your first shaft. After a Rebirth everything stays open.
 
 <p align="center">
+  <img src="docs/screenshots/popover-start.png" width="320" alt="A new game: the crew asks you to click the rock">
   <img src="docs/screenshots/popover-shop.png" width="320" alt="The mine and the Shop">
 </p>
 
@@ -239,7 +259,7 @@ Every **500 m** the guardian wears a crown. It is one of the ancients, much toug
 
 ## Tunnels
 
-At every biome border (50, 200, 500 and 1,000 m, then every 250 m from 2,000 m) the shaft forks. The crew offers **two tunnels out of six**, different in every run. The one you take lasts until the next border. The Main Shaft is always there, with no bonus and no price; the crew follows it until you choose.
+At every biome border (50, 200, 500 and 1,000 m, then every 250 m from 2,000 m) the shaft forks (in your first shaft the first fork waits until 80 m). The crew offers **two tunnels out of six**, different in every run. The one you take lasts until the next border. The Main Shaft is always there, with no bonus and no price; the crew follows it until you choose.
 
 | Tunnel | You gain | You pay |
 | --- | --- | --- |
@@ -281,7 +301,7 @@ At **level 50** a digging tool takes one of two roads, until the next Rebirth:
 
 ### Crew orders
 
-From 30 m the button next to **Spend best** tells the crew where to put its strength. Change it as often as you like, for free.
+From 120 m the button next to **Spend best** tells the crew where to put its strength. Change it as often as you like, for free.
 
 | Order | You gain | You pay |
 | --- | --- | --- |
@@ -309,7 +329,7 @@ Each contract pays gems and some seconds of your pixel production. Both grow wit
 
 ## The Village
 
-Each of the seven buildings has its own panel. The small buildings at the top jump from one to another, and an orange dot marks the ones with something for you. **‹ Village** (or ⌘[) goes back.
+Each of the seven buildings has its own panel. The small buildings at the top jump from one to another, and an orange dot marks the ones with something for you. **‹ Village** (or ⌘[) goes back. In the first shaft some are still closed: the card says at what depth they open.
 
 ### Tavern
 

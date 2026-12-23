@@ -131,7 +131,7 @@ public enum CrewOrder: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 
     /// The crew takes orders once it has dug this deep.
-    public static let depth = 30
+    public static let depth = 120
 
     // Pixels and gems come with the layers: digging faster would raise them too, so they are divided by it.
     var damage: Double { self == .dig ? 1.6 : 1 }
@@ -172,7 +172,7 @@ public struct WeakSpot: Sendable, Equatable {
 }
 
 extension GameEngine {
-    public var areOrdersOpen: Bool { state.deepestEver >= CrewOrder.depth }
+    public var areOrdersOpen: Bool { state.deepestEver >= CrewOrder.depth || state.order != .steady }
 
     /// Damage of the next clean hit.
     var weakSpotDamage: Big {
@@ -193,6 +193,7 @@ extension GameEngine {
             }
             return
         }
+        guard areWeakSpotsOpen else { return }
         nextSpotIn -= dt
         guard nextSpotIn <= 0 else { return }
         spotSerial += 1

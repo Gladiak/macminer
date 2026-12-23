@@ -103,6 +103,10 @@ final class AppModel {
     let engine: GameEngine
     let store: SaveStore
 
+    /// No save was found: somebody is here for the first time.
+    @ObservationIgnored private(set) var isNewGame = false
+    /// A snapshot of the dev tools: nobody plays by itself in it.
+    @ObservationIgnored var isPreview = false
     var isPopoverOpen = false { didSet { popoverChanged() } }
     var offlineReport: OfflineReport?
     var recap: LookRecap?
@@ -208,7 +212,7 @@ final class AppModel {
             error = e.localizedDescription
             try? FileManager.default.copyItem(at: store.saveURL,
                                               to: store.directory.appendingPathComponent("save-unreadable-\(Int(Date().timeIntervalSince1970)).json"))
-        case nil: break
+        case nil: isNewGame = true
         }
         engine = GameEngine(state: state)
         loadError = error
@@ -265,7 +269,7 @@ final class AppModel {
         } else if dt > 0 {
             engine.tick(dt)
         }
-        if autoSpend || foreman, !isPopoverOpen, now.timeIntervalSince(lastAuto) >= AutoSpend.interval {
+        if autoSpend || foreman, !isPopoverOpen, !isPreview, now.timeIntervalSince(lastAuto) >= AutoSpend.interval {
             lastAuto = now
             // Choices first: a gift taken now already counts for the purchases.
             if foreman { foremanTook += engine.foremanRound() }
@@ -469,6 +473,9 @@ final class AppModel {
             showToast(.unlock, "\(g.name) is yours until the Rebirth")
         case let .weakSpotStruck(_, _, _, find):
             if let find { showToast(.gem(find.type), "\(find.type.name) shaken loose! +\(NumberFormat.short(find.value))") }
+        case .pageFound where !engine.isOpen(.journal):
+            // It waits in the Journal, which isn't open yet.
+            break
         case let .pageFound(p):
             showToast(.page, "A page in the rubble: \(p.title)")
         case let .visitArrived(v):

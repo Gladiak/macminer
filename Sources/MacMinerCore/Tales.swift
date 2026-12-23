@@ -144,7 +144,7 @@ extension GameEngine {
 
     /// The part somebody is ready to tell: a story once begun goes on to its end.
     public var taleWaiting: (tale: Tale, part: Int)? {
-        guard abs(today - state.late.taleDay) >= Tale.rest else { return nil }
+        guard areStoriesOpen, abs(today - state.late.taleDay) >= Tale.rest else { return nil }
         let open = Tale.allCases.filter { heard($0) < Tale.parts && isAround($0.teller) }
         guard let t = open.first(where: { heard($0) > 0 }) ?? open.first else { return nil }
         return (t, heard(t))

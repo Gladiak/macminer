@@ -22,7 +22,9 @@ struct ShopView: View {
                 if model.engine.areOrdersOpen { OrderButton(model: model) }
                 if !model.engine.state.gifts.isEmpty { GiftsButton(model: model) }
                 Spacer(minLength: 0)
-                Segmented(options: BuyMode.allCases, selection: $model.buyMode, compact: true) { $0.label }
+                if model.engine.areQuantitiesOpen {
+                    Segmented(options: BuyMode.allCases, selection: $model.buyMode, compact: true) { $0.label }
+                }
             }
             .font(.system(size: 10))
             .frame(height: 22)
@@ -108,7 +110,7 @@ struct UpgradeRow: View {
         let cost = e.cost(spec.id, count: n)
         let affordable = e.canAfford(spec.id, count: n)
         let p = e.preview(spec.id, count: n)
-        let best = unlocked && e.bestBuy(in: spec.currency) == spec.id
+        let best = unlocked && (spec.currency == .pixels || e.knowsGems) && e.bestBuy(in: spec.currency) == spec.id
         let undecided = !ToolPath.roads(of: spec.id).isEmpty && level >= ToolPath.level && e.path(of: spec.id) == nil && !e.has(.bothRoads)
         let icon = Sprites.shopIcons[spec.id]!
         let coin = spec.currency == .gems ? Sprites.gemIcon : Sprites.nugget

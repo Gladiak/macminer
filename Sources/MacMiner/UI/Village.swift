@@ -23,6 +23,7 @@ struct VillageView: View {
             case .museum: "Museum"
             }
         }
+        var building: Building { Building(rawValue: rawValue)! }
         var art: VillageArt.Building {
             switch self {
             case .tavern: .tavern
@@ -38,7 +39,7 @@ struct VillageView: View {
 
     var body: some View {
         if let current = page {
-            VillagePanel(current: current, page: $page, waiting: waiting) {
+            VillagePanel(current: current, page: $page, waiting: waiting, closed: closed) {
                 switch current {
                 case .tavern: TavernView(model: model)
                 case .forge: ForgeView(model: model)
@@ -54,9 +55,13 @@ struct VillageView: View {
         }
     }
 
+    /// Why a building can't be entered yet (nil: it can).
+    private func closed(_ p: Page) -> String? { model.engine.isOpen(p.building) ? nil : model.engine.opening(of: p.building) }
+
     /// Whether a building has something for the player: the dot on its card and in the switcher.
     private func waiting(_ p: Page) -> Bool {
         let e = model.engine
+        guard e.isOpen(p.building) else { return false }
         switch p {
         case .tavern: return e.canDrinkAle || Hire.allCases.contains { e.canHire($0) } || e.tradeToChoose != nil
         case .forge: return e.bestInlay().map { e.canInlay($0.gem, socket: $0.socket) } ?? false
@@ -99,28 +104,28 @@ struct VillageView: View {
         let e = model.engine
         let s = e.state
         return VStack(spacing: 5) {
-            VillageCard(art: .tavern, title: "Tavern", status: tavernStatus, highlight: waiting(.tavern)) {
+            VillageCard(art: .tavern, closed: closed(.tavern), title: "Tavern", status: tavernStatus, highlight: waiting(.tavern)) {
                 page = .tavern
             }
-            VillageCard(art: .forge, title: "Forge", status: forgeStatus, highlight: waiting(.forge)) {
+            VillageCard(art: .forge, closed: closed(.forge), title: "Forge", status: forgeStatus, highlight: waiting(.forge)) {
                 page = .forge
             }
-            VillageCard(art: .expeditions, title: "Expeditions", status: expeditionStatus,
+            VillageCard(art: .expeditions, closed: closed(.expeditions), title: "Expeditions", status: expeditionStatus,
                         highlight: waiting(.expeditions)) { page = .expeditions }
-            VillageCard(art: .guildHall, title: "Guild Hall",
+            VillageCard(art: .guildHall, closed: closed(.guildHall), title: "Guild Hall",
                         status: e.trial.map { "\($0.name) under way · \(NumberFormat.duration(s.late.trialLeft)) left" }
                             ?? (e.canRebirth ? "\(e.rank.title) · Rebirth ready: +\(e.shardsOnOffer) shards"
                                              : "\(e.rank.title) · \(s.maxDepth) of \(Rebirth.minDepth) m to a Rebirth"),
                         highlight: waiting(.guildHall)) { page = .guildHall }
-            VillageCard(art: .shards, title: "Core Shards",
+            VillageCard(art: .shards, closed: closed(.shards), title: "Core Shards",
                         status: s.lifetimeShards == 0 ? "Earned with your first Rebirth"
                                                       : "\(s.shards) to spend · +\(Int(Rebirth.passivePerShard * 100) * s.lifetimeShards)% pixels and gems",
                         highlight: waiting(.shards)) { page = .shards }
             HStack(spacing: 5) {
-                VillageCard(art: .journal, title: "Journal",
+                VillageCard(art: .journal, closed: closed(.journal), title: "Journal",
                             status: e.newPages > 0 ? "\(e.newPages) unread" : e.newDayPage != nil ? "A new page" : e.taleWaiting != nil ? "A story" : s.journal.isEmpty ? "Still blank" : "The crew writes",
                             highlight: waiting(.journal), narrow: true) { page = .journal }
-                VillageCard(art: .records, title: "Museum", status: "\(e.findsOwned)/\(Find.allCases.count) finds", highlight: waiting(.museum), narrow: true) { page = .museum }
+                VillageCard(art: .records, closed: closed(.museum), title: "Museum", status: "\(e.findsOwned)/\(Find.allCases.count) finds", highlight: waiting(.museum), narrow: true) { page = .museum }
             }
         }
         .padding(.horizontal, Space.edge).padding(.vertical, 8)
@@ -131,6 +136,8 @@ struct VillageView: View {
 /// A building card: its HD-2D diorama, the name and what it has for you.
 private struct VillageCard: View {
     let art: VillageArt.Building
+    /// When it opens, for a building with nothing in it yet.
+    let closed: String?
     let title: String
     let status: String
     let highlight: Bool
@@ -144,22 +151,25 @@ private struct VillageCard: View {
                 BuildingDiorama(art: art)
                     .frame(width: 56)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
+                .saturation(closed == nil ? 1 : 0.2)
                 .padding(.vertical, 3)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.system(size: 13, weight: .bold))
-                    Text(status).font(.system(size: 10)).foregroundStyle(highlight ? Theme.brass : Theme.muted).lineLimit(1)
+                    Text(closed ?? status).font(.system(size: 10)).foregroundStyle(highlight ? Theme.brass : Theme.muted).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 if highlight { Circle().fill(Theme.bronze).frame(width: 7, height: 7) }
-                if !narrow { Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted) }
+                if !narrow, closed == nil { Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted) }
             }
             .padding(.leading, 5).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(Theme.raised.opacity(0.5), in: RoundedRectangle(cornerRadius: 9))
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.line.opacity(0.6)))
+            .opacity(closed == nil ? 1 : 0.55)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .disabled(closed != nil)
     }
 }
 
@@ -190,6 +200,7 @@ private struct VillagePanel<Content: View>: View {
     let current: VillageView.Page
     @Binding var page: VillageView.Page?
     let waiting: (VillageView.Page) -> Bool
+    let closed: (VillageView.Page) -> String?
     @ViewBuilder let content: Content
 
     /// The same in every building: jumping between them moves nothing but the content.
@@ -237,10 +248,10 @@ private struct VillagePanel<Content: View>: View {
     }
 
     private func jump(_ p: VillageView.Page, size: CGSize) -> some View {
-        let on = p == current
+        let on = p == current, closed = closed(p)
         return Button { page = p } label: {
             PixelIcon(image: VillageArt.sprites[p.art]!, scale: 0.28)
-                .saturation(on ? 1 : 0.55).opacity(on ? 1 : 0.8)
+                .saturation(on ? 1 : closed == nil ? 0.55 : 0).opacity(on ? 1 : closed == nil ? 0.8 : 0.3)
                 .frame(width: size.width, height: size.height)
                 .background(on ? Theme.iron : Theme.bg, in: RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .topTrailing) {
@@ -249,7 +260,8 @@ private struct VillagePanel<Content: View>: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
-        .help(p.title)
+        .disabled(closed != nil && !on)
+        .help(closed.map { "\(p.title): \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? p.title)
         .accessibilityLabel(p.title)
     }
 }

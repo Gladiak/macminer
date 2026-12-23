@@ -125,7 +125,7 @@ struct HUDView: View {
         HStack(alignment: .center, spacing: 0) {
             // Pixels and their income together: the rate is a property of the currency, not a stat of its own.
             stat(icon: PixelIcon(image: Sprites.nugget, scale: 1.6), "Pixels", LivePixels(engine: e),
-                 sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + "/s", subColor: Theme.green)
+                 sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + " pixels/s", subColor: Theme.green)
             stat(icon: GemCounterIcon(pulse: model.gemPulse), "Gems", Text(NumberFormat.short(e.state.gems)), color: Theme.gem,
                  sub: "gems", subColor: Theme.muted)
             stat(icon: PixelIcon(image: Sprites.depthIcon, scale: 1.6), "Depth", Text("\(e.state.depth) m"), sub: e.biome.name, subColor: Theme.muted)
@@ -146,7 +146,7 @@ struct HUDView: View {
             icon.frame(width: 16)
             VStack(alignment: .leading, spacing: 0) {
                 value.font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
-                Text(sub).font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundStyle(subColor).lineLimit(1)
+                Text(sub).font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundStyle(subColor).lineLimit(1).minimumScaleFactor(0.85)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,8 +263,20 @@ struct SceneOverlay: View {
                         .id(t.id)
                 }
                 Spacer()
-                SceneActions(model: model).padding(.horizontal, 8).padding(.bottom, below(e) == nil ? 12 : 2)
-                if let news = below(e) {
+                SceneActions(model: model).padding(.horizontal, 8).padding(.bottom, below(e) == nil && e.nudge == nil ? 12 : 2)
+                if let next = e.nudge {
+                    // In the first shaft the crew says the next step, in place of what lies below.
+                    Text(next.text)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .foregroundStyle(Theme.text)
+                        .background(Theme.crust.opacity(0.85), in: Capsule())
+                        .padding(.bottom, 4)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                        .id(next)
+                } else if let news = below(e) {
                     Label(news.text, systemImage: news.icon)
                         .font(.system(size: 8, weight: .medium))
                         .padding(.horizontal, 6).padding(.vertical, 2)
@@ -280,6 +292,7 @@ struct SceneOverlay: View {
             }
             .animation(calm ? nil : .easeOut(duration: 0.2), value: model.toast)
             .animation(calm ? nil : .spring(duration: 0.35, bounce: 0.3), value: e.hasChoice)
+            .animation(calm ? nil : .easeOut(duration: 0.25), value: e.nudge)
             .animation(calm ? nil : .spring(duration: 0.35, bounce: 0.3), value: e.visit)
 
             if e.isPaused && model.offlineReport == nil {

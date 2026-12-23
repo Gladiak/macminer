@@ -9,6 +9,8 @@ import Testing
     private func engine(_ change: (inout GameState) -> Void = { _ in }, on clock: Clock) -> GameEngine {
         var s = GameState(seed: 11, now: at(2026, 3, 5))
         s.levels[.squad] = 12
+        // At the first guardian: before it the crew has no time for stories.
+        (s.depth, s.maxDepth) = (100, 100)
         change(&s)
         let e = GameEngine(state: s)
         e.now = { clock.now }
