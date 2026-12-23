@@ -251,7 +251,8 @@ enum DevSnapshot {
         if count == 1 { AppIcon.writePNG(last, to: output) }
     }
 
-    /// `--popover --bench SEC`: processor time of the whole window, live, off the screen.
+    /// `--popover --bench SEC [--clicks N]`: processor time of the whole window, live, off the screen, with N clicks a second on the rock;
+    /// and how long the main thread was held up at a time (over 16 ms the scene drops a frame).
     private static func benchWindow(_ model: AppModel, seconds: Double) {
         model.isPopoverOpen = true
         let view = NSHostingView(rootView: PopoverView(model: model))
@@ -260,11 +261,27 @@ enum DevSnapshot {
         win.contentView = view
         win.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(3))
+        let args = CommandLine.arguments
+        let clicks = args.firstIndex(of: "--clicks").flatMap { $0 + 1 < args.count ? Double(args[$0 + 1]) : nil } ?? 0
+        if clicks > 0 {
+            RunLoop.main.add(Timer(timeInterval: 1 / clicks, repeats: true) { _ in MainActor.assumeIsolated { model.engine.manualHit() } }, forMode: .common)
+        }
         let from = processorTime(), start = Date(), frames = model.scene?.framesDrawn ?? 0
+        // One turn of the run loop at a time: a long one is a stall.
+        var turns: [Double] = [], woke = 0.0
+        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity([.afterWaiting, .beforeWaiting]).rawValue, true, 1_000_000_000) { _, what in
+            let now = CACurrentMediaTime()
+            if what == .afterWaiting { woke = now } else if woke > 0 { turns.append((now - woke) * 1000); woke = 0 }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+        CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .commonModes)
         let wall = Date().timeIntervalSince(start)
-        print(String(format: "window, %@: %.1f%% CPU, %.0f fps", model.villagePage?.rawValue ?? model.tab.rawValue, (processorTime() - from) / wall * 100,
-                     Double((model.scene?.framesDrawn ?? 0) - frames) / wall))
+        turns.sort()
+        print(String(format: "window, %@: %.1f%% CPU, %.0f fps; main thread: longest %.1f ms, 99%% under %.1f ms, %d over 8 ms, %d over 16 ms",
+                     model.villagePage?.rawValue ?? model.tab.rawValue, (processorTime() - from) / wall * 100,
+                     Double((model.scene?.framesDrawn ?? 0) - frames) / wall, turns.last ?? 0, turns.isEmpty ? 0 : turns[turns.count * 99 / 100],
+                     turns.filter { $0 > 8 }.count, turns.filter { $0 > 16 }.count))
     }
 
     private static func notch(_ mode: String, state: GameState, counter: NotchCounter, gem: GemType?, act: NotchAct?, frames: Int, output: URL) {

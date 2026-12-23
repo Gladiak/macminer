@@ -379,7 +379,7 @@ struct OptionsView: View {
                     }
                 }
                 option("Launch at login", nil) {
-                    Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
+                    Toggle("", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
                         .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                 }
                 option("Notifications", "Rare gems, Maggra back, shift over; no sound") {
@@ -407,6 +407,8 @@ struct OptionsView: View {
             }
             .padding(.horizontal, Space.edge).padding(.top, 2)
         }
+        // On every opening: the popover keeps its views while it is closed.
+        .task(id: model.isPopoverOpen) { if model.isPopoverOpen { await model.checkLogin() } }
     }
 
     private func option(_ title: String, _ sub: String?, @ViewBuilder control: () -> some View) -> some View {

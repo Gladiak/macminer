@@ -137,18 +137,22 @@ final class AppModel {
     /// Brunilda and Pip around the notch, on the Macs that have one.
     var notch: Bool { didSet { defaults.set(notch, forKey: "notch"); onNotchChange?() } }
     var notchCounter: NotchCounter { didSet { defaults.set(notchCounter.rawValue, forKey: "notchCounter"); onBarChange?() } }
-    var launchAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
-        set {
-            do {
-                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            } catch {
-                showToast(.info, "Launch at login unavailable: \(error.localizedDescription)")
-            }
-            loginToggle += 1
-        }
+    /// The last answer of macOS, see `checkLogin()`: asking takes a call to another process, and the views read this all the time.
+    private(set) var launchAtLogin = false
+
+    /// Asks macOS away from the main thread, so the scene never waits. When the Settings open: it can change in System Settings too.
+    func checkLogin() async {
+        launchAtLogin = await Task.detached { SMAppService.mainApp.status == .enabled }.value
     }
-    private var loginToggle = 0
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            showToast(.info, "Launch at login unavailable: \(error.localizedDescription)")
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
 
     /// When the popover was last closed, with the counters to compare against.
     /// When the crew calls: the light in the menu bar and the sign beside Pip.
@@ -215,6 +219,7 @@ final class AppModel {
         turnPages()
         lastTick = Date()
         startTimer()
+        Task { await checkLogin() }
     }
 
     // MARK: Company

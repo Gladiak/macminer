@@ -208,4 +208,12 @@ struct PanelTests {
         #expect(height(VillageView(model: m, page: .constant(nil))) <= PopoverView.panelHeight)
         #expect(height(OptionsView(model: m)) <= PopoverView.panelHeight)
     }
+
+    @Test("The Settings read the login item without asking macOS each time: the scene would wait")
+    func loginItemIsKept() {
+        let m = model(late: false)
+        let time = ContinuousClock().measure { for _ in 0..<2000 { _ = m.launchAtLogin } }
+        // One question to macOS takes over a millisecond: two thousand would take seconds.
+        #expect(time < .milliseconds(500))
+    }
 }

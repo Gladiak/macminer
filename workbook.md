@@ -671,6 +671,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | Company that remembers (§5h): a lamp that calls a few times a day, stories by the fire, a drawn page for each day, a den that keeps things, four feasts; save v11 | ✅ user request ("implement everything"); design by Claude |
 | 2026-12-23 | Release **1.4.0**: the den, the little scenes, the quieter lamp, stories, day pages, keepsakes and feasts. Its saves (v11) do not open in 1.3.0 | ✅ user request |
 | 2026-12-23 | Manual and README images brought up to 1.4.0: the notch, the den, stories and day pages have their own chapters; previews no longer follow the date they are taken on | ✅ user request |
+| 2026-12-23 | The scene no longer stutters with the Settings open: the panel asked macOS about the login item at every redraw, about 41 ms each time, twice a second and at every click (48 frames a second with 6 clicks a second, now 60). It is asked when the Settings open, away from the main thread; the window bench now measures stalls | ✅ user report |
 
 ## 11. Notes
 
