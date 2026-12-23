@@ -2,7 +2,7 @@
 
 > Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Status:** 🟢 v1.1.0 (work shifts, guardians and relics, new menu bar icon). Overview in `README.md`, conventions in `AGENTS.md`.
+**Status:** 🟢 v1.2.0 (choices, Pip, the long run, two more mountains). Overview in `README.md`, conventions in `AGENTS.md`.
 **Name:** _macMiner_ (working title)
 
 ---
@@ -641,6 +641,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | The open window costs half as much processor time: 16% to 9% at 60 frames, 7.6% after the engine reads its state without copies | ✅ user request ("si ottimizza") |
 | 2026-12-23 | All ten proposals for the long run (§5f): gift pairs, masteries, trades, ancients, letters and maps, Museum, feats and ranks, special shafts, foreman, two mountains; save v10 | ✅ user request; design by Claude, numbers decided in simulation |
 | 2026-12-23 | Records is now the Museum; Guild Hall, Core Shards and Museum have parts at the top of their panel | ✅ design by Claude, inside the request to check layout and navigation |
+| 2026-12-23 | Release **1.2.0**: only new features, and its saves (v10) do not open in 1.1.0 | ✅ user request |
 
 ## 11. Notes
 
