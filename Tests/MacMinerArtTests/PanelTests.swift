@@ -133,6 +133,17 @@ struct PanelTests {
         let m = model(late: true)
         #expect(height(JournalView(model: m, part: .pages), offered: PopoverView.panelHeight - 42) <= PopoverView.panelHeight - 42)
         #expect(height(JournalView(model: m, part: .days), offered: PopoverView.panelHeight - 42) <= PopoverView.panelHeight - 42)
+        // A full album, and every part of every story, with somebody waiting to tell the next.
+        m.engine.replaceState({ var s = m.engine.state
+            s.late.days = (0..<20).map { DayPage(day: 20_000 + $0, depth: 1240, shifts: 3, notes: [.init(kind: .relic, what: "Core Warden"), .init(kind: .gift, what: "Treasure Hunter")]) }
+            s.levels[.squad] = 12
+            return s }())
+        #expect(height(JournalView(model: m, part: .album), offered: PopoverView.panelHeight - 42) <= PopoverView.panelHeight - 42)
+        for t in Tale.allCases { for n in 1...Tale.parts {
+            m.engine.replaceState({ var s = m.engine.state; s.late.tales = [t: n]; return s }())
+            let h = height(JournalView(model: m, part: .tales), offered: PopoverView.panelHeight - 42)
+            #expect(h <= PopoverView.panelHeight - 42, "\(t) \(n): \(h)")
+        } }
         // The page plate leaves 200 points for title, text and signature under the mountains, 316 wide.
         for p in Mine.allCases.flatMap({ m.engine.pages(in: $0) }) {
             let text = Text(p.text(bird: "Bartholomew!")).font(.system(size: 13, design: .serif)).lineSpacing(4)

@@ -147,7 +147,7 @@ final class PipActor {
         }
         // Breathing: one pixel, slowly.
         bird.yScale = act == .sleep ? 1 + CGFloat(sin(clock * 1.6)) * 0.03 : 1
-        bird.texture = texture("\(plumage.rawValue)-\(pose)", PipArt.image(plumage, pose))
+        bird.texture = texture("\(plumage.rawValue)-\(pose)-\(PipArt.cap)", PipArt.image(plumage, pose))
         bird.xScale = facingLeft ? -1 : 1
         bird.zRotation = seat == nil && act != .fly ? CGFloat(swing) : 0
         bird.position = CGPoint(x: position.x.rounded(), y: H - position.y.rounded())

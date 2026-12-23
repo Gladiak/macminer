@@ -74,9 +74,13 @@ enum PipArt {
     ]
 
     private static var cache: [String: PixelImage] = [:]
+    /// The red cap of the winter weeks (`Feast.winter`).
+    static var cap = false
+    private static let capRows = ["....KKKKKK...", "..KKRRRRRrK..", ".KRRRRRRRRRK.", "KWWKWWWWWWWK.", "KWWKwWwWwWwK.", ".KK.........."]
+    private static let capColors: [Character: RGBA] = ["K": ink, "R": RGBA(0xD8403A), "r": RGBA(0xF26A54), "W": RGBA(0xF7F3E8), "w": RGBA(0xCFCBC0)]
 
     static func image(_ p: Plumage, _ pose: Pose) -> PixelImage {
-        let key = "\(p.rawValue)-\(pose)"
+        let key = "\(p.rawValue)-\(pose)-\(cap)"
         if let i = cache[key] { return i }
         let i = draw(p, pose)
         cache[key] = i
@@ -97,6 +101,8 @@ enum PipArt {
         c.blit(PixelImage(rows: head, palette: pal), hx, hy)
         // Close the outline where the head meets the body.
         for y in hy + 8..<12 where c.pixels[y * width + hx - 1].a == 0 { c.plot(hx - 1, y, ink) }
+
+        if cap { c.blit(PixelImage(rows: capRows, palette: capColors), pose == .back || pose == .preen ? hx : hx - 2, hy - 1, flip: pose == .back || pose == .preen) }
 
         let turned = pose == .back || pose == .preen
         let ex = turned ? hx + 2 : hx + 6, ey = hy + 4
@@ -163,6 +169,7 @@ enum PipArt {
     }
     static let heart = sign([".##.##.", "#o####.", "#######", ".#####.", "..###..", "...#..."].map { $0 }, RGBA(0xF38BA8))
     static let note = sign(["..###", "..#.#", "..#..", "..#..", "###..", "###.."], RGBA(0xF9E2AF))
+    static let unsure = sign([".###.", "#...#", "...#.", "..#..", ".....", "..#.."], RGBA(0xF9E2AF))
     static let sleepy = sign(["####", "..#.", ".#..", "####"], RGBA(0xCDD6F4))
 
     /// Every plumage in every pose, for the snapshot tool.

@@ -35,7 +35,7 @@ MacMiner is an idle game that lives in your Mac's menu bar. Four dwarves dig a m
 The icon tells you two things without opening the game:
 
 - **The beard** is a gem that fills up as the crew breaks the current layer. Early on layers break too fast to follow, so it stays full until a layer takes 10 seconds or more. During a [work shift](#work-shifts) it is the timer of the shift.
-- **The helmet lamp** lights up orange when something waits for you: a finished contract or work shift, Maggra back from an expedition, a Rebirth, or a choice only you can make (a gift, a fork, a road).
+- **The helmet lamp** lights up orange when the crew calls. Something waits for you nearly all the time (a finished contract, Maggra back from an expedition, a Rebirth, a gift, a fork), so they keep their questions together and call **a few times a day**: the lamp stays on for half an hour at most, then rests for three hours, or for three hours after you last looked. Only the end of a work shift calls at once, and during a shift it stays off. Nothing you leave waiting is lost.
 
 Next to it you can show pixels per second, your gems (◆) and the depth in meters, in any combination: choose in **Settings › Menu bar**.
 
@@ -44,11 +44,27 @@ Left click opens the mine. Right click opens a menu to start or end a work shift
 **Around the notch** (a trial, off until you turn it on in the Settings, only on Macs with a notch). Brunilda works on one side of the camera and Pip sits on the other, with the news:
 
 - **a parcel:** a finished work shift, or Maggra back with her pack;
-- **a sign with a question mark:** a choice only you can make;
+- **a sign with a question mark:** a choice only you can make. Like Maggra's parcel, it comes with the lamp of the menu bar, a few times a day;
+- **a sheet of paper:** in the evening, the page of the day;
 - **a gem:** a guardian fell or a rare gem turned up. Pip is proud of it for a few seconds;
 - **nothing, eyes closed:** you are on a work shift, or it is night. Nobody disturbs anybody.
 
-Rest the pointer there and the black opens on the mine: you can dig and caress Pip as in the window. The line below the crew says what waits, and a click on it opens the pack on the spot, or the window for a choice. Beside Pip there is a small counter: right click the notch to pick the depth, the progress of the layer, the time of the work shift or nothing. Behind Brunilda a cart fills with the layer, in the colors of the rock she is digging (without the counter there is no room for it). The two step aside while you use the menu bar, and they aren't there in full screen. The same right click sends them home.
+Beside Pip there is a small counter: right click the notch to pick the depth, the progress of the layer, the time of the work shift or nothing. Behind Brunilda a cart fills with the layer, in the colors of the rock she is digging (without the counter there is no room for it). The two step aside while you use the menu bar, and they aren't there in full screen. The same right click sends them home.
+
+**Now and then something happens** there: Maggra leaves with her pack and comes back from the other side, Durgo takes the full cart through the camera and returns with it empty, Pip borrows the lantern and leaves Brunilda in the dark, a mole passes with its suitcase, and between 12:30 and 13:30 there is lunch. A few seconds each, a few times a day, never during a work shift. If you miss one, nothing is lost. If you can't wait, right click and choose **Somebody do something**.
+
+**The den.** Rest the pointer on the notch and the black opens on the room where the crew takes its breaks. There is nothing to manage in there:
+
+- **the crew:** two at a time, everybody at lunch and at night. Click on one to have a word. Maggra is in when she isn't on the road;
+- **Pip,** on top of the bunk: a caress counts as in the window;
+- **the shelf:** the last eight finds of your Museum, with their labels;
+- **the hole in the roof:** the sky of your hour;
+- **the two lanterns:** the small one starts a work shift of 25 minutes, the big one of 50. The oil goes down with the time, also in the lantern around the notch. When it is over the crew sits down, and Brunilda stretches: do it too. Two clicks on a lit lantern end the shift early;
+- **a speech bubble:** somebody has a story to tell. Click through it, a line at a time. Five stories, four parts each, a part every two days: they wait for you. The ones you heard are in the Journal;
+- **the sheet on the post:** the page of the last day, a drawing and two or three lines. In the evening Pip has the new one beside it;
+- **what stays:** a mark on the post for every shaft finished, a rug, the trophy of the biggest guardian felled, a picture of each other mountain, a seal for an oath kept. Each story leaves something behind too, when it is over;
+- **the season:** a crooked tree from December 8 to January 6 (and a cap for Pip), a candle on the miners' day, December 4, pumpkins at the end of October, and a cake on the day you opened your mine;
+- **the way down,** on the left, opens the window.
 
 ## The mine
 
@@ -406,7 +422,14 @@ Spend shards on permanent bonuses:
 
 The dwarves keep a diary. They have a pencil, a few opinions and no idea what a Mac is. Every day with something worth telling gets a page: biomes, guardians, choices, first gems, shifts, and what Pip did.
 
-The second part of the book holds the **lost pages**. Somebody dug here before you, and left notes: 24 of them, the first at 25 m and the last at 2,500 m. Read them in order. The deeper you go, the stranger it gets. The other mountains had companies of their own, with a cook and a bell ringer who could write.
+At the back of the book are the **lost pages**. Somebody dug here before you, and left notes: 24 of them, the first at 25 m and the last at 2,500 m. Read them in order. The deeper you go, the stranger it gets. The other mountains had companies of their own, with a cook and a bell ringer who could write.
+
+It has four parts; a dot marks something new:
+
+- **Crew:** what the dwarves wrote, day by day.
+- **Album:** a sheet for every day, from six in the evening, with a pencil drawing and a few words. The crew's entries fade after a while, the sheets stay for about three years.
+- **Stories:** what they told you by the fire. No notch? Click **Listen** here.
+- **Pages:** the lost pages.
 
 ### Museum
 

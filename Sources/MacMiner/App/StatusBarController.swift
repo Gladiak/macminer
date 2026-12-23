@@ -114,13 +114,13 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func updateTitle() {
+        model.updateLamp(looking: popover.isShown)
         notch.update()
         let e = model.engine
         let (text, spoken) = BarStat.title(model.barStats, engine: e)
         guard let button = item.button else { return }
-        // The lamp lights when something waits to be collected; off while the popover is open.
-        // "Auto Spend best" collects everything but the Rebirth, the choices and the pack of a work shift.
-        let lit = (model.autoSpend ? e.canRebirth || e.isShiftOver || e.hasChoice : e.needsAttention) && !popover.isShown
+        // The lamp lights when something waits, a few times a day (`Lamp`); off while the popover is open.
+        let lit = model.lamp.isLit
         let icon = MenuBarIcon.image(step: MenuBarIcon.step(for: e), lit: lit)
         if icon !== lastIcon {
             lastIcon = icon

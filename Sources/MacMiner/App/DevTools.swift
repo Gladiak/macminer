@@ -77,6 +77,17 @@ enum DevSnapshot {
                                                       (.guardian, "Mountain Troll", 1), (.diamond, nil, 1), (.shift, nil, 2), (.pip, nil, 1)]
             state.journal = day.enumerated().map { i, d in JournalEntry(at: now - (7 - i) * 61, kind: d.0, depth: state.depth, what: d.1, count: d.2) }
         }
+        // --days N: the sheets of the last N days; --tales N: parts of stories heard, --told: none ready.
+        for i in (0..<intArg("--days", 0)).reversed() {
+            let k = JournalKind.allCases, a = k[i * 7 % k.count], b = k[(i * 5 + 3) % k.count]
+            let what: [JournalKind: String] = [.guardian: "Lava Wyrm", .ancient: "Ancient Warden", .relic: Relic.allCases[i % 15].name, .find: Find.allCases[i % 20].name, .firstGem: "Ruby", .biome: "Crystal Caverns",
+                                               .tunnel: Tunnel.river.name, .road: "Heavy Hands", .gift: "Snowball", .hire: "Maggra", .dwarf: "Ilsa", .oath: Oath.oldWay.name, .mole: "3 rubies", .combo: "Avalanche",
+                                               .trade: "Drummer", .rank: "Master", .trial: Trial.stair.name, .mine: Mine.frozen.name]
+            state.late.days.append(DayPage(day: Int(Date().timeIntervalSince1970 / 86400) - i, depth: 1240 - i * 9, shifts: i % 4, notes: a == b ? [.init(kind: a, what: what[a])] : [.init(kind: a, what: what[a]), .init(kind: b, what: what[b], count: 1 + i % 3)]))
+        }
+        for i in 0..<intArg("--tales", 0) { state.late.tales[Tale.allCases[i / Tale.parts], default: 0] += 1 }
+        if args.contains("--told") { state.late.taleDay = Int(Date().timeIntervalSince1970 / 86400) }
+        PipArt.cap = word("--feast") == "winter"
         if let i = args.firstIndex(of: "--plumage"), i + 1 < args.count { state.plumage = Plumage(rawValue: args[i + 1]) ?? .canary }
 
         // --late: a game of some weeks, with something in every new corner. The flags below it change one thing each.
@@ -129,7 +140,7 @@ enum DevSnapshot {
         // --notch closed|tucked|open: the mine around the notch, on a gray menu bar. With --bench SEC, live on the screen.
         if let mode = word("--notch") {
             if let seconds = word("--bench").flatMap(Double.init) { benchNotch(state, seconds: seconds, open: mode == "open") }
-            else { notch(mode, state: state, counter: word("--counter").flatMap(NotchCounter.init) ?? .depth, gem: args.contains("--cheer") ? .emerald : nil, still: renderScene(engine: engine, args: args), output: output) }
+            else { notch(mode, state: state, counter: word("--counter").flatMap(NotchCounter.init) ?? .depth, gem: args.contains("--cheer") ? .emerald : nil, act: word("--play").flatMap(NotchAct.init), frames: max(1, intArg("--frames", 1)), output: output) }
             return
         }
         if args.contains("--pip-sheet") {
@@ -140,6 +151,15 @@ enum DevSnapshot {
         if args.contains("--gift-sheet") {
             let rep = NSBitmapImageRep(cgImage: GiftArt.sheet().cgImage(scale: 6))
             try? rep.representation(using: .png, properties: [:])?.write(to: output)
+            return
+        }
+        if args.contains("--den-sheet") {
+            let rep = NSBitmapImageRep(cgImage: denSheet(state).cgImage(scale: 4))
+            try? rep.representation(using: .png, properties: [:])?.write(to: output)
+            return
+        }
+        if args.contains("--keep-sheet") {
+            try? NSBitmapImageRep(cgImage: keepSheet(state).cgImage(scale: 4)).representation(using: .png, properties: [:])?.write(to: output)
             return
         }
         if args.contains("--find-sheet") {
@@ -155,6 +175,8 @@ enum DevSnapshot {
         if args.contains("--popover") {
             let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
             model.engine.replaceState(state)
+            // Whatever an earlier run left in the temporary folder is no news.
+            model.offlineReport = nil
             switch args.firstIndex(of: "--buy-mode").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) {
             case "x10": model.buyMode = .ten
             case "max": model.buyMode = .max
@@ -193,6 +215,7 @@ enum DevSnapshot {
             // --part feats|shafts, mastery, relics|pairs|numbers: the part of the building to show.
             model.hallPart = word("--part").flatMap(HallPart.init) ?? .rebirth
             model.shardPart = word("--part").flatMap(ShardPart.init) ?? .tree
+            model.journalPart = word("--part").flatMap(JournalView.Part.init)
             model.museumPart = word("--part").flatMap(MuseumPart.init) ?? .finds
             model.tab = word("--tab").flatMap(PopoverTab.init) ?? .shop
             model.villagePage = word("--village").flatMap(VillageView.Page.init)
@@ -242,34 +265,99 @@ enum DevSnapshot {
                      Double((model.scene?.framesDrawn ?? 0) - frames) / wall))
     }
 
-    private static func notch(_ mode: String, state: GameState, counter: NotchCounter, gem: GemType?, still: CGImage?, output: URL) {
-        let e = GameEngine(state: state), v = NotchView(notch: NSSize(width: 220, height: 38)), size = NSSize(width: 520, height: mode == "open" ? 236 : 60)
+    private static func notch(_ mode: String, state: GameState, counter: NotchCounter, gem: GemType?, act: NotchAct?, frames: Int, output: URL) {
+        let e = GameEngine(state: state), v = NotchView(notch: NSSize(width: 220, height: 38)), size = NSSize(width: 520, height: mode == "open" ? 262 : 60)
         let root = NSBox(frame: NSRect(origin: .zero, size: size))
         root.boxType = .custom
         root.borderWidth = 0
         root.contentViewMargins = .zero
         root.fillColor = NSColor(white: 0.55, alpha: 1)
-        v.show(counter: counter, depth: e.state.depth, value: counter == .shift ? 1 - e.shiftProgress : e.layerProgress, onShift: e.isOnShift)
+        v.show(counter: counter, depth: e.state.depth, layer: e.layerProgress, oil: e.isOnShift ? 1 - e.shiftProgress : nil)
         let s = mode == "open" ? v.openFrameSize : v.closedSize
         v.frame = NSRect(x: size.width / 2 - v.notch.width / 2 - v.notchX(in: s.width), y: size.height - s.height, width: s.width, height: s.height)
         root.contentView?.addSubview(v)
         let win = NSWindow(contentRect: root.frame, styleMask: .borderless, backing: .buffered, defer: false)
         win.contentView = root
-        v.dress(tier: PickaxeTier.at(level: e.level(.pickaxe)), look: e.state.late.look, plumage: e.state.plumage, asleep: e.isOnShift, resting: false, calm: true)
+        v.dress(tier: PickaxeTier.at(level: e.level(.pickaxe)), look: e.state.late.look, plumage: e.state.plumage, asleep: e.isOnShift, resting: false, calm: act == nil)
         v.furnish(e)
-        v.show(news: NotchNews.now(e))
+        v.show(news: NotchNews.now(e, lit: !CommandLine.arguments.contains("--quiet")))
         if let gem { v.cheer(gem) }
         if let i = CommandLine.arguments.firstIndex(of: "--stroke").flatMap({ Int(CommandLine.arguments[$0 + 1]) }) { v.hold(stroke: min(max(0, i), NotchView.strokeFrames - 1)) }
-        v.say(NotchCaption.text(e), ready: NotchNews.now(e) != nil)
-        if let still { v.showStill(still) }
+        let args = CommandLine.arguments, feast = args.firstIndex(of: "--feast").map { args[$0 + 1] }
+        let den = DenState(e, feasts: feast.map { [Feast(rawValue: $0) ?? .winter] } ?? [])
+        v.den.calm = true
+        v.den.show(den)
+        let news = NotchNews.now(e, lit: !CommandLine.arguments.contains("--quiet"), inside: true)
+        v.say(NotchCaption.text(e, den, news), ready: news != nil)
+        if CommandLine.arguments.contains("--read"), let p = e.state.late.days.last { v.den.read(p, bird: e.state.pipName) }
         v.setTucked(mode == "tucked", animated: false)
         v.setOpen(mode == "open", animated: false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
-                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
-        rep.size = size
-        root.cacheDisplay(in: root.bounds, to: rep)
-        try? rep.representation(using: .png, properties: [:])?.write(to: output)
+        // --play ACT --frames N: the scene as it moves, 0.5 s apart, one under the other. The window is off the screen.
+        if let act {
+            win.setFrameOrigin(NSPoint(x: -4000, y: 0))
+            win.orderFrontRegardless()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            v.perform(act, biome: e.biome)
+        }
+        let rows = act == nil ? 1 : frames, w = Int(size.width * 2), h = Int(size.height * 2)
+        guard let sheet = CGContext(data: nil, width: w, height: h * rows, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        for i in 0..<rows {
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4,
+                                             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+            rep.size = size
+            if act == nil {
+                root.cacheDisplay(in: root.bounds, to: rep)
+            } else if let c = NSGraphicsContext(bitmapImageRep: rep)?.cgContext, let moving = v.layer?.presentation() {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+                c.setFillColor(CGColor(gray: 0.55, alpha: 1))
+                c.fill(CGRect(origin: .zero, size: size))
+                c.translateBy(x: v.frame.minX, y: size.height)
+                c.scaleBy(x: 1, y: -1)
+                (v.layer?.presentation() ?? moving).render(in: c)
+            }
+            if let image = rep.cgImage { sheet.draw(image, in: CGRect(x: 0, y: h * (rows - 1 - i), width: w, height: h)) }
+        }
+        guard let image = sheet.makeImage() else { return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: output)
+    }
+
+    /// The room of the den, and everybody in every stance.
+    private static func denSheet(_ state: GameState) -> PixelImage {
+        let e = GameEngine(state: state)
+        var c = PixelCanvas(width: 6 * 46, height: DenArt.height + 5 * 46)
+        c.clear(RGBA(0x2A2D3A))
+        c.blit(DenArt.room(e.biome, hour: Ambience.hour, finds: Find.allCases.filter { e.copies($0) > 0 }.suffix(DenArt.places)), 0, 0)
+        for i in 0..<3 { c.blit(DenArt.fire(i, high: i == 2), 194 + i * 27, 40) }
+        for (i, l) in [(12, true), (6, true), (0, true), (12, false), (0, false)].enumerated() {
+            c.blit(NotchArt.lantern(level: l.0, lit: l.1), 196 + i * 12, 4); c.blit(NotchArt.lantern(level: l.0, lit: l.1, small: true), 196 + i * 12, 22)
+        }
+        for who in 0..<5 {
+            let held: MinerArt.Held = [.mug, .sausage, .gem, .book, .pack][who]
+            for (i, img) in [MinerArt.figure(who), MinerArt.figure(who, .walk(0), holding: who == 4 ? .pack : .nothing), MinerArt.figure(who, .walk(1)), MinerArt.figure(who, .sit, holding: held, blink: true),
+                             MinerArt.figure(who, .stretch), MinerArt.figure(who, .sit, holding: .sip)].enumerated() { c.blit(img, i * 46 + 1, DenArt.height + who * 46 + 1) }
+        }
+        return c.image
+    }
+
+    /// `--keep-sheet`: the den with everything in it, by feast and trophy, and a drawing for every kind of day.
+    private static func keepSheet(_ state: GameState) -> PixelImage {
+        let e = GameEngine(state: state), kinds = JournalKind.allCases
+        var c = PixelCanvas(width: 6 * 76, height: 2 * (DenArt.height + 4) + (kinds.count + 5) / 6 * 50 + 30)
+        c.clear(RGBA(0x2A2D3A))
+        for (i, f) in Feast.allCases.enumerated() {
+            let keeps = DenArt.Keeps(things: i == 3 ? [] : Keepsake.allCases, rebirths: 23, trophy: Guardian.allCases[i], feasts: [f], gems: [.quartz, .ruby, .emerald])
+            c.blit(DenArt.room(e.biome, hour: i == 2 ? 2 : 12, finds: Array(Find.allCases.prefix(i * 3)), keeps: keeps), i % 2 * (DenArt.width + 4), i / 2 * (DenArt.height + 4))
+        }
+        let what: [JournalKind: String] = [.guardian: "Lava Wyrm", .ancient: "Ancient Crystal Golem", .relic: Relic.allCases[3].name, .find: Find.allCases[5].name, .firstGem: "Ruby"]
+        for (i, k) in kinds.enumerated() {
+            c.blit(DayArt.drawing(DayPage(day: 20_000 + i, depth: 340, shifts: 1, notes: [.init(kind: k, what: what[k])])), i % 6 * 76 + 1, 2 * (DenArt.height + 4) + i / 6 * 50)
+        }
+        PipArt.cap = true
+        for (i, p) in PipArt.Pose.allCases.enumerated() { c.blit(PipArt.image(.canary, p), i * 28 + 1, c.height - 28) }
+        c.blit(NotchArt.sheet, 230, c.height - 20); c.blit(NotchArt.story, 245, c.height - 20)
+        return c.image
     }
 
     /// `--notch open --bench SEC`: the real panel on the screen, off, closed and open in turn (`closed`: without the last); processor time of

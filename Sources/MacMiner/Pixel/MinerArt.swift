@@ -40,7 +40,7 @@ enum MinerArt {
 
     static func portrait(_ id: Int) -> PixelImage {
         var c = PixelCanvas(width: 24, height: 24)
-        face(&c, id, 13, 3, 0, 0)
+        face(&c, id == Den.scout ? 2 : id, 13, 3, 0, 0, paint: id)
         return c.image
     }
 
@@ -72,9 +72,14 @@ enum MinerArt {
             "r": RGBA(0x52536a), "o": RGBA(0x91a0ad), "O": RGBA(0xe2e1cf), "A": RGBA(0xfffff1),
             "P": RGBA(0xb57625), "i": RGBA(0xffd05a), "I": RGBA(0xfffbab),
         ],
+        // Maggra: only without a pickaxe, in the den and around the notch.
+        [
+            "t": RGBA(0x3a2410), "u": RGBA(0x7c4b1c), "U": RGBA(0xb97b2d), "L": RGBA(0xecbd66),
+            "r": RGBA(0x1e1210), "o": RGBA(0x3a221c), "O": RGBA(0x60392a), "A": RGBA(0x8c5a3c),
+        ],
     ]
     private static let palettes = shifts.map { colors.merging($0) { _, v in v } }
-    private static let paints = palettes.enumerated().map { id, p in
+    static let paints = palettes.enumerated().map { id, p in
         p.merging([
             "k": RGBA(0x20161a), "j": RGBA(0x492c21), "n": RGBA(0x79432b), "B": RGBA(0xa3673c),
             "M": RGBA(0xe59a50), "q": RGBA(0x373944), "Q": RGBA(0x555f70), "h": RGBA(0x99a6ae),
@@ -186,8 +191,8 @@ enum MinerArt {
     }
 
     // MARK: Character art
-    private static func face(_ c: inout PixelCanvas, _ id: Int, _ x: Int, _ top: Int, _ f: Double, _ sway: Int) {
-        let p = paints[id]
+    static func face(_ c: inout PixelCanvas, _ id: Int, _ x: Int, _ top: Int, _ f: Double, _ sway: Int, paint: Int? = nil, blink: Bool = false) {
+        let p = paints[paint ?? id]
         let down = f >= 24.6 && f < 29
         let y = top
         func art(_ dx: Int, _ dy: Int, _ rows: [String]) { c.art(x + dx, y + dy, rows, p) }
@@ -226,6 +231,7 @@ enum MinerArt {
                 "..koOOSSFSSSSk..",
                 "...krrooosssk...",
             ])
+        if blink { art(-7, 7, ["koOoSSFFFFFSFFk.", "krOSFSFFFFFSFFk.", "kroSvSFkkFFSkFk."]) }
         if id == 0 {
             art(
                 -7, 0,

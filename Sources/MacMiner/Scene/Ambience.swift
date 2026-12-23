@@ -180,7 +180,7 @@ final class Ambience {
         }
     }
 
-    private static func mole(look: Int, lid: Bool) -> PixelImage {
+    static func mole(look: Int, lid: Bool) -> PixelImage {
         var c = PixelCanvas(width: 22, height: 14)
         let pal: [Character: RGBA] = ["K": RGBA(0x17111A), "f": RGBA(0x4A3F4C), "g": RGBA(0x6A5B6C), "n": RGBA(0xF2A0A8), "s": RGBA(0xE9DFC8), "r": RGBA(0xA02C2C), "w": RGBA(0xFFFFFF)]
         c.art(0, 0, [

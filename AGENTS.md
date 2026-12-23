@@ -14,9 +14,9 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 
 | Path                           | Contents                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany` |
+| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany`, `Den`, `Tales` (stories by the fire), `DayPages` (the album), `Keepsakes` (and the feasts), `Lamp` (when the crew calls) |
 | `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `NotchController`, `AppModel`, icon, dev tools  |
-| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `GuildHall`, `Shards`, `MuseumView`, `Choices` (cards over the scene), `JournalView`, `NotchView` (the mine around the notch), `Theme` |
+| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `GuildHall`, `Shards`, `MuseumView`, `Choices` (cards over the scene), `JournalView`, `NotchView` (the mine around the notch), `NotchTheater` (its little scenes), `DenView` (the crew's den behind it), `Theme` |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects; `PipActor` (the canary), `Ambience` (air of the biomes, hour of the day) |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font; `Grade` recolors the first mountain into the others                                       |
 | `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians, choices and company in `ChoiceTests`, the long run in `LateGameTests`); art and layout tests in the app's own target |
@@ -67,12 +67,15 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--visit mole\|grotto\|stranger`       | A visitor in the shaft                                                  |
 | `--journal`                            | A journal with some days written                                         |
 | `--bond N --plumage robin --pip sing\|cheer\|trip\|pet` | Friendship, plumage and what the canary is doing       |
+| `--den-sheet`                          | The room of the den, the lanterns, and the crew in every stance          |
+| `--keep-sheet`                         | The den with every keepsake, by feast and trophy; a drawing for every kind of day; Pip in its cap |
+| `--feast winter\|miners\|pumpkins\|birthday --days N --tales N --told --quiet --read` | With `--notch`: the season, the sheets of the last N days, parts of stories heard (`--told`: none ready), lamp off, a sheet held up. `--days` and `--tales` work for the Journal too (`--part days\|album\|tales\|pages`) |
 | `--hour H`                             | Hour of the day for the light of the scene (12 by default)               |
 | `--weak-spot N`, `--blast`             | Weak spot with N hits in a row; an explosion within 1.4 s (use `--frames`) |
 | `--bench SEC`                          | Processor time of the scene, live (build it with `-c release`)           |
 | `--best N`                             | Deepest point of earlier runs (decides the relics owned)                 |
 | `--dwarves 6,4,2,0 --hired --ale SEC`  | Tavern state: training levels by dwarf, all hires, ale flowing           |
-| `--notch closed\|tucked\|open --counter none\|depth\|layer\|shift --cheer --stroke N` | The mine around the notch, its counter, Pip with a gem, a moment of Brunilda's stroke; with `--bench SEC` the real panel, on the screen for about a minute, with the processor time of WindowServer too |
+| `--notch closed\|tucked\|open --counter none\|depth\|layer\|shift --cheer --stroke N` | The mine around the notch (`open`: the den), its counter, Pip with a gem, a moment of Brunilda's stroke; with `--play maggraLeaves\|maggraReturns\|cart\|lantern\|lunch\|mole\|stretch --frames N` a little scene, 0.5 s apart; with `--bench SEC` the real panel, on the screen for about a minute, with the processor time of WindowServer too |
 | `--menu-bar`                           | Renders the menu bar item in every state, light and dark                 |
 | `--recap`                              | Shows the "Since you last looked" card                                   |
 | `--auto`                               | …with what "Auto Spend best" did in two hours                            |
@@ -108,7 +111,7 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 
 ## Saves
 
-The current version is 10. They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
+The current version is 11. They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
 
 When you add a field to `GameState`:
 
@@ -137,9 +140,13 @@ When you add a field to `GameState`:
 - The depth in the scene is a thin dashed line with small figures at its right end (`updateOverlay`). It is drawn at one point per pixel, half the size of the other pixel art, and stays still on the screen at the exact depth of the dig.
 - Fonts: SF Pro in the popover (the lost pages in the Journal are the one exception, in serif), pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
 - With the popover open `SceneWatchdog` checks that the scene keeps drawing, and restarts or rebuilds the `SKView` if it stops. Don't keep other references to `skView`: it can be replaced.
-- **The notch** (an option, off by default): one scene for popover and notch, lent by `AppModel.sceneForNotch()` and given back by `returnScene()`. Closed, its sprites make short gestures at the pace of the scene (one-shot Core Animation keyframes, `NotchView.live`) with long pauses in which nothing is drawn: never slow motion, never a loop. Pip is the messenger (`NotchNews`): a parcel or a sign beside it only for what a click can answer, never during a work shift. The two ears are always the same width: what the counter adds on the right, Brunilda's corner fills on the left (cart, pit prop, chips), each piece only where there is room. It opens after the pointer has rested on it, never by itself, never while a mouse button is down, and it isn't there in full-screen spaces. It asks for no permission: macOS doesn't say where other menu bar icons are, so the ears go in while the pointer is on the menu bar.
+- **The notch** (an option, off by default) is for company, the window is for managing: no choices, purchases, cards or copies of the window in it. Closed, its sprites make short gestures at the pace of the scene (one-shot Core Animation keyframes, `NotchView.live`) with long pauses in which nothing is drawn: never slow motion, never a loop. Pip is the messenger (`NotchNews`): a parcel or a sign beside it only for what a click can answer, never during a work shift. The two ears are always the same width: what the counter adds on the right, Brunilda's corner fills on the left (cart, pit prop, chips), each piece only where there is room. During a work shift the lantern is the timer: its oil goes down.
+- **The little scenes** (`NotchTheater`): the camera is a tunnel, whoever goes in on one side comes out on the other. `Playbill` decides when: a few a day, 8 minutes apart, never during a shift, at night or on pause. Missing one costs nothing. `curtain()` puts everything back at once, and runs whenever the notch opens or tucks.
+- **The lamp** (`Lamp`) decides when the crew calls, for the menu bar and for the sign beside Pip: something waits nearly all day, so it lights for half an hour at most and then rests three hours, or until three hours after the last look. Only the end of a work shift calls at once. `hasChoice` and `needsAttention` say what waits, never when to say it: don't light anything with them.
+- **What stays** follows from the game (`Keepsake`) and is never sold, saved or announced. Stories (`Tale`) and sheets (`DayPage`) wait for as long as it takes and can also be read in the Journal, for whoever has no notch. Feasts give nothing but something to look at.
+- **The den** (`DenView`) opens after the pointer has rested on the notch, never by itself, never while a mouse button is down, and it isn't there in full-screen spaces. Who is in and what they say comes from `Den` in Core, and it changes no number. It moves only while it is open. A new thing in it needs a hint (`NotchCaption.hint`) and an answer to the click. The notch asks for no permission: macOS doesn't say where other menu bar icons are, so the ears go in while the pointer is on the menu bar.
 - With the popover closed the app must not use CPU: the scene is paused and the menu bar item updates once per second.
-- The menu bar icon (`MenuBarIcon`) is a dwarf with a gem beard, a template image: the beard fills with the layer (always full when layers last under 10 s) or, during a work shift, with the time of the shift, and the helmet lamp lights orange when something waits. The light is a separate view (`MenuBarLamp`), because a template image has no color.
+- The menu bar icon (`MenuBarIcon`) is a dwarf with a gem beard, a template image: the beard fills with the layer (always full when layers last under 10 s) or, during a work shift, with the time of the shift, and the helmet lamp lights orange when the crew calls. The light is a separate view (`MenuBarLamp`), because a template image has no color.
 
 ## Documentation and decisions
 

@@ -63,7 +63,7 @@ struct VillageView: View {
         case .expeditions: return e.isExpeditionBack || e.canStartExpedition || e.letterToAnswer != nil
         case .guildHall: return e.canRebirth
         case .shards: return ShardNode.allCases.contains { e.canBuy($0) } || MasteryNode.allCases.contains { e.canBuy($0) } || e.isMasteryOpen && e.state.late.mastery == nil
-        case .journal: return e.newPages > 0
+        case .journal: return e.newPages > 0 || e.newDayPage != nil || e.taleWaiting != nil
         case .museum: return Find.allCases.contains { e.canSwap(for: $0) }
         }
     }
@@ -118,7 +118,7 @@ struct VillageView: View {
                         highlight: waiting(.shards)) { page = .shards }
             HStack(spacing: 5) {
                 VillageCard(art: .journal, title: "Journal",
-                            status: e.newPages > 0 ? "\(e.newPages) unread" : s.journal.isEmpty ? "Still blank" : "The crew writes",
+                            status: e.newPages > 0 ? "\(e.newPages) unread" : e.newDayPage != nil ? "A new page" : e.taleWaiting != nil ? "A story" : s.journal.isEmpty ? "Still blank" : "The crew writes",
                             highlight: waiting(.journal), narrow: true) { page = .journal }
                 VillageCard(art: .records, title: "Museum", status: "\(e.findsOwned)/\(Find.allCases.count) finds", highlight: waiting(.museum), narrow: true) { page = .museum }
             }

@@ -357,7 +357,7 @@ struct OptionsView: View {
                     MultiSegmented(options: BarStat.allCases, selection: $model.barStats, label: { $0.label }, name: { $0.name })
                 }
                 if NotchController.notch() != nil {
-                    option("Around the notch", "Brunilda and Pip; rest the pointer there to see the mine") {
+                    option("Around the notch", "Brunilda and Pip; rest the pointer there to visit the den") {
                         Toggle("", isOn: $model.notch).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
                             .help("The mine opens under the notch. Right click it to turn this off.")
                             .accessibilityLabel("The mine around the notch")

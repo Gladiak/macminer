@@ -3,7 +3,7 @@ import Foundation
 /// What can end up in the crew's journal.
 public enum JournalKind: String, Codable, Sendable, CaseIterable {
     case biome, guardian, relic, tunnel, road, gift, rebirth, oath, hire, dwarf, firstGem, diamond, shift, expedition, away, pip, mole, grotto, stranger, page
-    case ancient, find, combo, trade, rank, trial, mine, map
+    case ancient, find, combo, trade, rank, trial, mine, map, tale
 
     /// The day keeps the entries that weigh most.
     var weight: Int {
@@ -14,7 +14,7 @@ public enum JournalKind: String, Codable, Sendable, CaseIterable {
         case .biome, .firstGem, .hire, .dwarf: 8
         case .stranger, .pip, .tunnel: 7
         case .guardian, .page, .road, .gift: 6
-        case .mole, .grotto, .diamond: 5
+        case .mole, .grotto, .diamond, .tale: 5
         case .shift, .expedition: 4
         case .away: 3
         }
@@ -47,7 +47,7 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
         case .biome, .rebirth, .tunnel, .oath, .dwarf, .rank, .mine: 0
         case .guardian, .road, .gift, .grotto, .shift, .ancient, .combo: 1
         case .firstGem, .diamond, .relic, .mole, .expedition, .map: 2
-        case .away, .hire, .pip, .stranger, .page, .find, .trade, .trial: 3
+        case .away, .hire, .pip, .stranger, .page, .find, .trade, .trial, .tale: 3
         }
     }
 
@@ -122,6 +122,8 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
             lines = w == Mine.old.name ? ["Back to the \(w). It smells of us."] : ["New mountain: \(w). Same shovels. Different socks."]
         case .map:
             lines = ["Maggra came back with a map. It is a very good drawing of somewhere. Now to find out where."]
+        case .tale:
+            lines = ["A story by the fire: “\(w)”. The soup went cold. Nobody minded.", "“\(w)”, by the fire. I have heard it before. It was longer."]
         case .page:
             lines = many ? ["\(count) pages today, same careful hand. I read them twice."] : ["Found a page in the rock. Ninth Company. Neat writing. Mine used to look like that."]
         }

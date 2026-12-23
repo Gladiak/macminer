@@ -34,12 +34,18 @@ public struct LateGame: Codable, Sendable, Equatable {
     public var mine: Mine = .old
     public var mineBest: [Mine: Int] = [:]
     public var minePages: [Mine: Int] = [:]
+    /// Company (v11): parts heard of each story and the day of the last one; a sheet for each day, and the last one seen.
+    public var tales: [Tale: Int] = [:]
+    public var taleDay = 0
+    public var days: [DayPage] = []
+    public var daySeen = 0
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case combos, mastery, masteryTree, trades, ancients, answer, maps, followed, finds, rankSeen, look, habits, usualOrder
         case trial, trialLeft, parked, trialBest, mine, mineBest, minePages
+        case tales, taleDay, days, daySeen
     }
 
     public init(from decoder: Decoder) throws {
@@ -65,6 +71,10 @@ public struct LateGame: Codable, Sendable, Equatable {
         mine = try get(.mine, .old)
         mineBest = try get(.mineBest, [:])
         minePages = try get(.minePages, [:])
+        tales = try get(.tales, [:])
+        taleDay = try get(.taleDay, 0)
+        days = try get(.days, [])
+        daySeen = try get(.daySeen, 0)
     }
 
     /// Only what differs from a new game, like the rest of the save: checksums of older files stay valid.
@@ -94,6 +104,10 @@ public struct LateGame: Codable, Sendable, Equatable {
         try put(.mine, \.mine)
         try put(.mineBest, \.mineBest)
         try put(.minePages, \.minePages)
+        try put(.tales, \.tales)
+        try put(.taleDay, \.taleDay)
+        try put(.days, \.days)
+        try put(.daySeen, \.daySeen)
     }
 }
 

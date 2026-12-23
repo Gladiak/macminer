@@ -728,7 +728,7 @@ public final class GameEngine {
 
     // MARK: Journal (words in Journal.swift)
 
-    private func note(_ kind: JournalKind, _ what: String? = nil, count: Int = 1, depth: Int? = nil) {
+    func note(_ kind: JournalKind, _ what: String? = nil, count: Int = 1, depth: Int? = nil) {
         Journal.add(JournalEntry(at: Int(now().timeIntervalSince1970), kind: kind, depth: depth ?? state.depth, what: what, count: count),
                     to: &state.journal)
     }
@@ -777,7 +777,7 @@ public final class GameEngine {
 
     // MARK: Pip (friendship in Pip.swift)
 
-    private var today: Int { Int(((now().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT(for: now()))) / 86400).rounded(.down)) }
+    var today: Int { Self.day(of: now()) }
 
     private func befriend(_ points: Int) {
         let before = pipLevel

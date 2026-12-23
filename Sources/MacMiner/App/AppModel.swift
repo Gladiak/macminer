@@ -104,9 +104,6 @@ final class AppModel {
     let store: SaveStore
 
     var isPopoverOpen = false { didSet { popoverChanged() } }
-    /// The mine open around the notch: the same scene, without the panels.
-    var isNotchOpen = false { didSet { if isNotchOpen != oldValue { sceneChanged() } } }
-    var isSceneLive: Bool { isPopoverOpen || isNotchOpen }
     var offlineReport: OfflineReport?
     var recap: LookRecap?
     var toast: Toast?
@@ -123,6 +120,8 @@ final class AppModel {
     var hallPart = HallPart.rebirth
     var shardPart = ShardPart.tree
     var museumPart = MuseumPart.finds
+    /// For the snapshots: the Journal picks its own part.
+    var journalPart: JournalView.Part?
     /// Goes up when gems reach the counter: its icon jumps.
     private(set) var gemPulse = 0
     var buyMode: BuyMode = .one
@@ -152,6 +151,9 @@ final class AppModel {
     private var loginToggle = 0
 
     /// When the popover was last closed, with the counters to compare against.
+    /// When the crew calls: the light in the menu bar and the sign beside Pip.
+    @ObservationIgnored private(set) var lamp = Lamp(rested: Date(timeIntervalSince1970: UserDefaults.standard.double(forKey: "lampRested")))
+    @ObservationIgnored private var wasLooking = false
     @ObservationIgnored private var lastLook: (date: Date, depth: Int, pixels: Big, gems: Big)?
     /// What "Auto Spend best" did since the popover was closed.
     @ObservationIgnored private var autoReport = SpendReport()
@@ -170,8 +172,6 @@ final class AppModel {
     @ObservationIgnored private(set) var skView: SKView?
     /// Holds the scene's view, so that a stuck one can be replaced.
     @ObservationIgnored private let sceneHost = NSView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
-    /// Where the popover keeps the scene; the notch borrows it from here.
-    @ObservationIgnored private let popoverStage = NSView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
     @ObservationIgnored private var watchdog = SceneWatchdog()
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var timer: Timer?
@@ -212,15 +212,35 @@ final class AppModel {
 
         if let r = engine.applyOffline(), r.elapsed > 60 { offlineReport = r }
         engine.addListener { [weak self] e in self?.handle(e) }
+        turnPages()
         lastTick = Date()
         startTimer()
+    }
+
+    // MARK: Company
+
+    /// Something waits. "Auto Spend best" collects everything but the Rebirth, the choices and the pack of a work shift.
+    private var isSomethingWaiting: Bool { autoSpend ? engine.canRebirth || engine.isShiftOver || engine.hasChoice : engine.needsAttention }
+
+    /// Once a second with the menu bar item. The rest between two calls outlives the app.
+    func updateLamp(looking: Bool) {
+        let rested = lamp.rested
+        lamp.update(waiting: isSomethingWaiting, shiftOver: engine.isShiftOver, onShift: engine.isOnShift, looking: looking, at: Date())
+        if lamp.rested.timeIntervalSince(rested) > 60 || (looking && !wasLooking) { defaults.set(lamp.rested.timeIntervalSince1970, forKey: "lampRested") }
+        wasLooking = looking
+    }
+
+    /// The sheets of the days, and what the crew wears for the season.
+    private func turnPages() {
+        engine.writeDays()
+        PipArt.cap = engine.feasts.contains(.winter)
     }
 
     // MARK: Timing
 
     private func startTimer() {
         timer?.invalidate()
-        let interval = isSceneLive ? 0.1 : 1.0
+        let interval = isPopoverOpen ? 0.1 : 1.0
         let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -247,7 +267,7 @@ final class AppModel {
             if autoSpend { autoReport.merge(engine.autoSpend()) }
         }
         if now.timeIntervalSince(lastSave) >= 30 { save() }
-        if isSceneLive { watchScene(now) }
+        if isPopoverOpen { watchScene(now) }
         // The screen needs the numbers twice a second, the menu bar once.
         if isPopoverOpen, now.timeIntervalSince(lastRefresh) >= 0.45 {
             lastRefresh = now
@@ -260,18 +280,13 @@ final class AppModel {
     }
 
     private func popoverChanged() {
+        startTimer()
+        skView?.isPaused = !isPopoverOpen
         card = nil
         engine.isWatched = isPopoverOpen
-        sceneChanged()
-    }
-
-    /// The scene starts or stops, in the popover or in the notch.
-    private func sceneChanged() {
-        startTimer()
-        skView?.isPaused = !isSceneLive
         engine.refresh()
         onBarChange?()
-        if isSceneLive {
+        if isPopoverOpen {
             engine.greetPip()
             scene?.snapCamera()
             watchdog.opened(at: Date())
@@ -291,7 +306,7 @@ final class AppModel {
     }
 
     private func restartScene() {
-        guard isSceneLive, let skView else { return }
+        guard isPopoverOpen, let skView else { return }
         skView.isPaused = true
         skView.isPaused = false
         scene?.isPaused = false
@@ -302,7 +317,7 @@ final class AppModel {
         skView?.presentScene(nil)
         skView?.removeFromSuperview()
         skView = nil
-        _ = liveScene()
+        _ = makeSceneView()
     }
 
     // MARK: Companion
@@ -369,33 +384,9 @@ final class AppModel {
 
     // MARK: Scene
 
-    /// The scene in its place in the popover.
     func makeSceneView() -> NSView {
-        if !isNotchOpen { returnScene() }
-        return popoverStage
-    }
-
-    /// Back in the popover, wherever it was.
-    func returnScene() {
-        let host = liveScene()
-        guard host.superview !== popoverStage else { return }
-        host.frame = popoverStage.bounds
-        host.autoresizingMask = [.width, .height]
-        popoverStage.addSubview(host)
-    }
-
-    /// The scene, for the notch to hang where it likes. It starts once it has a window.
-    func sceneForNotch() -> NSView {
-        let host = liveScene()
-        host.autoresizingMask = []
-        host.setFrameSize(MineScene.sceneSize)
-        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.restartScene() } }
-        return host
-    }
-
-    private func liveScene() -> NSView {
         if skView != nil { return sceneHost }
-        let v = SceneView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
+        let v = SKView(frame: NSRect(origin: .zero, size: MineScene.sceneSize))
         v.ignoresSiblingOrder = false
         v.focusRingType = .none
         v.allowsTransparency = false
@@ -404,7 +395,7 @@ final class AppModel {
         s.quality = quality
         s.onGemsLanded = { [weak self] in self?.gemPulse += 1 }
         v.presentScene(s)
-        v.isPaused = !isSceneLive
+        v.isPaused = !isPopoverOpen
         v.autoresizingMask = [.width, .height]
         v.frame = sceneHost.bounds
         sceneHost.addSubview(v)
@@ -551,6 +542,7 @@ final class AppModel {
 
     func save() {
         lastSave = Date()
+        turnPages()
         engine.markSaved(lastSave)
         do {
             try store.save(engine.state)
@@ -846,9 +838,4 @@ final class AppModel {
 
 extension Toast.Kind {
     var isGem: Bool { if case .gem = self { true } else { false } }
-}
-
-/// Around the notch the scene is in a panel that never becomes active: the first click must already count.
-final class SceneView: SKView {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

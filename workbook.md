@@ -466,6 +466,25 @@ Ten proposals, all approved at once ("implementa tutti i punti proposti"). The a
 - **The other mountains share the drawings of the first.** `Grade` keeps the light of every pixel and gives the rock one hue and what shines another. Snow on the ledges, falling snow, bubbles and a tide complete them.
 - **An ancient shows its phases** with the jewels of its crown.
 
+## 5g. The notch: company, not a second window (built on 2026-12-23)
+
+The first version opened on the live mine, half a copy of the window. Rule since then: **the window is for managing, the notch is for company.** No choices, prices or cards in it.
+
+- **The little scenes.** The camera is a tunnel. Seven scenes: Maggra leaves, Maggra returns, Durgo and the cart, Pip and the lantern, lunch, the mole, the stretch after a shift. Most are told by something that happened in the game. 8 minutes between two, 3 hours between two of Maggra's, one of its own every 70–130 minutes.
+- **The den.** Who is on a break changes every 15 minutes, by the seed. It shows what the player has collected and the hour of the day. Talking gives nothing, so nobody has to.
+- **The lantern.** The oil is the timer of the work shift, in place of the ring: no figure to follow, only a level that goes down.
+- **Left out:** music, calendar and files dragged on the notch. Other apps do that, and here they would take away character.
+
+## 5h. Company that remembers (built on 2026-12-23)
+
+Five additions, none of which gives or costs anything. State in `LateGame` (`tales`, `taleDay`, `days`, `daySeen`), save v11.
+
+- **The lamp calls less.** In a simulated month something was waiting for 98–100% of working hours: a lamp that is always on says nothing. Now it lights for half an hour at most, then rests three hours: 2.8 calls a day. A player who only looks when called digs as deep as before (1998 m against 2002 in a month with Auto Spend best, 1050 against 1177 without).
+- **Stories by the fire.** One for each of the crew, four parts, a part every two days, about forty days in all. One story at a time, and none expires. *Spoilers:* Durgo's first troll asked him what he was doing, and he has been apologizing in case it is the same one. Ilsa's sapphire hums, and something below hums the other half. Behind Maggra's door there is Maggra. Bofrik sets a sixth bowl, for the clerk of the Ninth Company. Brunilda wrote the last page of the plan herself.
+- **The sheets.** One a day, from six in the evening, made of the day's heaviest facts. The journal forgets after 84 entries, the album after a thousand days: about 40 KB a year. Only facts are saved, words and drawings are made when read. The drawings are the game's own sprites turned into pencil.
+- **What stays in the den.** Each thing follows from the game, so there is nothing to save and nothing to buy: rug, marks, trophy, two pictures, a seal, and one object for each story told to the end.
+- **The feasts.** Four, by the date, back every year. No gifts and no countdown: a reward would turn them into an appointment.
+
 ## 6. Biomes
 
 | Biome                | Depth      | Mood (HD-2D lighting)                    |
@@ -566,7 +585,8 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 
 18. **Open (2026-12-23): other mountains or home?** Frostpeak and the Sunken Mine end some 90 m deeper than the first mountain after 45 days, because of the ×1.25 shards. Keep the small reward for traveling, or bring it to par?
 19. **Open (2026-12-23): special shafts and the clock.** An hour of real time, also while away. Should they last as long as the player likes, with the record per hour?
-20. **Open (2026-12-23): does the notch stay?** After some working days with it: is it company or a distraction? If it stays, next comes answering choices there.
+20. **Open (2026-12-23): does the notch stay?** After some working days with it: is it company or a distraction? Are the little scenes too many or too few?
+21. **Open (2026-12-23): is the lamp quiet enough?** Three hours of rest, half an hour of light. Too rare, or still too much? Should it be a setting?
 
 ## 10. Decision log
 
@@ -647,6 +667,8 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | In the notch Pip is the messenger: a parcel (shift over, Maggra back) or a question sign (a choice), a gem after a good find; packs open from the notch; a counter beside it, depth by default. Brunilda moved five times too slowly there (one stroke stretched over a whole sequence): now short gestures at the pace of the mine, then long pauses | ✅ user report and request ("give Pip a practical sense"); design by Claude |
 | 2026-12-23 | The two sides of the notch have the same width. Brunilda's gets a corner of the mine: a cart that fills with the layer and takes a lump after her strokes, a pit prop with a lantern, chips where the pickaxe lands | ✅ user request; design by Claude |
 | 2026-12-23 | Release **1.3.0**: the mine around the notch, still off by default. Saves stay at v10, so 1.2.0 opens them | ✅ user request |
+| 2026-12-23 | The notch is no copy of the window: answering choices there is dropped, and it opens on the crew's den in place of the live mine. Added the little scenes and the lantern as the timer of the work shift (§5g) | ✅ user request ("I don't want a clone of the popup", "implement everything"); design by Claude |
+| 2026-12-23 | Company that remembers (§5h): a lamp that calls a few times a day, stories by the fire, a drawn page for each day, a den that keeps things, four feasts; save v11 | ✅ user request ("implement everything"); design by Claude |
 
 ## 11. Notes
 
