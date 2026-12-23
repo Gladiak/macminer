@@ -41,6 +41,15 @@ Next to it you can show pixels per second, your gems (◆) and the depth in mete
 
 Left click opens the mine. Right click opens a menu to start or end a work shift, pause, export or import your save, and quit.
 
+**Around the notch** (a trial, off until you turn it on in the Settings, only on Macs with a notch). Brunilda works on one side of the camera and Pip sits on the other, with the news:
+
+- **a parcel:** a finished work shift, or Maggra back with her pack;
+- **a sign with a question mark:** a choice only you can make;
+- **a gem:** a guardian fell or a rare gem turned up. Pip is proud of it for a few seconds;
+- **nothing, eyes closed:** you are on a work shift, or it is night. Nobody disturbs anybody.
+
+Rest the pointer there and the black opens on the mine: you can dig and caress Pip as in the window. The line below the crew says what waits, and a click on it opens the pack on the spot, or the window for a choice. Beside Pip there is a small counter: right click the notch to pick the depth, the progress of the layer, the time of the work shift or nothing. Behind Brunilda a cart fills with the layer, in the colors of the rock she is digging (without the counter there is no room for it). The two step aside while you use the menu bar, and they aren't there in full screen. The same right click sends them home.
+
 ## The mine
 
 The crew breaks one layer after another, and every layer is one meter. The deeper you go, the harder the layers (+4.5% per meter) and the more pixels they give.

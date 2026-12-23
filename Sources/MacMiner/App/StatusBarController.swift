@@ -9,12 +9,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let popover = NSPopover()
     private let lamp = MenuBarLamp()
+    private let notch: NotchController
     private var lastTitle: String?
     private var lastIcon: NSImage?
     private var eventMonitor: Any?
 
     init(model: AppModel) {
         self.model = model
+        notch = NotchController(model: model)
         super.init()
 
         if let button = item.button {
@@ -36,6 +38,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         popover.contentViewController = host
 
         model.onBarChange = { [weak self] in self?.updateTitle() }
+        model.onNotchChange = { [weak self] in self?.notch.rebuild() }
         model.onRequestClosePopover = { [weak self] in self?.popover.performClose(nil) }
         model.onRequestOpenPopover = { [weak self] in if self?.popover.isShown == false { self?.togglePopover() } }
         updateTitle()
@@ -54,6 +57,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else if let button = item.button {
+            notch.close(animated: false)
             NSApp.activate()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
@@ -110,6 +114,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func updateTitle() {
+        notch.update()
         let e = model.engine
         let (text, spoken) = BarStat.title(model.barStats, engine: e)
         guard let button = item.button else { return }

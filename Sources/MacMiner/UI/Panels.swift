@@ -356,6 +356,13 @@ struct OptionsView: View {
                 option("Menu bar", "Next to the dwarf: any you like, or none") {
                     MultiSegmented(options: BarStat.allCases, selection: $model.barStats, label: { $0.label }, name: { $0.name })
                 }
+                if NotchController.notch() != nil {
+                    option("Around the notch", "Brunilda and Pip; rest the pointer there to see the mine") {
+                        Toggle("", isOn: $model.notch).toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Theme.bronze)
+                            .help("The mine opens under the notch. Right click it to turn this off.")
+                            .accessibilityLabel("The mine around the notch")
+                    }
+                }
                 option("Graphics quality", "Full HD-2D or battery saver") {
                     Segmented(options: GraphicsQuality.allCases, selection: $model.quality) { $0.label }
                 }
@@ -411,8 +418,8 @@ struct OptionsView: View {
             Spacer()
             control()
         }
-        .padding(.vertical, 2)
-        // The rows share the height: eight of them once Brunilda is ready to decide.
+        .padding(.vertical, 1)
+        // The rows share the height: nine of them on a Mac with a notch, once Brunilda is ready to decide.
         .frame(maxHeight: .infinity)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.6)).frame(height: 1) }
     }

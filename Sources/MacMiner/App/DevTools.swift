@@ -126,6 +126,12 @@ enum DevSnapshot {
             menuBar(output: output)
             return
         }
+        // --notch closed|tucked|open: the mine around the notch, on a gray menu bar. With --bench SEC, live on the screen.
+        if let mode = word("--notch") {
+            if let seconds = word("--bench").flatMap(Double.init) { benchNotch(state, seconds: seconds, open: mode == "open") }
+            else { notch(mode, state: state, counter: word("--counter").flatMap(NotchCounter.init) ?? .depth, gem: args.contains("--cheer") ? .emerald : nil, still: renderScene(engine: engine, args: args), output: output) }
+            return
+        }
         if args.contains("--pip-sheet") {
             let rep = NSBitmapImageRep(cgImage: PipArt.sheet().cgImage(scale: 4))
             try? rep.representation(using: .png, properties: [:])?.write(to: output)
@@ -234,6 +240,83 @@ enum DevSnapshot {
         let wall = Date().timeIntervalSince(start)
         print(String(format: "window, %@: %.1f%% CPU, %.0f fps", model.villagePage?.rawValue ?? model.tab.rawValue, (processorTime() - from) / wall * 100,
                      Double((model.scene?.framesDrawn ?? 0) - frames) / wall))
+    }
+
+    private static func notch(_ mode: String, state: GameState, counter: NotchCounter, gem: GemType?, still: CGImage?, output: URL) {
+        let e = GameEngine(state: state), v = NotchView(notch: NSSize(width: 220, height: 38)), size = NSSize(width: 520, height: mode == "open" ? 236 : 60)
+        let root = NSBox(frame: NSRect(origin: .zero, size: size))
+        root.boxType = .custom
+        root.borderWidth = 0
+        root.contentViewMargins = .zero
+        root.fillColor = NSColor(white: 0.55, alpha: 1)
+        v.show(counter: counter, depth: e.state.depth, value: counter == .shift ? 1 - e.shiftProgress : e.layerProgress, onShift: e.isOnShift)
+        let s = mode == "open" ? v.openFrameSize : v.closedSize
+        v.frame = NSRect(x: size.width / 2 - v.notch.width / 2 - v.notchX(in: s.width), y: size.height - s.height, width: s.width, height: s.height)
+        root.contentView?.addSubview(v)
+        let win = NSWindow(contentRect: root.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        win.contentView = root
+        v.dress(tier: PickaxeTier.at(level: e.level(.pickaxe)), look: e.state.late.look, plumage: e.state.plumage, asleep: e.isOnShift, resting: false, calm: true)
+        v.furnish(e)
+        v.show(news: NotchNews.now(e))
+        if let gem { v.cheer(gem) }
+        if let i = CommandLine.arguments.firstIndex(of: "--stroke").flatMap({ Int(CommandLine.arguments[$0 + 1]) }) { v.hold(stroke: min(max(0, i), NotchView.strokeFrames - 1)) }
+        v.say(NotchCaption.text(e), ready: NotchNews.now(e) != nil)
+        if let still { v.showStill(still) }
+        v.setTucked(mode == "tucked", animated: false)
+        v.setOpen(mode == "open", animated: false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        rep.size = size
+        root.cacheDisplay(in: root.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: output)
+    }
+
+    /// `--notch open --bench SEC`: the real panel on the screen, off, closed and open in turn (`closed`: without the last); processor time of
+    /// the app and of WindowServer, which draws the sprites. Other apps move the second number: compare the rounds.
+    private static func benchNotch(_ state: GameState, seconds: Double, open: Bool) {
+        let model = AppModel(store: SaveStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("macminer-snap")))
+        model.engine.replaceState(state)
+        let before = model.notch
+        model.notch = true
+        guard NotchController.notch() != nil else { print("no notch on this Mac"); return }
+        func pump(_ s: Double) {
+            let until = Date().addingTimeInterval(s)
+            while let left = Optional(until.timeIntervalSinceNow), left > 0 {
+                if let ev = NSApp.nextEvent(matching: .any, until: until, inMode: .default, dequeue: true) { NSApp.sendEvent(ev) }
+            }
+        }
+        let c = NotchController(model: model)
+        model.onBarChange = { c.update() }
+        for round in 1...(open ? 3 : 2) {
+            for mode in open ? ["off", "closed", "open"] : ["off", "closed"] {
+                model.notch = mode != "off"
+                c.rebuild()
+                pump(0.4)
+                if mode == "open" { c.open(); c.holdOpen = true; pump(0.8) }
+                let from = processorTime(), server = windowServerTime(), start = Date(), frames = model.scene?.framesDrawn ?? 0
+                pump(seconds)
+                let wall = Date().timeIntervalSince(start)
+                print(String(format: "round %d %@: app %.2f%%, WindowServer %.1f%%, scene %.0f fps, panel %@", round, mode.padding(toLength: 6, withPad: " ", startingAt: 0),
+                             (processorTime() - from) / wall * 100, (windowServerTime() - server) / wall * 100,
+                             Double((model.scene?.framesDrawn ?? 0) - frames) / wall, c.panelReport))
+                fflush(stdout)
+                c.holdOpen = false
+                c.close(animated: false)
+            }
+        }
+        model.notch = before
+    }
+
+    private static func windowServerTime() -> Double {
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/bin/ps")
+        p.arguments = ["-Axo", "cputime,comm"]
+        p.standardOutput = out
+        try? p.run()
+        let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        guard let time = text.split(separator: "\n").first(where: { $0.contains("WindowServer") })?.split(separator: " ").first else { return 0 }
+        return time.split(separator: ":").reduce(0) { $0 * 60 + (Double($1.replacingOccurrences(of: ",", with: ".")) ?? 0) }
     }
 
     /// Seconds of processor time used so far.

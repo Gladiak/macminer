@@ -8,6 +8,8 @@ enum MinerArt {
     static let origin = 26, floorY = 46
     static let sequenceDuration = 6.4
     static let sequenceFrames = 320
+    /// Crew upgrades hurry the strokes, up to 24%: more would be unreadable.
+    static func pace(swings: Double) -> Double { 1 + 0.12 * min(2, max(0, swings - 1)) }
     struct Station {
         let x: Int
         let rowsUp: Int

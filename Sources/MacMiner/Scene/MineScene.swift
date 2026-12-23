@@ -609,7 +609,7 @@ final class MineScene: SKScene {
         let T = Self.T, d = engine.state.depth
         // Keep the five, four, eight and three hits of the 6.4-second reference
         // cycle. Extra crew speed shortens it modestly without skipping the wind-up.
-        let rate = 1 + 0.12 * min(2, max(0, engine.swingsPerSecond.doubleValue - 1))
+        let rate = MinerArt.pace(swings: engine.swingsPerSecond.doubleValue)
         let lead = MinerArt.stations[0]
         let previous = crewSequence * Double(lead.loops) + lead.offset
         if !engine.isPaused { crewSequence += dt * rate / MinerArt.sequenceDuration }

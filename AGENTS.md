@@ -15,15 +15,15 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 | Path                           | Contents                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------- |
 | `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany` |
-| `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `AppModel`, icon, dev tools  |
-| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `GuildHall`, `Shards`, `MuseumView`, `Choices` (cards over the scene), `JournalView`, `Theme` |
+| `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `NotchController`, `AppModel`, icon, dev tools  |
+| `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `GuildHall`, `Shards`, `MuseumView`, `Choices` (cards over the scene), `JournalView`, `NotchView` (the mine around the notch), `Theme` |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects; `PipActor` (the canary), `Ambience` (air of the biomes, hour of the day) |
 | `Sources/MacMiner/Pixel/`      | Pixel art drawn in code and pixel font; `Grade` recolors the first mountain into the others                                       |
 | `Tests/MacMinerCoreTests/`     | Swift Testing tests (suites: Big, Formatting, Balance, Engine, Saves, Rebirth, Tavern, Forge, Companion, Auto Spend best, Expeditions, Work shifts, Guardians, choices and company in `ChoiceTests`, the long run in `LateGameTests`); art and layout tests in the app's own target |
 | `scripts/build-app.sh`         | Builds and assembles `build/MacMiner.app`                                    |
 | `config/app.env`               | App identity and packaging: name, version, bundle id, signing                |
 | `MANUAL.md`                    | Player's manual: every feature, number and tip                               |
-| `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `scene-*.png`), made with `--snapshot` |
+| `docs/screenshots/`            | README images (`icon.png`, `popover-*.png`, `notch-*.png`, `scene-*.png`), made with `--snapshot` |
 
 `MacMinerCore` does not import AppKit, SwiftUI or SpriteKit: all game logic lives there and can be tested without a UI.
 
@@ -72,6 +72,7 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--bench SEC`                          | Processor time of the scene, live (build it with `-c release`)           |
 | `--best N`                             | Deepest point of earlier runs (decides the relics owned)                 |
 | `--dwarves 6,4,2,0 --hired --ale SEC`  | Tavern state: training levels by dwarf, all hires, ale flowing           |
+| `--notch closed\|tucked\|open --counter none\|depth\|layer\|shift --cheer --stroke N` | The mine around the notch, its counter, Pip with a gem, a moment of Brunilda's stroke; with `--bench SEC` the real panel, on the screen for about a minute, with the processor time of WindowServer too |
 | `--menu-bar`                           | Renders the menu bar item in every state, light and dark                 |
 | `--recap`                              | Shows the "Since you last looked" card                                   |
 | `--auto`                               | …with what "Auto Spend best" did in two hours                            |
@@ -136,6 +137,7 @@ When you add a field to `GameState`:
 - The depth in the scene is a thin dashed line with small figures at its right end (`updateOverlay`). It is drawn at one point per pixel, half the size of the other pixel art, and stays still on the screen at the exact depth of the dig.
 - Fonts: SF Pro in the popover (the lost pages in the Journal are the one exception, in serif), pixel font (`PixelFont`) in the scene. Pixel art is drawn in code in `Pixel/` and always scaled with a *nearest* filter.
 - With the popover open `SceneWatchdog` checks that the scene keeps drawing, and restarts or rebuilds the `SKView` if it stops. Don't keep other references to `skView`: it can be replaced.
+- **The notch** (an option, off by default): one scene for popover and notch, lent by `AppModel.sceneForNotch()` and given back by `returnScene()`. Closed, its sprites make short gestures at the pace of the scene (one-shot Core Animation keyframes, `NotchView.live`) with long pauses in which nothing is drawn: never slow motion, never a loop. Pip is the messenger (`NotchNews`): a parcel or a sign beside it only for what a click can answer, never during a work shift. The two ears are always the same width: what the counter adds on the right, Brunilda's corner fills on the left (cart, pit prop, chips), each piece only where there is room. It opens after the pointer has rested on it, never by itself, never while a mouse button is down, and it isn't there in full-screen spaces. It asks for no permission: macOS doesn't say where other menu bar icons are, so the ears go in while the pointer is on the menu bar.
 - With the popover closed the app must not use CPU: the scene is paused and the menu bar item updates once per second.
 - The menu bar icon (`MenuBarIcon`) is a dwarf with a gem beard, a template image: the beard fills with the layer (always full when layers last under 10 s) or, during a work shift, with the time of the shift, and the helmet lamp lights orange when something waits. The light is a separate view (`MenuBarLamp`), because a template image has no color.
 
