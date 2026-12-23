@@ -177,6 +177,8 @@ enum DevSnapshot {
             model.engine.replaceState(state)
             // Whatever an earlier run left in the temporary folder is no news.
             model.offlineReport = nil
+            // The model dresses Pip for today; an image is for all year.
+            PipArt.cap = word("--feast") == "winter"
             switch args.firstIndex(of: "--buy-mode").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) {
             case "x10": model.buyMode = .ten
             case "max": model.buyMode = .max
@@ -289,7 +291,10 @@ enum DevSnapshot {
         v.den.show(den)
         let news = NotchNews.now(e, lit: !CommandLine.arguments.contains("--quiet"), inside: true)
         v.say(NotchCaption.text(e, den, news), ready: news != nil)
-        if CommandLine.arguments.contains("--read"), let p = e.state.late.days.last { v.den.read(p, bird: e.state.pipName) }
+        if CommandLine.arguments.contains("--read"), let p = e.state.late.days.last {
+            v.den.read(p, bird: e.state.pipName)
+            v.say(NotchCaption.hint(.sheet, e, hour: Ambience.hour), ready: false)
+        }
         v.setTucked(mode == "tucked", animated: false)
         v.setOpen(mode == "open", animated: false)
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
