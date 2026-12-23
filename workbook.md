@@ -2,7 +2,7 @@
 
 > Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Status:** 🟢 v1.4.1 (choices, Pip, the long run, two more mountains, the mine around the notch, the den and company that remembers). Overview in `README.md`, conventions in `AGENTS.md`.
+**Status:** 🟢 v1.5.0 (a gentler start, choices, Pip, the long run, two more mountains, the mine around the notch, the den and company that remembers). Overview in `README.md`, conventions in `AGENTS.md`.
 **Name:** _macMiner_ (working title)
 
 ---
@@ -697,6 +697,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | The scene no longer stutters with the Settings open: the panel asked macOS about the login item at every redraw, about 41 ms each time, twice a second and at every click (48 frames a second with 6 clicks a second, now 60). It is asked when the Settings open, away from the main thread; the window bench now measures stalls | ✅ user report |
 | 2026-12-23 | Release **1.4.1**: only the fix for the stutter with the Settings open. Saves stay at v11 | ✅ user request |
 | 2026-12-23 | The first ten minutes (§5i): the mine opens by itself on the first launch, features open one at a time, the crew says the next step. First fork from 50 to 80 m in the first shaft only, crew orders from 30 to 120 m | ✅ user request ("the first ten minutes"); design by Claude |
+| 2026-12-23 | Release **1.5.0**: the first ten minutes. Saves stay at v11, so 1.4 opens them | ✅ user request |
 
 ## 11. Notes
 
