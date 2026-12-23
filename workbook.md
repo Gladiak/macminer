@@ -2,7 +2,7 @@
 
 > Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Status:** 🟢 v1.3.0 (choices, Pip, the long run, two more mountains, the mine around the notch). Overview in `README.md`, conventions in `AGENTS.md`.
+**Status:** 🟢 v1.4.0 (choices, Pip, the long run, two more mountains, the mine around the notch, the den and company that remembers). Overview in `README.md`, conventions in `AGENTS.md`.
 **Name:** _macMiner_ (working title)
 
 ---
@@ -669,6 +669,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | Release **1.3.0**: the mine around the notch, still off by default. Saves stay at v10, so 1.2.0 opens them | ✅ user request |
 | 2026-12-23 | The notch is no copy of the window: answering choices there is dropped, and it opens on the crew's den in place of the live mine. Added the little scenes and the lantern as the timer of the work shift (§5g) | ✅ user request ("I don't want a clone of the popup", "implement everything"); design by Claude |
 | 2026-12-23 | Company that remembers (§5h): a lamp that calls a few times a day, stories by the fire, a drawn page for each day, a den that keeps things, four feasts; save v11 | ✅ user request ("implement everything"); design by Claude |
+| 2026-12-23 | Release **1.4.0**: the den, the little scenes, the quieter lamp, stories, day pages, keepsakes and feasts. Its saves (v11) do not open in 1.3.0 | ✅ user request |
 
 ## 11. Notes
 
