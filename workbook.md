@@ -2,7 +2,7 @@
 
 > Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Status:** 🟢 v1.2.0 (choices, Pip, the long run, two more mountains). Overview in `README.md`, conventions in `AGENTS.md`.
+**Status:** 🟢 v1.3.0 (choices, Pip, the long run, two more mountains, the mine around the notch). Overview in `README.md`, conventions in `AGENTS.md`.
 **Name:** _macMiner_ (working title)
 
 ---
@@ -566,6 +566,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 
 18. **Open (2026-12-23): other mountains or home?** Frostpeak and the Sunken Mine end some 90 m deeper than the first mountain after 45 days, because of the ×1.25 shards. Keep the small reward for traveling, or bring it to par?
 19. **Open (2026-12-23): special shafts and the clock.** An hour of real time, also while away. Should they last as long as the player likes, with the record per hour?
+20. **Open (2026-12-23): does the notch stay?** After some working days with it: is it company or a distraction? If it stays, next comes answering choices there.
 
 ## 10. Decision log
 
@@ -642,6 +643,10 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | All ten proposals for the long run (§5f): gift pairs, masteries, trades, ancients, letters and maps, Museum, feats and ranks, special shafts, foreman, two mountains; save v10 | ✅ user request; design by Claude, numbers decided in simulation |
 | 2026-12-23 | Records is now the Museum; Guild Hall, Core Shards and Museum have parts at the top of their panel | ✅ design by Claude, inside the request to check layout and navigation |
 | 2026-12-23 | Release **1.2.0**: only new features, and its saves (v10) do not open in 1.1.0 | ✅ user request |
+| 2026-12-23 | Prototype: the mine around the notch, off by default. Closed, Brunilda and Pip on its sides; with the pointer on it, the live scene. A strip on the desktop was dropped. Cost of the closed notch: app 0.1%, WindowServer about 2% while Brunilda works; open, about 9% of processor time like the window | ✅ user idea ("giocare con il notch") and go-ahead for the prototype; design by Claude |
+| 2026-12-23 | In the notch Pip is the messenger: a parcel (shift over, Maggra back) or a question sign (a choice), a gem after a good find; packs open from the notch; a counter beside it, depth by default. Brunilda moved five times too slowly there (one stroke stretched over a whole sequence): now short gestures at the pace of the mine, then long pauses | ✅ user report and request ("give Pip a practical sense"); design by Claude |
+| 2026-12-23 | The two sides of the notch have the same width. Brunilda's gets a corner of the mine: a cart that fills with the layer and takes a lump after her strokes, a pit prop with a lantern, chips where the pickaxe lands | ✅ user request; design by Claude |
+| 2026-12-23 | Release **1.3.0**: the mine around the notch, still off by default. Saves stay at v10, so 1.2.0 opens them | ✅ user request |
 
 ## 11. Notes
 
