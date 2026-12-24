@@ -123,6 +123,19 @@ extension GameEngine {
         Balance.hp(depth: depth) * (Guardian.isAt(depth) ? (Ancient.isAt(depth) ? Ancient.toughness : Guardian.toughness) * (trial == .stair ? Trial.stairToughness : 1) : 1)
     }
 
+    /// HP of the layers `start ..< end`, guardians included.
+    func layersHP(from start: Int, to end: Int) -> Big {
+        guard end > start + 1 else { return layerHP(start) }
+        var hp = Big.zero, d = start
+        while d < end {
+            if Guardian.isAt(d) { hp += layerHP(d); d += 1; continue }
+            let stop = min(end, Guardian.next(from: d))
+            hp += Balance.hpSum(from: d, count: stop - d)
+            d = stop
+        }
+        return hp
+    }
+
     /// Seconds to break what is left of the current layer.
     public var layerSecondsLeft: Double {
         dps.isZero ? .infinity : max(0, ((currentHP - state.layerDamage) / dps).doubleValue) / (guardian == nil ? 1 : guardianDamageFactor)

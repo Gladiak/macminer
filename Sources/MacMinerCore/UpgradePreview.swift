@@ -91,7 +91,7 @@ extension GameEngine {
     /// The best buy in the given currency: the largest income increase per cost.
     /// Also considers upgrades not yet affordable (to say "save up for this").
     public func bestBuy(in currency: Currency) -> UpgradeID? {
-        var best: (UpgradeID, Double)?
+        var best: (UpgradeID, Big)?
         for spec in UpgradeSpec.all where spec.currency == currency {
             guard let score = buyScore(spec.id) else { continue }
             if best == nil || score > best!.1 { best = (spec.id, score) }
@@ -100,10 +100,8 @@ extension GameEngine {
     }
 
     /// Income increase per cost of the next level of `id` (nil if it adds no income).
-    public func buyScore(_ id: UpgradeID) -> Double? {
+    public func buyScore(_ id: UpgradeID) -> Big? {
         guard id != .elevator, isUnlocked(id), !isForbidden(id), let g = preview(id).gain, g > 0 else { return nil }
-        let c = cost(id).doubleValue
-        guard c > 0, c.isFinite else { return nil }
-        return Foundation.log(1 + g) / c
+        return Big(Foundation.log(1 + g)) / Big.max(.one, cost(id))
     }
 }

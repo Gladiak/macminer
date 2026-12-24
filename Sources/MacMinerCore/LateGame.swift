@@ -128,6 +128,7 @@ public struct Run: Codable, Sendable, Equatable {
     var keptGift: Bool
     var order: CrewOrder
     var mine: Mine
+    var lode: Double?
 }
 
 extension UpgradeID: CodingKeyRepresentable {}
@@ -139,7 +140,7 @@ extension GameState {
             Run(depth: depth, maxDepth: maxDepth, layerDamage: layerDamage, pixels: pixels, gems: gems, levels: levels,
                 dwarfLevels: dwarfLevels, contracts: contracts, dynamiteTimer: dynamiteTimer, veinRemaining: veinRemaining,
                 nextVeinIn: nextVeinIn, aleRemaining: aleRemaining, aleCooldown: aleCooldown, tunnel: tunnel, tunnelDepth: tunnelDepth,
-                paths: paths, oath: oath, gifts: gifts, keptGift: keptGift, order: order, mine: late.mine)
+                paths: paths, oath: oath, gifts: gifts, keptGift: keptGift, order: order, mine: late.mine, lode: lode == 0 ? nil : lode)
         }
         set {
             (depth, maxDepth, layerDamage, pixels, gems) = (newValue.depth, newValue.maxDepth, newValue.layerDamage, newValue.pixels, newValue.gems)
@@ -148,6 +149,7 @@ extension GameState {
             (aleRemaining, aleCooldown) = (newValue.aleRemaining, newValue.aleCooldown)
             (tunnel, tunnelDepth, paths, oath) = (newValue.tunnel, newValue.tunnelDepth, newValue.paths, newValue.oath)
             (gifts, keptGift, order, late.mine) = (newValue.gifts, newValue.keptGift, newValue.order, newValue.mine)
+            lode = newValue.lode ?? 0
         }
     }
 }

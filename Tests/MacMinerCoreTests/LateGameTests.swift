@@ -15,6 +15,112 @@ struct LateGameTests {
         return GameEngine(state: s)
     }
 
+    // MARK: The lode
+
+    @Test("The lode pays for time: in one piece or in many, across 500 m and across the old record")
+    func lodeCountsTime() {
+        for (from, best) in [(480, 0), (640, 660), (900, 0)] {
+            let tools: [UpgradeID: Int] = [.pickaxe: 240, .squad: 230, .cart: 220, .drill: 200, .dynamite: 30]
+            func night() -> GameEngine {
+                let e = engine { ($0.depth, $0.maxDepth, $0.bestDepth) = (from, from, best); $0.levels = tools }
+                e.breakInBulk(damage: Balance.hpSum(from: from, count: 60) * 1.5)
+                return e
+            }
+            let whole = night()
+            // The same layers one by one.
+            let single = engine { ($0.depth, $0.maxDepth, $0.bestDepth) = (from, from, best); $0.levels = tools }
+            while single.state.depth < whole.state.depth { single.breakInBulk(damage: single.currentHP * 1.0000001); single.state.layerDamage = .zero }
+            #expect(whole.state.depth > from + 40 && whole.state.lode > 0)
+            #expect(abs(whole.state.lode / single.state.lode - 1) < 1e-6)
+            #expect(abs((whole.state.totalPixels / single.state.totalPixels).doubleValue - 1) < 1e-6, "from \(from) m")
+        }
+    }
+
+    @Test("The lode starts at 500 m, not in special shafts, ends with the shaft and comes back sooner")
+    func lodeRules() {
+        func grown(_ edit: (inout GameState) -> Void) -> Double {
+            let e = engine { ($0.depth, $0.maxDepth, $0.bestDepth) = (610, 610, 0); edit(&$0) }
+            let seconds = (e.currentHP / e.dps).doubleValue
+            e.breakInBulk(damage: e.currentHP)
+            return e.state.lode / seconds * 3600
+        }
+        #expect(abs(grown { _ in } - Lode.perHour) < 1e-9)
+        #expect(grown { $0.depth = 499; $0.maxDepth = 499 } == 0)
+        #expect(abs(grown { $0.bestDepth = 700 } - Lode.perHour * Lode.known) < 1e-9)
+        #expect(abs(grown { $0.lifetimeShards = 1023 } - Lode.perHour * 4) < 1e-9, "ten doublings of the shards: four times as fast")
+        #expect(grown { $0.lifetimeShards = 1023; $0.oath = .oldWay } < Lode.perHour * 1.01)
+
+        let e = engine { ($0.depth, $0.maxDepth, $0.lode) = (610, 610, 5) }
+        let plain = engine { ($0.depth, $0.maxDepth) = (610, 610) }
+        #expect((e.pixelsPerSecond / plain.pixelsPerSecond).isApproximately(Big(exp(5))))
+        #expect(e.start(.stair) && e.state.lode == 0)
+        e.applyDamage(Balance.hpSum(from: 0, count: 620) * 40)
+        #expect(e.state.lode == 0, "no lode in a special shaft")
+        e.endTrial()
+        #expect(e.state.lode >= 5, "the real shaft kept its own")
+        e.rebirth()
+        #expect(e.state.lode == 0)
+    }
+
+    @Test("A contract pays at least an average find, and the plain fee at the start")
+    func contractGems() {
+        let c = Contract(id: 1, kind: .breakLayers, target: 1, baseline: 0, rewardGems: 15, rewardPixelSeconds: 270)
+        #expect(GameEngine(state: GameState(seed: 1)).gemReward(c) == Big(15))
+        let deep = engine { ($0.depth, $0.maxDepth) = (1250, 1250); $0.levels[.geologist] = 30 }
+        #expect(deep.gemReward(c) + Big(0.5) >= deep.averageGemValue(depth: 1250), "to the nearest gem")
+        #expect(deep.gemReward(c) > Big(100))
+    }
+
+    @Test("The Guild drives a stake at every border below 2,000 m, once")
+    func stakes() {
+        let e = engine { ($0.depth, $0.maxDepth, $0.bestDepth) = (2240, 2240, 0); $0.levels = [.pickaxe: 700, .squad: 700, .drill: 600] }
+        var driven: [Int] = []
+        e.addListener { if case let .stakeDriven(depth, _) = $0 { driven.append(depth) } }
+        e.breakInBulk(damage: e.layersHP(from: 2240, to: 2760) * 1.0001)
+        #expect(driven == [2250, 2500, 2750])
+        #expect(e.state.shards == 9 && e.state.lifetimeShards == 9 && Stake.shards(earned: 757) == 10)
+        #expect(Biome.at(depth: 2250).startDepth == 2250 && Biome.at(depth: 2249).startDepth == 2000)
+        let again = engine { ($0.depth, $0.maxDepth, $0.bestDepth) = (2240, 2240, 2760); $0.levels = [.pickaxe: 700, .squad: 700, .drill: 600] }
+        again.breakInBulk(damage: again.layersHP(from: 2240, to: 2760) * 1.0001)
+        #expect(again.state.shards == 0)
+    }
+
+    @Test("Saves without a lode still open, and the lode is saved")
+    func lodeInSaves() throws {
+        let old = try #require(String(data: try SaveCodec.encode(engine().state), encoding: .utf8))
+        #expect(!old.contains("lode"))
+        let v11 = old.replacingOccurrences(of: "\"version\" : \(SaveFile.currentVersion)", with: "\"version\" : 11")
+        #expect(try SaveCodec.decode(Data(v11.utf8)).get().state.lode == 0)
+        let e = engine { ($0.depth, $0.maxDepth, $0.lode) = (610, 610, 12.345678) }
+        #expect(try SaveCodec.decode(SaveCodec.encode(e.state)).get().state.lode == 12.345678)
+        e.start(.draft)
+        let back = GameEngine(state: try SaveCodec.decode(SaveCodec.encode(e.state)).get().state)
+        back.endTrial()
+        #expect(back.state.lode >= 12.345678)
+    }
+
+    /// A year of digging gets to 17,000 m. Prices and income leave what a `Double` can hold (1e308) after some 5,500 m.
+    @Test("The numbers hold at any depth", arguments: [6_000, 20_000, 60_000])
+    func veryDeep(depth: Int) throws {
+        let level = depth / 2
+        let e = engine {
+            ($0.depth, $0.maxDepth, $0.bestDepth, $0.lode) = (depth, depth, 0, Double(depth) * 0.066)
+            $0.levels = [.pickaxe: level, .squad: level, .cart: level, .drill: level, .dynamite: 60, .geologist: 50, .lantern: 45]
+        }
+        #expect(e.pixelsPerSecond.exponent > 308 && e.cost(.pickaxe).exponent > 200)
+        let next = try #require(e.bestBuy(in: .pixels))
+        #expect(try #require(e.preview(next).gain) > 0)
+        #expect(Effects.milestonesReached(level) == level / 25 && Effects.nextMilestone(after: level) > level)
+        e.state.pixels = e.cost(next) * 1000
+        let r = e.autoSpend(byHand: true)
+        #expect(r.purchases > 10)
+        #expect(e.bestPixelPayback > 0)
+        e.tick(1)
+        #expect(e.state.depth >= depth && e.state.lode.isFinite)
+        #expect(!NumberFormat.rate(e.pixelsPerSecond).isEmpty)
+        #expect(try SaveCodec.decode(SaveCodec.encode(e.state)).get().state.pixels.isApproximately(e.state.pixels))
+    }
+
     // MARK: Gift pairs
 
     @Test("Every pair changes something, and only when both gifts are held", arguments: GiftCombo.allCases)

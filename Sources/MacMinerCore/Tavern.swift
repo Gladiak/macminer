@@ -175,11 +175,9 @@ extension GameEngine {
     }
 
     /// Income increase per pixel of the next training level (nil for Bofrik, whose ability is offline only).
-    public func trainingScore(_ d: Dwarf) -> Double? {
+    public func trainingScore(_ d: Dwarf) -> Big? {
         guard state.oath != .dryTavern, hasJoined(d), !isMaxed(d), let g = trainingPreview(d).gain, g > 0 else { return nil }
-        let c = trainingCost(d).doubleValue
-        guard c > 0, c.isFinite else { return nil }
-        return Foundation.log(1 + g) / c
+        return Big(Foundation.log(1 + g)) / Big.max(.one, trainingCost(d))
     }
 
     /// What the dwarf's ability does, in a few words.

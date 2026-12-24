@@ -148,6 +148,10 @@ All the pages are in the **Album** of the [Journal](#journal), also without a no
 
 The crew breaks one layer after another, and every layer is one meter. The deeper you go, the harder the layers (+4.5% per meter) and the more pixels they give.
 
+**The lode.** Below **500 m** the rock pays for the time it takes: the longer the crew digs a shaft, the more pixels every layer gives, and that keeps up with the harder rock. The mine has no bottom and no wall, with or without a Rebirth. A new shaft starts its own lode, and finds it again **ten times as fast** down to where the crew has already been. The Museum shows how rich it is, under Numbers. Special shafts have none.
+
+**Guild stakes.** At every biome border from **2,250 m** (one every 250 m) the Guild drives a stake, the first time you get there: 3 Core Shards, plus one for every hundred you have earned.
+
 - **The dashed line** marks how deep the crew has got, with the meters at its right end.
 - **Click the scene** to land an extra hit. It is worth a quarter of a second of digging, or one pickaxe hit if that is more.
 - **Weak spots.** While you watch, a crack starts to glitter in the rock every few seconds, and stays for 6. Hit it: it is worth **3 seconds of digging**, and 20% more for every hit in a row, up to 7 seconds. **Every fifth hit in a row frees a gem.** Letting one go costs a single step of the streak, not all of it.
@@ -325,7 +329,7 @@ A shift is a timer for your own work. Start one of **25 or 50 minutes** at the t
 
 Three short goals are always open: break layers, reach a depth, find gems, buy levels, or land hits by clicking the scene. They are sized to take a few minutes at your current speed. Claim a finished one and a new one arrives right away.
 
-Each contract pays gems and some seconds of your pixel production. Both grow with the number of contracts you have completed, up to 40.
+Each contract pays gems and some seconds of your pixel production. Both grow with the number of contracts you have completed, up to 40, and the gems are never less than an average find at your depth.
 
 ## The Village
 
@@ -414,7 +418,7 @@ From **500 m** you can open a new shaft. The run starts over and you earn **Core
 | dwarf training | Forge sockets and inlays |
 | active contracts | trades, relics, finds, ranks and records |
 
-Every shard you have ever earned adds **+5% to pixels and gems for good**, also after you spend it. The first run takes about 11 hours of digging to reach 500 m; the second gets there in about half an hour.
+Every shard you have ever earned adds **+5% to pixels and gems for good**, also after you spend it. The first run takes about 11 hours of digging to reach 500 m; the second gets there in about half an hour. Shards also make [the lode](#the-mine) grow faster: twice as fast with 31 shards, four times with 1,000.
 
 The game asks for confirmation and saves a backup first.
 
@@ -570,7 +574,7 @@ The **Rebirth, your work shifts and your choices are always yours**. They wait, 
 ## While you are away
 
 - **Window closed, Mac on:** the game goes on as usual.
-- **Mac asleep, or MacMiner not running:** the crew digs up to 8 hours, more with the Elevator, Long Shifts and Bofrik. You get a "Welcome back" report.
+- **Mac asleep, or MacMiner not running:** the crew digs up to 8 hours, more with the Elevator, Long Shifts and Bofrik. You get a "Welcome back" report of everything since your last look. Pixels and gems come when a layer breaks: if none did, it says how far the crew is.
 - **Expeditions** have no such limit.
 - If the window was closed for more than 10 minutes, a card tells you what changed since you last looked.
 
@@ -601,7 +605,7 @@ The game saves every 30 seconds, when you close the window and when you quit.
 - **Before 500, 1,000 and 1,500 m look at the card of the ancient.** Order the crew to Dig, save the ale and a work shift for the phases that feel them.
 - **Trades are better in pairs.** Pick the first one with the second in mind.
 - **Special shafts are worth a visit after a few Rebirths:** Ancestral Pick counts there, and a new medal pays more than it costs.
-- **When to do a Rebirth:** as soon as you like the first time. After that, wait until the shards on offer are about double all those you have earned, or until purchases take hours.
+- **When to do a Rebirth:** as soon as you like the first time. After that, wait until the shards on offer are about double all those you have earned. You can also never do one: the shaft goes on, at about half the speed.
 - **First shards:** Ancestral Pick and Guild Discount are cheap and help every run. Later put the spare ones in the Ancestral Pick: it is what takes you below 1,000 m.
 
 ## Questions
@@ -620,7 +624,7 @@ The game saves every 30 seconds, when you close the window and when you quit.
 
 **There is no page today.** They draw it after six in the evening, and only if there was something to tell.
 
-**How deep does it go?** A crew you look at every couple of hours passes 1,000 m in the second week and 1,600 m after about six. Somebody with four looks a day on workdays gets to 1,000 m in the fourth week. Below 2,000 m the biomes return in new colors, and the last page is at 2,500 m.
+**How deep does it go?** Forever. A crew you look at every couple of hours passes 1,000 m in the first week. Without a Rebirth it then goes down some 70 to 100 m a day; with a Rebirth now and then, about 200. Below 2,000 m the biomes return in new colors, the last page is at 2,500 m, and the Guild keeps driving stakes.
 
 **A contract asks me to land hits.** Click the scene. Auto Spend best can't do this one for you, but with the Long Fuse the dynamite can.
 

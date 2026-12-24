@@ -108,7 +108,12 @@ final class AppModel {
     /// A snapshot of the dev tools: nobody plays by itself in it.
     @ObservationIgnored var isPreview = false
     var isPopoverOpen = false { didSet { popoverChanged() } }
-    var offlineReport: OfflineReport?
+    /// What the crew did while the app wasn't running, for the "Welcome back" card.
+    var offlineReport: OfflineReport? { away.flatMap { $0.isWorthTelling ? $0 : nil } }
+    /// Every absence since the player last looked, added up.
+    private var away: OfflineReport?
+    func wasAway(_ r: OfflineReport) { away = away?.joined(with: r) ?? r }
+    func forgetAway() { away = nil }
     var recap: LookRecap?
     var toast: Toast?
     /// The card open over the scene, and the big news still to show (the first is on screen).
@@ -218,7 +223,7 @@ final class AppModel {
         loadError = error
         if let error { showToast(.info, "Save file unreadable, starting a new game. (\(error))") }
 
-        if let r = engine.applyOffline(), r.elapsed > 60 { offlineReport = r }
+        if let r = engine.applyOffline() { wasAway(r) }
         engine.addListener { [weak self] e in self?.handle(e) }
         turnPages()
         lastTick = Date()
@@ -265,7 +270,7 @@ final class AppModel {
         if dt > 5 {
             // The Mac slept or the app was stalled: count it as offline time.
             engine.markSaved(now.addingTimeInterval(-dt))
-            if let r = engine.applyOffline(now: now), r.elapsed > 60, !engine.isPaused { offlineReport = r }
+            if let r = engine.applyOffline(now: now), !engine.isPaused { wasAway(r) }
         } else if dt > 0 {
             engine.tick(dt)
         }
@@ -335,6 +340,7 @@ final class AppModel {
     func markLooked() {
         let s = engine.state
         lastLook = (Date(), s.maxDepth, s.totalPixels, s.totalGems)
+        forgetAway()
         recap = nil
         autoReport = SpendReport()
         foremanTook = []
@@ -465,6 +471,8 @@ final class AppModel {
             moments.append(.shaft(number: engine.state.rebirths + 1, shards: shards))
         case let .oathKept(o, _, shards):
             moments.append(.oath(o, shards: shards))
+        case let .stakeDriven(depth, shards):
+            showToast(.biome, "A Guild stake at \(depth) m: +\(shards) Core Shards", detail: "Entering \(engine.biome.name)", seconds: 5)
         case let .tunnelChosen(t):
             showToast(.biome, t == .mainShaft ? "Straight down, then" : "Into the \(t.name)")
         case let .pathChosen(p):
@@ -625,7 +633,7 @@ final class AppModel {
             }
             engine.replaceState(new)
             engine.markSaved(Date())
-            offlineReport = nil
+            forgetAway()
             scene?.snapCamera()
             save()
             showToast(.info, "Save imported")
@@ -649,7 +657,7 @@ final class AppModel {
             return
         }
         engine.replaceState(GameState())
-        offlineReport = nil
+        forgetAway()
         scene?.snapCamera()
         save()
     }

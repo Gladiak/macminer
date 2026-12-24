@@ -66,17 +66,17 @@ public struct UpgradeSpec: Sendable {
 }
 
 /// Level effects: each level adds a fixed amount, and at milestones
-/// (`Balance.milestones`) the effect doubles. Early purchases are felt right away
+/// (every `Balance.milestoneEvery`) the effect doubles. Early purchases are felt right away
 /// and milestones are visible jumps.
 public enum Effects {
     /// How many milestones level `level` has passed.
     public static func milestonesReached(_ level: Int) -> Int {
-        Balance.milestones.prefix { $0 <= level }.count
+        level / Balance.milestoneEvery
     }
 
     /// The next milestone after the current level.
     public static func nextMilestone(after level: Int) -> Int {
-        Balance.milestones.first { $0 > level } ?? (level + 50)
+        (level / Balance.milestoneEvery + 1) * Balance.milestoneEvery
     }
 
     /// (1 + step × level) × 2^milestones.

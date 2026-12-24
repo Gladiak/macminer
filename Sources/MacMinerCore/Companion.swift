@@ -72,7 +72,7 @@ extension GameEngine {
         }
         while pixels {
             let up = bestBuy(in: .pixels)
-            let upScore = up.flatMap { buyScore($0) } ?? 0
+            let upScore = up.flatMap { buyScore($0) } ?? .zero
             if tavern, let best = Dwarf.crew.compactMap({ d in trainingScore(d).map { (d, $0) } }).max(by: { $0.1 < $1.1 }),
                best.1 > upScore {
                 guard train(best.0) else {
@@ -91,8 +91,8 @@ extension GameEngine {
         }
         while true {
             let up = bestBuy(in: .gems)
-            let upScore = up.flatMap { buyScore($0) } ?? 0
-            if forge, let best = bestInlay(), best.score > upScore {
+            let upScore = up.flatMap { buyScore($0) } ?? .zero
+            if forge, let best = bestInlay(), Big(best.score) > upScore {
                 guard inlay(best.gem, socket: best.socket) else {
                     if r.savingFor == nil {
                         r.savingFor = ("\(best.gem.name) inlay", inlayCost(best.gem, socket: best.socket) - state.gems, true)

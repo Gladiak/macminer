@@ -96,6 +96,7 @@ enum DevSnapshot {
             for (i, f) in Find.allCases.enumerated() where i % 3 != 2 || i < 8 { state.late.finds[f] = 1 + i % 3 }
             state.late.trades = [0: .drummer, 1: .breaker]
             state.late.ancients = 12
+            state.lode = 14
             state.late.trialBest = [.draft: 640, .stair: 860, .thunder: 310]
             state.late.mineBest = [.frozen: 820, .sunken: 460]
             state.late.maps = [.crystalLake, .fossilBed]
@@ -180,7 +181,14 @@ enum DevSnapshot {
             model.isPreview = true
             model.engine.replaceState(state)
             // Whatever an earlier run left in the temporary folder is no news.
-            model.offlineReport = nil
+            model.forgetAway()
+            // --away HOURS: the "Welcome back" card, in two absences as on a Mac that wakes up by itself.
+            if let hours = word("--away").flatMap(Double.init) {
+                for part in [0.98, 0.02] {
+                    model.engine.markSaved(Date(timeIntervalSinceNow: -hours * 3600 * part))
+                    if let r = model.engine.applyOffline() { model.wasAway(r) }
+                }
+            }
             // The model dresses Pip for today; an image is for all year.
             PipArt.cap = word("--feast") == "winter"
             switch args.firstIndex(of: "--buy-mode").flatMap({ $0 + 1 < args.count ? args[$0 + 1] : nil }) {

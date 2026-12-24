@@ -11,10 +11,10 @@ public enum AutoSpend {
 extension GameEngine {
     /// Seconds the best pixel purchase takes to earn its price back.
     var bestPixelPayback: Double {
-        let upgrade = bestBuy(in: .pixels).flatMap { buyScore($0) } ?? 0
-        let best = Dwarf.crew.compactMap { trainingScore($0) }.reduce(upgrade, max)
-        guard best > 0 else { return .infinity }
-        return 1 / (best * pixelsPerSecond.doubleValue)
+        let upgrade = bestBuy(in: .pixels).flatMap { buyScore($0) } ?? .zero
+        let best = Dwarf.crew.compactMap { trainingScore($0) }.reduce(upgrade, Big.max)
+        guard !best.isZero else { return .infinity }
+        return (.one / (best * pixelsPerSecond)).doubleValue
     }
 
     /// The Round of ale is ready and pays back sooner than any purchase: save for it before buying anything else.

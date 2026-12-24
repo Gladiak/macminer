@@ -325,7 +325,7 @@ final class MineScene: SKScene {
                 if !calm { fly(find, from: engine.state.depth) }
             }
         case .pipPetted: pip.petted()
-        case .shiftClaimed, .expeditionClaimed, .contractClaimed, .oathKept, .visitAccepted, .reborn: pip.cheer()
+        case .shiftClaimed, .expeditionClaimed, .contractClaimed, .oathKept, .stakeDriven, .visitAccepted, .reborn: pip.cheer()
         case let .biomeEntered(b):
             announce(b)
         case let .dwarfJoined(d):

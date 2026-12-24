@@ -41,7 +41,7 @@ struct MuseumView: View {
         case .finds: "\(e.findsOwned) of \(Find.allCases.count)"
         case .relics: "\(e.relicsFound) of \(Relic.allCases.count)"
         case .pairs: "\(e.state.late.combos.count) of \(GiftCombo.allCases.count)"
-        case .numbers: "Best \(e.state.deepestEver) m"
+        case .numbers: (e.state.deepestEver < 10_000 ? "Best " : "") + "\(e.state.deepestEver) m"
         }
     }
 }
@@ -202,12 +202,12 @@ private struct NumbersPart: View {
         VStack(spacing: Space.gap) {
             HStack(spacing: 18) {
                 column([("Deepest", "\(s.deepestEver) m"), ("Frostpeak", place(.frozen)), ("Layers dug", "\(s.layersBroken)"), ("Rebirths", "\(s.rebirths)"),
-                        ("Total pixels", NumberFormat.short(s.totalPixels)), ("Play time", NumberFormat.duration(s.playTime)), ("Full shifts", "\(s.shiftsDone)"),
+                        ("Total pixels", NumberFormat.short(s.totalPixels)), ("Play time", NumberFormat.duration(s.playTime)), ("Lode", s.lode > 0 ? NumberFormat.multiplier(e.lodeMultiplier) : "–"),
                         ("Ancients felled", "\(s.late.ancients)")])
                 column([("This run", "\(s.maxDepth) m"), ("Sunken Mine", place(.sunken)), ("Hits landed", "\(s.manualHits)"), ("Lifetime shards", "\(s.lifetimeShards)"),
                         ("Total gems", NumberFormat.short(s.totalGems)),
                         ("Gems/s (est.)", !gemRate.isZero && gemRate.doubleValue < 0.001 ? "< 0.001" : NumberFormat.rate(gemRate)),
-                        ("Time on shift", NumberFormat.duration(s.shiftSeconds)), ("Contracts", "\(s.contractsDone)")])
+                        ("Full shifts", s.shiftsDone > 0 ? "\(s.shiftsDone) in \(NumberFormat.duration(s.shiftSeconds))" : "0"), ("Contracts", "\(s.contractsDone)")])
             }
             .modifier(GroupPlate())
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 6) {

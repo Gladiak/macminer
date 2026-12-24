@@ -108,7 +108,7 @@ Model reworked on 2026-12-22 because the game was painfully slow: the simulation
 - **Stepped effects:** `effect = (1 + step × level) × 2^milestones`. Milestones fall every 25 levels (25, 50, 75…): there the effect doubles and the pickaxe changes material (Wood → Stone → Iron → Gold → Diamond → Obsidian).
 - **Per-upgrade costs**, with no global inflation: `cost = base × g^min(lv, 20) × g_late^max(0, lv − 20)`. Growth is steep in the first 20 levels (~×1.75), so purchases come right away and then thin out, and gentler afterwards (~×1.25), so there is no wall in the long run.
 - `HP(d) = 10 × 1.045^d`; the wooden pickaxe deals 5 damage (2 hits per layer).
-- Pixels per layer = HP × Minecart, so px/s = DPS × Minecart and income doesn't depend on depth.
+- Pixels per layer = HP × Minecart, so px/s = DPS × Minecart and income doesn't depend on depth. Below 500 m it also grows with the time spent digging (§5j).
 - `P(gem per block) = 2% + 18% × (1 − 0.9^Lantern)`, ×3 during a gem vein.
 - Dynamite: every 30 s an explosion worth `6 s × (1 + lv − 1) × 2^milestones` of digging.
 
@@ -135,8 +135,8 @@ Model reworked on 2026-12-22 because the game was painfully slow: the simulation
 | 5 min  | 113 m      | 40        | ~15 s                  |
 | 1 h    | 216 m      | 86        | ~1 min                 |
 | 4 h    | 328 m      | 162       | ~5 min                 |
-| 1 d    | 474 m      | 297       | ~24 min                |
-| 7 d    | 615 m      | 429       | ~2.5 h                 |
+| 1 d    | 479 m      | 304       | ~10 min                |
+| 7 d    | 1,033 m    | 1,284     | ~7 min (615 m and ~2.5 h before the lode, §5j) |
 
 Before the rework, after 1 h you were at 87 m with 3 purchases. In the long run the pacing slows down a lot: prestige (phase 2) will be the way to start over.
 
@@ -508,6 +508,33 @@ A new game was simulated second by second, with somebody who clicks for a minute
 - **Smaller:** ×10 and MAX come after ten purchases; the Shop recommends nothing in gems before the first gem; the income says "pixels/s", so the nugget has a name.
 - After a Rebirth nothing of this applies. The curve is the same: `pacing` and `aMonth` give the numbers they gave.
 
+## 5j. The lode: an endless mine (built on 2026-12-24)
+
+**What was wrong.** The author, on day 3 with 757 shards and 14 Rebirths: "around 1,000 m it slows down enormously; it should be an infinite progression even without a Rebirth". The save says 45 minutes a layer at 1,257 m, and the simulation gives 115 a day later. It was a wall, and the formulas say why. HP grows by 4.5% a meter forever. Tools double every 25 levels, which cost ×265 to ×480, so damage only grows like income to the power of 0.36, and with a steady income that is a power of time. Depth was the logarithm of time: every layer took longer than the one before, twice as long every 26 m. No price would have cured it, only moved it.
+
+**The rule** (`Lode`). Below 500 m the income compounds with the time spent digging: `lode = e^(0.15 × hours × (1 + shards)^0.2)`. Damage then grows at a steady rate, like the rock, and layers settle on a steady time. Strength decides where that begins, shards how fast it goes: every doubling of the shards is worth 15%.
+
+- Counted in time and not in depth: with a bonus by the meter a strong crew would fall forever and a weak one would still meet a wall. Here everybody finds a balance.
+- Rock the crew already dug in an earlier shaft gives the lode back ten times as fast. With only four times, and a pace that grew less with many shards, a Rebirth was a loss for a veteran: from the author's save, 6,350 m in 45 days against 8,751 without.
+- Averaged exactly over a stretch, so a night in one piece and a night in two-minute pieces pay the same.
+- None in special shafts (their medals were measured without) and none from the shards under The Old Way.
+- Nothing changes above 500 m: `pacing` gives the numbers it gave up to one day.
+
+**Guild stakes** (`Stake`). Relics end at 2,000 m and pages at 2,500, which now come in the second week: `aMonth` found nine days with nothing new. At every biome border from 2,250 m, the first time, 3 shards plus 1% of those earned. The first version paid 5% of a Rebirth there, and whoever never did one sped up to 190 m a day.
+
+| Player | Before | Now |
+| --- | --- | --- |
+| Every two hours, no Rebirth: 1,000 m | never (827 m on day 45) | day 7 |
+| … on day 45 | 827 m | 3,852 m |
+| Every two hours, with Rebirths: 1,000 m | day 15 | day 4 |
+| … on day 30 | 1,379 m | 6,141 m |
+| The author's save, Auto Spend best, no Rebirth, after 10 days | 1,339 m | 2,985 m |
+| … after 60 days: no Rebirth / with | – | 11,367 m / 13,368 m |
+
+A year without a Rebirth, measured before the stakes, gave 16,958 m at an even pace, with 5 to 37 minutes a layer at every checkpoint after the first week. Income passes 1e308 at about 5,500 m: the scores of "Best buy" are now `Big`, or the recommendations would have gone silent there. Milestones no longer stop at level 5,000.
+
+**Still thin:** gem upgrades. Their prices grow by 35% a level and gem value only with the depth, so deep down they are rare: after a year without a Rebirth the Lantern is at level 42.
+
 ## 6. Biomes
 
 | Biome                | Depth      | Mood (HD-2D lighting)                    |
@@ -698,6 +725,9 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-23 | Release **1.4.1**: only the fix for the stutter with the Settings open. Saves stay at v11 | ✅ user request |
 | 2026-12-23 | The first ten minutes (§5i): the mine opens by itself on the first launch, features open one at a time, the crew says the next step. First fork from 50 to 80 m in the first shaft only, crew orders from 30 to 120 m | ✅ user request ("the first ten minutes"); design by Claude |
 | 2026-12-23 | Release **1.5.0**: the first ten minutes. Saves stay at v11, so 1.4 opens them | ✅ user request |
+| 2026-12-24 | "Welcome back" adds up every absence since the last look. A sleeping Mac wakes up by itself every quarter of an hour, and each wake replaced the report before it: after a night the card told only the last two minutes, "+0". The work was never lost, only its report. With no layer broken the card says how far the layer is, and shorter naps say nothing | ✅ user report |
+| 2026-12-24 | The mine is endless without a Rebirth too: the lode and the Guild stakes (§5j). The pace of the whole late game changes, and content above 2,500 m comes three to six times as soon. Save v12 | ✅ user request ("it should be an infinite progression even without a Rebirth"); design and numbers by Claude, from simulations |
+| 2026-12-24 | A contract pays at least an average find in gems: a crew with 3 million was still paid about twenty. Day 1 stays at 413 m, day 30 within 5% of what it was | ✅ found in a check of the game, asked by the user; design by Claude |
 
 ## 11. Notes
 

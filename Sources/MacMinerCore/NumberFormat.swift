@@ -56,11 +56,11 @@ public enum NumberFormat {
         return "×" + short(x)
     }
 
-    /// Percentage: one decimal digit below 100% ("7.4%"), none from 100% up ("800%"),
+    /// Percentage: one decimal digit below 100% ("7.4%"), two below 0.1% (a tool past level 1,000), none from 100% up ("800%"),
     /// so large gains stay short in the shop rows.
     public static func percent(_ p: Double) -> String {
         let v = p * 100
-        return decimals(v, v < 100 ? 1 : 0) + "%"
+        return decimals(v, v < 0.1 ? 2 : (v < 100 ? 1 : 0)) + "%"
     }
 
     /// Readable duration: "45 s", "12 min", "3 h 05 min", "2 d 4 h".

@@ -37,6 +37,8 @@ public enum GameEvent: Sendable {
     case giftTaken(Gift)
     case weakSpotStruck(column: Int, streak: Int, damage: Big, find: GemFind?)
     case oathKept(Oath, seals: Int, shards: Int)
+    /// A biome border below 2,000 m, reached for the first time.
+    case stakeDriven(depth: Int, shards: Int)
     case pageFound(LostPage)
     case visitArrived(Visit)
     case visitEnded(Visit)
@@ -64,6 +66,19 @@ public struct OfflineReport: Sendable, Equatable {
     public let pixels: Big
     public let gems: Big
     public let layers: Int
+
+    public init(elapsed: Double, credited: Double, capped: Bool, pixels: Big, gems: Big, layers: Int) {
+        (self.elapsed, self.credited, self.capped, self.pixels, self.gems, self.layers) = (elapsed, credited, capped, pixels, gems, layers)
+    }
+
+    /// Two absences nobody has looked in between: a sleeping Mac wakes up by itself every quarter of an hour, all night long.
+    public func joined(with next: OfflineReport) -> OfflineReport {
+        OfflineReport(elapsed: elapsed + next.elapsed, credited: credited + next.credited, capped: capped || next.capped,
+                      pixels: pixels + next.pixels, gems: gems + next.gems, layers: layers + next.layers)
+    }
+
+    /// A short absence in which no layer broke is no news.
+    public var isWorthTelling: Bool { elapsed > (layers > 0 ? 1 : 10) * Balance.offlineReportThreshold }
 }
 
 /// The game engine: pure simulation, no UI dependencies.
@@ -150,9 +165,7 @@ public final class GameEngine {
     var extraGemChance: Double {
         0.01 * Double(shardEffect(.luckyLamps)) + (isHired(.lamplighter) ? Tavern.lamplighterGemChance : 0) + forgeGemChance
     }
-    /// Pixels a broken layer at `depth` gives.
-    func pixelsPerLayer(depth: Int) -> Big { layerHP(depth) * pixelMultiplier }
-    /// Pixels per point of damage: Minecart, shards, Round of ale.
+    /// Pixels per point of damage, before the lode: Minecart, shards, Round of ale.
     var pixelMultiplier: Big { Effects.cartMultiplier(level(.cart)) * shardBonus * aleMultiplier * choicePixels }
 
     public var damagePerSwing: Big {
@@ -165,7 +178,7 @@ public final class GameEngine {
     /// Average DPS, dynamite included.
     public var dps: Big { baseDPS * explosionMultiplier(level: level(.dynamite)) }
     /// Pixels per second: (DPS / HP) layers/s × (HP × minecart) pixels per layer.
-    public var pixelsPerSecond: Big { dps * pixelMultiplier }
+    public var pixelsPerSecond: Big { dps * pixelMultiplier * lodeMultiplier }
 
     /// Layers broken per second at the current depth.
     public var layersPerSecond: Double { (dps / currentHP).doubleValue }
@@ -367,7 +380,7 @@ public final class GameEngine {
 
     private func breakLayer() {
         let d = state.depth
-        let pixels = pixelsPerLayer(depth: d)
+        let pixels = dig(layers: 1)
         var finds: [GemFind] = []
         for c in 0..<Balance.blocksPerLayer {
             if let g = gem(atDepth: d, column: c) {
@@ -407,7 +420,7 @@ public final class GameEngine {
         let d = state.depth
         let (n, hpSum, guardians) = breakable(damage)
         guard n > 0 else { return (0, .zero, .zero) }
-        let pixels = hpSum * pixelMultiplier
+        let pixels = dig(layers: n)
         let finds = Double(n * Balance.blocksPerLayer) * baseGemChance
         let gems = (Big(finds) * averageGemValue(depth: d + n / 2)).ceiled
         state.layerDamage = damage - hpSum
@@ -448,6 +461,7 @@ public final class GameEngine {
             state.late.mineBest[mine] = state.maxDepth
             for page in pages(in: mine) where page.depth > before && page.depth <= state.maxDepth { emit(.pageFound(page)) }
         }
+        driveStakes(from: oldDeepest, to: state.deepestEver)
         unearth(from: old, to: state.depth)
         if let o = state.oath, state.maxDepth >= o.goal(seals: seals(o)) {
             let shards = o.prize(seals: seals(o))
@@ -595,7 +609,7 @@ public final class GameEngine {
         guard let i = state.contracts.firstIndex(where: { $0.id == id }), state.contracts[i].isComplete(state) else { return false }
         let c = state.contracts.remove(at: i)
         let pixels = pixelReward(c)
-        let gems = Big(Double(gemReward(c)))
+        let gems = gemReward(c)
         state.pixels += pixels
         state.totalPixels += pixels
         state.gems += gems
@@ -611,8 +625,12 @@ public final class GameEngine {
     /// Pixel reward the contract would give right now.
     public func pixelReward(_ c: Contract) -> Big { (pixelsPerSecond * c.rewardPixelSeconds * Big(contractRewardFactor)).ceiled }
 
-    /// Gem reward the contract gives (Contract Ledger included).
-    public func gemReward(_ c: Contract) -> Int { Int((Double(c.rewardGems) * contractRewardFactor).rounded()) }
+    /// Gem reward the contract gives (Contract Ledger included): never less than an average find at this depth, or a crew that owns
+    /// millions would be paid twenty.
+    public func gemReward(_ c: Contract) -> Big {
+        let fee = Big(Double(c.rewardGems))
+        return (Big.max(fee, averageGemValue(depth: state.depth)) * contractRewardFactor - Big(0.5)).ceiled
+    }
 
     /// Contract Ledger: +25% rewards per level.
     public var contractRewardFactor: Double {
@@ -664,6 +682,7 @@ public final class GameEngine {
         s.keptGift = !s.gifts.isEmpty
         if let usual = s.late.usualOrder { (s.order, s.late.usualOrder) = (usual, nil) }
         s.late.mine = areMinesOpen ? mine : .old
+        s.lode = 0
         s.depth = startDepth(for: s.oath)
         s.maxDepth = s.depth
         s.layerDamage = .zero

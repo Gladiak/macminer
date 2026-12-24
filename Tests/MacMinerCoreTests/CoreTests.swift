@@ -66,6 +66,7 @@ struct FormatTests {
         #expect(NumberFormat.multiplier(Big(1.05)) == "×1.05")
         #expect(NumberFormat.percent(0.0745) == "7.4%")
         #expect(NumberFormat.percent(8) == "800%")
+        #expect(NumberFormat.percent(0.00031) == "0.03%")
     }
 }
 
@@ -108,7 +109,7 @@ struct BalanceTests {
     }
 
     @Test func milestonesDoubleEffects() {
-        let m = Balance.milestones[0]
+        let m = Balance.milestoneEvery
         let before = Effects.damagePerSwing(pickaxe: m - 1), at = Effects.damagePerSwing(pickaxe: m)
         #expect((at / before).doubleValue > 1.9)
         #expect(PickaxeTier.at(level: m - 1) == .wood)
@@ -221,6 +222,33 @@ struct EngineTests {
         #expect(r.map { Int($0.credited) } == 8 * 3600)
         #expect((r?.layers ?? 0) > 0)
         #expect(e.state.depth == r?.layers)
+    }
+
+    /// A Mac asleep wakes up by itself every quarter of an hour: the night must pay, and tell, the same as in one piece.
+    @Test func aNightInPiecesIsOneNight() throws {
+        let t0 = Date(timeIntervalSince1970: 0)
+        func night(_ piece: Double) throws -> (report: OfflineReport, engine: GameEngine, empty: Int) {
+            var s = GameState(seed: 3, now: t0)
+            (s.depth, s.maxDepth, s.lastSaved) = (260, 260, t0)
+            s.levels = [.pickaxe: 30, .squad: 24, .cart: 20]
+            let e = GameEngine(state: s)
+            var all: OfflineReport?, empty = 0
+            for t in stride(from: piece, through: 8 * 3600, by: piece) {
+                let r = try #require(e.applyOffline(now: t0 + t))
+                if r.layers == 0 { empty += 1 }
+                all = all?.joined(with: r) ?? r
+            }
+            return (try #require(all), e, empty)
+        }
+        let whole = try night(8 * 3600), pieces = try night(120)
+        #expect(pieces.empty > 10, "some pieces break nothing, as in the night that showed +0")
+        #expect(pieces.report.elapsed == whole.report.elapsed && pieces.report.layers == whole.report.layers && whole.report.layers > 0)
+        #expect(pieces.engine.state.depth == whole.engine.state.depth)
+        #expect(pieces.report.pixels.isApproximately(whole.report.pixels))
+        #expect(pieces.report.pixels.isApproximately(pieces.engine.state.totalPixels) && pieces.report.gems == pieces.engine.state.totalGems)
+        // A nap in which nothing broke is not worth a card.
+        let nap = OfflineReport(elapsed: 145, credited: 145, capped: false, pixels: .zero, gems: .zero, layers: 0)
+        #expect(!nap.isWorthTelling && whole.report.isWorthTelling && whole.report.joined(with: nap).isWorthTelling)
     }
 
     /// Every level of an income upgrade must change the per-second values shown.

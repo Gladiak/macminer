@@ -34,6 +34,8 @@ public struct GameState: Codable, Sendable, Equatable {
     public var shardTree: [ShardNode: Int] = [:]
     public var rebirths: Int = 0
     public var bestDepth: Int = 0
+    /// Logarithm of what the lode of this run multiplies the pixels by (`Lode`).
+    public var lode = 0.0
     /// Tavern (v5): training level by dwarf id (reset by the Rebirth), hired specialists (kept),
     /// Round of ale seconds left and seconds until the next one.
     public var dwarfLevels: [Int: Int] = [:]
@@ -110,7 +112,7 @@ public struct GameState: Codable, Sendable, Equatable {
         case seed, depth, maxDepth, layerDamage, pixels, totalPixels, gems, totalGems, levels, purchases
         case layersBroken, manualHits, playTime, gemsFound, dynamiteTimer, veinRemaining, nextVeinIn
         case contracts, contractSerial, contractsDone
-        case shards, lifetimeShards, shardTree, rebirths, bestDepth
+        case shards, lifetimeShards, shardTree, rebirths, bestDepth, lode
         case dwarfLevels, hires, aleRemaining, aleCooldown
         case sockets, bestPickaxeLevel
         case expeditionLength, expeditionRemaining, expeditionSerial
@@ -153,6 +155,7 @@ public struct GameState: Codable, Sendable, Equatable {
         shardTree = Dictionary(uniqueKeysWithValues: rawTree.compactMap { k, v in ShardNode(rawValue: k).map { ($0, v) } })
         rebirths = try c.decodeIfPresent(Int.self, forKey: .rebirths) ?? 0
         bestDepth = try c.decodeIfPresent(Int.self, forKey: .bestDepth) ?? 0
+        lode = try c.decodeIfPresent(Double.self, forKey: .lode) ?? 0
         let rawDwarves = try c.decodeIfPresent([String: Int].self, forKey: .dwarfLevels) ?? [:]
         dwarfLevels = Dictionary(uniqueKeysWithValues: rawDwarves.compactMap { k, v in Int(k).map { ($0, v) } })
         hires = Set((try c.decodeIfPresent([String].self, forKey: .hires) ?? []).compactMap(Hire.init(rawValue:)))
@@ -226,6 +229,7 @@ public struct GameState: Codable, Sendable, Equatable {
         }
         if rebirths != 0 { try c.encode(rebirths, forKey: .rebirths) }
         if bestDepth != 0 { try c.encode(bestDepth, forKey: .bestDepth) }
+        if lode != 0 { try c.encode(lode, forKey: .lode) }
         if !dwarfLevels.isEmpty {
             try c.encode(Dictionary(uniqueKeysWithValues: dwarfLevels.map { (String($0.key), $0.value) }), forKey: .dwarfLevels)
         }

@@ -14,7 +14,7 @@ MacMiner is an idle game that lives in the macOS menu bar. A crew of dwarves dig
 
 | Path                           | Contents                                                                     |
 | ------------------------------ | ---------------------------------------------------------------------------- |
-| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany`, `Den`, `Tales` (stories by the fire), `DayPages` (the album), `Keepsakes` (and the feasts), `Lamp` (when the crew calls); `FirstShaft` (what opens when for a new player, and what the crew suggests) |
+| `Sources/MacMinerCore/`        | Pure engine: state, balance, upgrades, contracts, saves, `Big`; choices in `Tunnels`, `Gifts`, `Oaths`; the long run in `Lode` (what keeps the mine endless, and the Guild stakes), `Combos`, `Masteries`, `Trades`, `Ancients`, `Letters`, `Museum`, `Feats`, `Trials`, `Foreman`, `Mines` (their state in `LateGame`); company in `Pip`, `Visits`, `Journal`, `LostCompany`, `Den`, `Tales` (stories by the fire), `DayPages` (the album), `Keepsakes` (and the feasts), `Lamp` (when the crew calls); `FirstShaft` (what opens when for a new player, and what the crew suggests) |
 | `Sources/MacMiner/App/`        | `main.swift`, menu bar (`StatusBarController`), `NotchController`, `AppModel`, icon, dev tools  |
 | `Sources/MacMiner/UI/`         | Popover SwiftUI: `PopoverView`, `Panels` (tabs), `Village`, `GuildHall`, `Shards`, `MuseumView`, `Choices` (cards over the scene), `JournalView`, `NotchView` (the mine around the notch), `NotchTheater` (its little scenes), `DenView` (the crew's den behind it), `Theme` |
 | `Sources/MacMiner/Scene/`      | HD-2D SpriteKit scene and effects; `PipActor` (the canary), `Ambience` (air of the biomes, hour of the day) |
@@ -79,6 +79,7 @@ Executable dev tools (`.build/debug/MacMiner …`):
 | `--notch closed\|tucked\|open --counter none\|depth\|layer\|shift --cheer --stroke N` | The mine around the notch (`open`: the den), its counter, Pip with a gem, a moment of Brunilda's stroke; with `--play maggraLeaves\|maggraReturns\|cart\|lantern\|lunch\|mole\|stretch --frames N` a little scene, 0.5 s apart; with `--bench SEC` the real panel, on the screen for about a minute, with the processor time of WindowServer too |
 | `--menu-bar`                           | Renders the menu bar item in every state, light and dark                 |
 | `--recap`                              | Shows the "Since you last looked" card                                   |
+| `--away HOURS`                         | The "Welcome back" card after HOURS away                                 |
 | `--auto`                               | …with what "Auto Spend best" did in two hours                            |
 | `--found N --inlays ruby:3,quartz:2`   | Forge state: gems found (N quartz, halved for each rarer type), inlays by socket |
 | `--shards N --lifetime-shards N --rebirths N` | Rebirth state of the snapshot                                     |
@@ -103,6 +104,7 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 - After a balance change run `swift test`. The `pacing` test simulates a player who never clicks and checks the pacing (first purchase, purchases at 5 min and 1 h, depth at 1 h, 1 day, 7 days).
   - If the test's bounds need to change, that is a design decision: update the pacing table in `workbook.md` §5 and record it in the §10 log.
 - Layers have two toughnesses: `Balance.hp(depth:)` is the plain one, `GameEngine.layerHP(_:)` includes the guardians (every 100 m, ×15). Anything that breaks layers uses the second.
+- **The mine has no wall** (`Lode`): below 500 m income compounds with the time spent digging, so layers settle on a steady time at any depth, without a Rebirth too. `endlessWithoutARebirth` checks it over forty days. Prices and income leave what a `Double` holds after some 5,500 m: compare them as `Big`, never through `doubleValue`.
 - "Spend best" and "Auto Spend best" are the same round, `autoSpend(byHand:)`. New things to buy or collect go there. **Choices never do** (gifts, tunnels, roads, orders, oaths, visitors, trades, masteries, letters, special shafts): a new choice joins `hasChoice`, which lights the lamp.
 - A new choice must be worth taking: measure one day of play with and without it. Give it a price or a match with something else, or everybody will take it every time.
 - `aMonth` plays thirty days and fails when an opening has nothing to do, when ten days bring no new depth, or when nothing new happens for four days.
@@ -113,7 +115,7 @@ To check the UI use `--snapshot`, **never full-screen captures**: they can inclu
 
 ## Saves
 
-The current version is 11. They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
+The current version is 12. They live in `~/Library/Application Support/MacMiner/save.json`, with backups in `backups/`. The file contains the schema version and an FNV-1a checksum of the re-encoded state.
 
 When you add a field to `GameState`:
 

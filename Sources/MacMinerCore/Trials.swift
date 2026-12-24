@@ -68,7 +68,7 @@ extension GameEngine {
         if t == .thunder { levels[.dynamite] = Trial.thunderLevel }
         s.run = Run(depth: 0, maxDepth: 0, layerDamage: .zero, pixels: .zero, gems: .zero, levels: levels, dwarfLevels: [:], contracts: [],
                     dynamiteTimer: 0, veinRemaining: 0, nextVeinIn: 600, aleRemaining: 0, aleCooldown: 0, tunnel: nil, tunnelDepth: 0,
-                    paths: [:], oath: nil, gifts: [], keptGift: false, order: .steady, mine: .old)
+                    paths: [:], oath: nil, gifts: [], keptGift: false, order: .steady, mine: .old, lode: nil)
         state = s
         refillContracts()
         emit(.trialStarted(t))

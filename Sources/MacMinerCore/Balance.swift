@@ -6,18 +6,19 @@ import Foundation
 /// - Two currencies. **Pixels** come from every broken layer and pay for the digging upgrades
 ///   (Pickaxe, Crew, Minecart, Drill). **Gems** are rare and pay for the special ones
 ///   (Lantern, Dynamite, Geologist, Elevator); they also come from Guild Contracts.
-/// - Each level adds a fixed amount to the effect, and at milestones (`milestones`) the effect doubles.
+/// - Each level adds a fixed amount to the effect, and at milestones (`milestoneEvery`) the effect doubles.
 /// - An upgrade's cost grows only with **its own** level: steep for the first `steepLevels`
 ///   levels (early purchases come fast, then thin out), gentler afterwards
 ///   (no wall in the long run).
 /// - A layer's pixels are proportional to its HP: income depends on DPS, not on
 ///   depth, so going deeper doesn't "break" the economy.
+/// - Below 500 m income also compounds with the time spent digging (`Lode`): no wall, at any depth.
 public enum Balance {
     /// Levels with steep cost growth.
     public static let steepLevels = 20
 
-    /// Milestones: at these levels an upgrade's effect doubles (and the pickaxe changes material).
-    public static let milestones: [Int] = Array(stride(from: 25, through: 5000, by: 25))
+    /// Milestones: every this many levels an upgrade's effect doubles (and the pickaxe changes material).
+    public static let milestoneEvery = 25
 
     /// Damage per hit of the wooden pickaxe.
     public static let baseDamage = 5.0
@@ -46,7 +47,7 @@ public enum Balance {
     /// Offline progress: 8 h base, +2 h per Elevator level.
     public static let offlineBaseHours = 8.0
     public static let offlineHoursPerElevator = 2.0
-    /// Below this absence, no "Welcome back" is shown.
+    /// Below this absence, no "Welcome back" is shown (ten times as long when no layer broke).
     public static let offlineReportThreshold = 60.0
 
     /// "Gem vein" event.

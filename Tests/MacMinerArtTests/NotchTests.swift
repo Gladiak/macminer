@@ -23,7 +23,7 @@ import Testing
             #expect(black.minX <= camera && black.maxX >= camera + notch.width, "over the camera")
             #expect(abs(black.midX - v.bounds.midX) < 0.01 && abs(camera + notch.width / 2 - v.bounds.midX) < 0.01, "the same on both sides")
         } }
-        for depth in [0, 999, 1000, 9999] {
+        for depth in [0, 999, 1000, 9999, 10_000, 88_888] {
             let w = ("\(depth) m" as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)]).width
             #expect(w + 6 <= NotchCounter.depth.width(onShift: false, depth: depth), "\(depth) m")
         }

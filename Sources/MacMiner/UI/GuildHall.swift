@@ -60,7 +60,7 @@ private struct RebirthPart: View {
                         Text("next in \(e.metersToNextShard) m").font(.system(size: 10)).foregroundStyle(Theme.muted)
                     }
                     if s.oath == nil {
-                        Text("+\(Int(Rebirth.passivePerShard * 100) * e.shardsOnOffer)% pixels and gems for good, plus shards to spend on the tree.")
+                        Text("+\(Int(Rebirth.passivePerShard * 100) * e.shardsOnOffer)% pixels and gems, a lode \(NumberFormat.multiplier(Big(e.lodeGainOnRebirth))) as fast, and shards for the tree.")
                             .font(.system(size: 10)).foregroundStyle(Theme.brass).lineLimit(1).minimumScaleFactor(0.85)
                     }
                 } else {

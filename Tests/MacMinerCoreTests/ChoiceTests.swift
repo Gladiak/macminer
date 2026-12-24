@@ -242,6 +242,7 @@ struct ChoiceTests {
             case let .socketOpened(n): news.append((t / 86400, "socket \(n)"))
             case let .oathKept(o, n, _): news.append((t / 86400, "\(o.name) \(n)"))
             case let .pageFound(p): news.append((t / 86400, "page \(p.number)"))
+            case let .stakeDriven(depth, _): news.append((t / 86400, "stake \(depth)"))
             default: break
             }
         }
@@ -275,6 +276,25 @@ struct ChoiceTests {
         #expect(Double(bad) < 0.1 * Double(openings.count), "quiet openings are rare for a month")
         #expect(best.count == 3 && best[0] >= 800 && best[1] >= best[0] + 100 && best[2] >= best[1] + 100, "every ten days take the crew deeper")
         #expect(drought < 4, "something new within four days, for a month")
+    }
+
+    /// The same player who never does a Rebirth: the mine has no bottom and no wall. Before the lode this shaft ended at 800 m.
+    @Test func endlessWithoutARebirth() {
+        let e = GameEngine(state: GameState(seed: 11))
+        var t = 0.0, depths: [Int] = [], quiet = 0, choices = 0
+        for opening in 1...(9 * 40) {
+            var w = 0.0
+            while w < (opening % 9 == 0 ? 28800 : 7200) { let dt = t < 1800 ? 2.0 : 30; e.tick(dt); w += dt; t += dt }
+            while let f = e.forkOffer { e.choose(f[choices % 2]); choices += 1 }
+            while let g = e.giftOffer { e.choose(g[choices % g.count]); choices += 1 }
+            while let u = e.pathToChoose { e.choose(ToolPath.roads(of: u)[choices % 2]); choices += 1 }
+            if e.autoSpend(byHand: true).purchases < 3 { quiet += 1 }
+            if opening % 90 == 0 { depths.append(e.state.depth) }
+        }
+        print("ENDLESS depth every ten days, without a Rebirth: \(depths) · openings under 3 purchases \(quiet) of 360")
+        #expect(depths[0] >= 1000)
+        #expect(zip(depths, depths.dropFirst()).allSatisfy { $1 - $0 >= 400 }, "every ten days take the crew as deep as the ten before")
+        #expect(quiet < 18, "and there is always something to buy")
     }
 
     @Test func deepRelicsChangeARule() {

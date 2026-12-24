@@ -233,4 +233,17 @@ struct PanelTests {
             #expect(width <= MineScene.sceneSize.width - 24, "\(n)")
         }
     }
+
+    @Test("The Welcome back card adds up a night of short wakes, until somebody looks")
+    func away() {
+        let m = model(late: false)
+        m.forgetAway()
+        m.wasAway(OfflineReport(elapsed: 900, credited: 900, capped: false, pixels: Big(100), gems: Big(3), layers: 2))
+        m.wasAway(OfflineReport(elapsed: 145, credited: 145, capped: false, pixels: .zero, gems: .zero, layers: 0))
+        #expect(m.offlineReport?.elapsed == 1045 && m.offlineReport?.pixels == Big(100) && m.offlineReport?.layers == 2)
+        m.markLooked()
+        #expect(m.offlineReport == nil)
+        m.wasAway(OfflineReport(elapsed: 145, credited: 145, capped: false, pixels: .zero, gems: .zero, layers: 0))
+        #expect(m.offlineReport == nil, "nothing to tell")
+    }
 }

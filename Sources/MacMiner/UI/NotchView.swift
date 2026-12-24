@@ -40,7 +40,7 @@ enum NotchCounter: String, CaseIterable {
     func width(onShift: Bool, depth: Int) -> CGFloat {
         switch self {
         case .none: 0
-        case .depth: depth < 1000 ? 42 : 50
+        case .depth: depth < 1000 ? 42 : depth < 10_000 ? 50 : 58
         case .layer: 20
         case .shift: onShift ? 20 : 0
         }
@@ -207,7 +207,7 @@ final class NotchView: NSView {
             chips.frame = CGRect(x: hit - 6, y: ground - 7, width: 12, height: 7)
             lump.frame = CGRect(x: hit - 2, y: ground - 5, width: 4, height: 4)
             placeItem()
-            number.frame = CGRect(x: right + Self.ear, y: notch.height / 2 - 7, width: 50, height: 14)
+            number.frame = CGRect(x: right + Self.ear, y: notch.height / 2 - 7, width: 58, height: 14)
             let c = CGPoint(x: right + Self.ear + 7, y: notch.height / 2), circle = CGMutablePath()
             circle.addArc(center: c, radius: 6, startAngle: -.pi / 2, endAngle: 1.5 * .pi, clockwise: false)
             for r in [track, ring] { r.frame = bounds; r.path = circle }

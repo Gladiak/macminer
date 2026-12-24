@@ -3,7 +3,7 @@ import Foundation
 /// The save file (also used for export/import).
 public struct SaveFile: Codable, Sendable {
     public static let appName = "MacMiner"
-    public static let currentVersion = 11
+    public static let currentVersion = 12
 
     public var app: String
     public var version: Int
@@ -92,7 +92,7 @@ public enum SaveCodec {
         file.version = SaveFile.currentVersion
         file.checksum = checksum(of: file.state)
         let s = file.state
-        guard s.depth >= 0, s.maxDepth >= s.depth, s.purchases >= 0, s.playTime >= 0,
+        guard s.depth >= 0, s.maxDepth >= s.depth, s.purchases >= 0, s.playTime >= 0, s.lode >= 0,
               s.levels.values.allSatisfy({ $0 >= 0 }) else {
             return .failure(.invalidValues)
         }

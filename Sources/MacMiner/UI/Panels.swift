@@ -324,7 +324,7 @@ struct ContractRow: View {
                     Text(done ? "Claim" : "Reward").font(.system(size: 9, weight: .heavy)).foregroundStyle(done ? Theme.onAccent : Theme.muted)
                     HStack(spacing: 2) {
                         PixelIcon(image: Sprites.gemIcon, scale: 1.1)
-                        Text("+\(e.gemReward(c))").font(.system(size: 11, weight: .bold, design: .rounded))
+                        Text("+" + NumberFormat.short(e.gemReward(c))).font(.system(size: 11, weight: .bold, design: .rounded))
                         PixelIcon(image: Sprites.nugget, scale: 1).padding(.leading, 2)
                         Text("+" + NumberFormat.short(e.pixelReward(c))).font(.system(size: 10, weight: .semibold, design: .rounded))
                     }

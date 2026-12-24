@@ -68,6 +68,8 @@ struct PopoverView: View {
         .environment(\.colorScheme, .dark)
         // No ring around the button that has the keyboard focus (macOS gives it to the first one on opening).
         .focusEffectDisabled()
+        // Depths past 9,999 m: no thousands separator, whatever the Mac speaks ("17.000 m" would read as seventeen).
+        .environment(\.locale, Locale(identifier: "en_US_POSIX"))
     }
 
     /// Completed contracts and a finished shift waiting to be claimed.
@@ -125,7 +127,8 @@ struct HUDView: View {
         HStack(alignment: .center, spacing: 0) {
             // Pixels and their income together: the rate is a property of the currency, not a stat of its own.
             stat(icon: PixelIcon(image: Sprites.nugget, scale: 1.6), "Pixels", LivePixels(engine: e),
-                 sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + " pixels/s", subColor: Theme.green)
+                 sub: e.isPaused ? "paused" : "+" + NumberFormat.rate(e.pixelsPerSecond) + " pixels/s", subColor: Theme.green,
+                 tip: e.state.lode > 0 ? "Pixels. The lode makes this shaft pay \(NumberFormat.multiplier(e.lodeMultiplier)), and more for every hour of digging below \(Lode.depth) m" : nil)
             stat(icon: GemCounterIcon(pulse: model.gemPulse), "Gems", Text(NumberFormat.short(e.state.gems)), color: Theme.gem,
                  sub: "gems", subColor: Theme.muted)
             stat(icon: PixelIcon(image: Sprites.depthIcon, scale: 1.6), "Depth", Text("\(e.state.depth) m"), sub: e.biome.name, subColor: Theme.muted)
@@ -141,16 +144,17 @@ struct HUDView: View {
     }
 
     private func stat(icon: some View, _ label: String, _ value: some View, color: Color = Theme.text,
-                      sub: String, subColor: Color) -> some View {
+                      sub: String, subColor: Color, tip: String? = nil) -> some View {
         HStack(alignment: .center, spacing: 7) {
             icon.frame(width: 16)
             VStack(alignment: .leading, spacing: 0) {
                 value.font(Theme.numberFont).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
-                Text(sub).font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundStyle(subColor).lineLimit(1).minimumScaleFactor(0.85)
+                Text(sub).font(.system(size: 9.5, weight: .medium).monospacedDigit()).foregroundStyle(subColor).lineLimit(1).minimumScaleFactor(0.75)
             }
+            .padding(.trailing, Space.gap)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .help(label)
+        .help(tip ?? label)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
     }
@@ -303,7 +307,7 @@ struct SceneOverlay: View {
                     .allowsHitTesting(false)
             }
             if let r = model.offlineReport {
-                WelcomeBackView(report: r, elevator: e.level(.elevator)) { model.offlineReport = nil }
+                WelcomeBackView(report: r, engine: e) { model.forgetAway() }
             } else if let m = model.moments.first {
                 MomentView(model: model, moment: m).id("\(m)")
             } else if let c = model.card {
@@ -433,8 +437,17 @@ struct RecapCard: View {
 
 struct WelcomeBackView: View {
     let report: OfflineReport
-    let elevator: Int
+    let engine: GameEngine
     let dismiss: () -> Void
+
+    /// Pixels and gems come only when a layer breaks: with none, say how far this one is instead of "+0".
+    private var news: String {
+        switch report.layers {
+        case 0: "The crew is still on the same \(engine.guardian == nil ? "layer" : "guardian"): \(Int(engine.layerProgress * 100))% done."
+        case 1: "The crew dug through 1 layer."
+        default: "The crew dug through \(report.layers) layers."
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -442,13 +455,15 @@ struct WelcomeBackView: View {
             VStack(spacing: 8) {
                 PixelIcon(image: Sprites.dwarfFaces[0], scale: 1.5)
                 Text("Welcome back!").font(.system(size: 16, weight: .bold, design: .rounded))
-                Text("You were away for \(NumberFormat.duration(report.elapsed)). The crew dug through \(report.layers) layers.")
+                Text("You were away for \(NumberFormat.duration(report.elapsed)). \(news)")
                     .font(.system(size: 11)).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
-                HStack(spacing: 14) {
-                    HStack(spacing: 4) { PixelIcon(image: Sprites.nugget, scale: 1.5); Text("+" + NumberFormat.short(report.pixels)) }
-                    HStack(spacing: 4) { PixelIcon(image: Sprites.gemIcon, scale: 1.5); Text("+" + NumberFormat.short(report.gems)).foregroundStyle(Theme.gem) }
+                if report.layers > 0 {
+                    HStack(spacing: 14) {
+                        HStack(spacing: 4) { PixelIcon(image: Sprites.nugget, scale: 1.5); Text("+" + NumberFormat.short(report.pixels)) }
+                        HStack(spacing: 4) { PixelIcon(image: Sprites.gemIcon, scale: 1.5); Text("+" + NumberFormat.short(report.gems)).foregroundStyle(Theme.gem) }
+                    }
+                    .font(Theme.numberFont)
                 }
-                .font(Theme.numberFont)
                 if report.capped {
                     Text("Only \(NumberFormat.duration(report.credited)) counted: the Elevator raises the offline limit.")
                         .font(.system(size: 10)).foregroundStyle(Theme.gold).multilineTextAlignment(.center)
