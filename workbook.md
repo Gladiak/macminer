@@ -2,7 +2,7 @@
 
 > Project journal: decisions, notes, open questions. New decisions are appended at the bottom of the **Decision log** (§10).
 
-**Status:** 🟢 v1.5.0 (a gentler start, choices, Pip, the long run, two more mountains, the mine around the notch, the den and company that remembers). Overview in `README.md`, conventions in `AGENTS.md`.
+**Status:** 🟢 v1.6.0 (an endless mine, a gentler start, choices, Pip, the long run, two more mountains, the mine around the notch, the den and company that remembers). Overview in `README.md`, conventions in `AGENTS.md`.
 **Name:** _macMiner_ (working title)
 
 ---
@@ -728,6 +728,7 @@ Quality: **High** (all layers), **Balanced** (no tilt-shift, 30 fps), **Saver** 
 | 2026-12-24 | "Welcome back" adds up every absence since the last look. A sleeping Mac wakes up by itself every quarter of an hour, and each wake replaced the report before it: after a night the card told only the last two minutes, "+0". The work was never lost, only its report. With no layer broken the card says how far the layer is, and shorter naps say nothing | ✅ user report |
 | 2026-12-24 | The mine is endless without a Rebirth too: the lode and the Guild stakes (§5j). The pace of the whole late game changes, and content above 2,500 m comes three to six times as soon. Save v12 | ✅ user request ("it should be an infinite progression even without a Rebirth"); design and numbers by Claude, from simulations |
 | 2026-12-24 | A contract pays at least an average find in gems: a crew with 3 million was still paid about twenty. Day 1 stays at 413 m, day 30 within 5% of what it was | ✅ found in a check of the game, asked by the user; design by Claude |
+| 2026-12-24 | Release **1.6.0**: the endless mine and the report of a whole night. Its saves (v12) do not open in 1.5 | ✅ user request |
 
 ## 11. Notes
 
